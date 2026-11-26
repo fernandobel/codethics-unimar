@@ -903,6 +903,13 @@ function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }) {
       strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{
+        display: 'block',
+        flexShrink: 0,
+        width: `${size}px`,
+        height: `${size}px`,
+        maxWidth: 'none'
+      }}
     >
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -5148,19 +5155,18 @@ export default function App() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            {/* Botón de Engranaje (Ajustes + Selector de Animación Driver.js/JSON) */}
+            {/* Botón de Engranaje clásico restaurado */}
             <div id="tour-btn-engranaje" style={{ position: 'relative' }}>
               <button
                 type="button"
-                className="button is-small"
                 onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
-                title="Ajustes, Transiciones y Cerrar Sesión"
+                title="Ajustes y Cerrar Sesión"
                 style={{
                   backgroundColor: menuEngranajeAbierto ? '#1E88E5' : '#002855',
-                  border: '1.5px solid #90CAF9',
-                  borderRadius: '8px',
-                  height: '2.15rem',
-                  padding: '0 0.65rem',
+                  border: '2px solid #90CAF9',
+                  borderRadius: '6px',
+                  padding: '0.48rem 0.6rem',
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -5169,60 +5175,67 @@ export default function App() {
                 <IconoEngranajeSVG size={18} color="#FFFFFF" />
               </button>
 
-              {/* Menú Desplegable Bulma del Engranaje */}
+              {/* Menú Desplegable clásico del Engranaje */}
               {menuEngranajeAbierto && (
                 <div
-                  className="box"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 8px)',
                     left: 0,
-                    width: '295px',
+                    width: '265px',
+                    maxWidth: 'calc(100vw - 24px)',
                     backgroundColor: '#002855',
                     border: '2px solid #90CAF9',
-                    borderRadius: '10px',
-                    padding: '0.9rem',
-                    boxShadow: '0 14px 32px rgba(0, 15, 40, 0.55)',
+                    borderRadius: '8px',
+                    padding: '0.85rem',
+                    boxShadow: '0 10px 25px rgba(0, 15, 40, 0.45)',
                     zIndex: 99
                   }}
                 >
-                  <p style={{ color: '#90CAF9', fontSize: '0.71rem', fontWeight: 800, margin: '0 0 0.6rem 0', letterSpacing: '0.5px' }}>
+                  <p style={{ color: '#90CAF9', fontSize: '0.72rem', fontWeight: '800', margin: '0 0 0.6rem 0' }}>
                     AJUSTES DE LA PLATAFORMA
                   </p>
                   <button
                     type="button"
-                    className="button is-small is-fullwidth"
                     onClick={() => setModoNoche(!modoNoche)}
                     style={{
-                      marginBottom: '0.45rem',
+                      width: '100%',
+                      padding: '0.55rem',
+                      marginBottom: '0.5rem',
                       backgroundColor: modoNoche ? '#1E88E5' : '#FFFFFF',
                       color: modoNoche ? '#FFFFFF' : '#002855',
-                      fontWeight: 800,
-                      border: 'none'
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      border: 'none',
+                      borderRadius: '5px',
+                      cursor: 'pointer'
                     }}
                   >
-                    {modoNoche ? '🌙 MODO NOCHE: ACTIVADO' : '☀️ MODO CLARO: ACTIVADO'}
+                    MODO NOCHE: {modoNoche ? 'ACTIVADO' : 'DESACTIVADO'}
                   </button>
                   <button
                     type="button"
-                    className="button is-small is-fullwidth"
                     onClick={() => {
                       setMenuEngranajeAbierto(false);
                       iniciarTourDriverJS();
                     }}
                     style={{
-                      marginBottom: '0.55rem',
+                      width: '100%',
+                      padding: '0.55rem',
+                      marginBottom: '0.5rem',
                       backgroundColor: '#0056B3',
                       color: '#FFFFFF',
-                      fontWeight: 800,
-                      border: '1px solid rgba(144, 202, 249, 0.6)'
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      border: '1px solid #90CAF9',
+                      borderRadius: '5px',
+                      cursor: 'pointer'
                     }}
                   >
-                    🧭 INICIAR TOUR GUIADO
+                    INICIAR TOUR INTERACTIVO
                   </button>
                   <button
                     type="button"
-                    className="button is-small is-fullwidth"
                     onClick={() => {
                       if (driverTourRef.current) {
                         try {
@@ -5246,10 +5259,15 @@ export default function App() {
                       setUsuarioActivo(null);
                     }}
                     style={{
-                      backgroundColor: '#E8F2FE',
-                      color: '#00224B',
-                      fontWeight: 900,
-                      border: 'none'
+                      width: '100%',
+                      padding: '0.55rem',
+                      backgroundColor: '#E1EFFE',
+                      color: '#002855',
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      border: 'none',
+                      borderRadius: '5px',
+                      cursor: 'pointer'
                     }}
                   >
                     CERRAR SESIÓN

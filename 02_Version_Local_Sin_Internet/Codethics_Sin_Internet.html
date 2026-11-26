@@ -169,8 +169,8 @@
             box-shadow: 0 4px 12px rgba(0, 40, 85, 0.08);
         }
 
-        /* Reglas responsivas anti-desbordamiento para titulares, etiquetas Bulma y botones con enlaces largos */
-        .columns, .column, .card, .card-content, .box, article {
+        /* Reglas responsivas anti-desbordamiento acotadas a main para no afectar el menú del engranaje en nav */
+        main .columns, main .column, main .card, main .card-content, main .box, main article {
             min-width: 0;
             max-width: 100%;
         }
