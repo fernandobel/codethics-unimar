@@ -1543,62 +1543,14 @@ const formatearCedulaEstandar = (valor) => {
   return `${prefijo}-${conPuntos}`;
 };
 
-// Configuración declarativa exclusivamente en JSON para coreografiar las animaciones entre pestañas (dirección, curva y escalonado)
+// Configuración declarativa en JSON para animar las transiciones direccionales entre apartados
 const TRANSICIONES_APARTADOS_JSON = {
-  principal: {
-    id: 'principal',
-    orden: 0,
-    duracionMs: 320,
-    desplazamientoX: 20,
-    desplazamientoY: 6,
-    curvaEasing: 'cubic-bezier(0.2, 0, 0, 1)',
-    colorBarra: '#1967D2'
-  },
-  ejemplos: {
-    id: 'ejemplos',
-    orden: 1,
-    duracionMs: 340,
-    desplazamientoX: 24,
-    desplazamientoY: 8,
-    curvaEasing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    colorBarra: '#185ABC'
-  },
-  noticias: {
-    id: 'noticias',
-    orden: 2,
-    duracionMs: 320,
-    desplazamientoX: 20,
-    desplazamientoY: 6,
-    curvaEasing: 'cubic-bezier(0.2, 0, 0, 1)',
-    colorBarra: '#1967D2'
-  },
-  quests: {
-    id: 'quests',
-    orden: 3,
-    duracionMs: 340,
-    desplazamientoX: 24,
-    desplazamientoY: 8,
-    curvaEasing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    colorBarra: '#1E8E3E'
-  },
-  foro: {
-    id: 'foro',
-    orden: 4,
-    duracionMs: 320,
-    desplazamientoX: 20,
-    desplazamientoY: 6,
-    curvaEasing: 'cubic-bezier(0.2, 0, 0, 1)',
-    colorBarra: '#1967D2'
-  },
-  admin_bd: {
-    id: 'admin_bd',
-    orden: 5,
-    duracionMs: 340,
-    desplazamientoX: 22,
-    desplazamientoY: 6,
-    curvaEasing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    colorBarra: '#E37400'
-  }
+  principal: { id: 'principal', orden: 0 },
+  ejemplos: { id: 'ejemplos', orden: 1 },
+  noticias: { id: 'noticias', orden: 2 },
+  quests: { id: 'quests', orden: 3 },
+  foro: { id: 'foro', orden: 4 },
+  admin_bd: { id: 'admin_bd', orden: 5 }
 };
 
 // Respeta exactamente el orden de preguntas y opciones (A/B/C) guardado en Supabase para que TODOS los estudiantes vean exactamente lo mismo
@@ -2605,7 +2557,7 @@ export default function App() {
   const [infoTransicionActiva, setInfoTransicionActiva] = useState(null);
   const timerTransicionRef = useRef(null);
 
-  // Estados de selección previa (anti-trampa) para exigir clic en «Responder» antes de evaluar y bloquear
+  // Estados de selección previa (anti-trampa) para exigir clic en «RESPONDER» antes de revelar resultado
   const [seleccionBorradorQuests, setSeleccionBorradorQuests] = useState({});
   const [seleccionBorradorGuia, setSeleccionBorradorGuia] = useState(null);
   const [guiasConfirmadasPorEjemplo, setGuiasConfirmadasPorEjemplo] = useState({});
@@ -2766,16 +2718,16 @@ export default function App() {
     }
   };
 
-  // Cambia de apartado ejecutando la coreografía direccional declarada en TRANSICIONES_APARTADOS_JSON
+  // Cambia de apartado ejecutando la animación direccional declarada en TRANSICIONES_APARTADOS_JSON
   const cambiarSeccionConTransicion = (nuevaSeccion) => {
     if (nuevaSeccion === seccionActiva) return;
-    const cfgActual =
+    const cfgOrigen =
       TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
     const cfgDestino =
       TRANSICIONES_APARTADOS_JSON[nuevaSeccion] || TRANSICIONES_APARTADOS_JSON.principal;
 
     setDireccionAnimacionJSON(
-      cfgDestino.orden >= cfgActual.orden ? 'derecha' : 'izquierda'
+      cfgDestino.orden >= cfgOrigen.orden ? 'derecha' : 'izquierda'
     );
     setSeccionActiva(nuevaSeccion);
     setClaveAnimacionSeccion((prev) => prev + 1);
@@ -2784,7 +2736,7 @@ export default function App() {
     if (timerTransicionRef.current) clearTimeout(timerTransicionRef.current);
     timerTransicionRef.current = setTimeout(() => {
       setInfoTransicionActiva(null);
-    }, 520);
+    }, 540);
   };
 
   const iniciarEdicionAvisoDocente = (aviso) => {
@@ -4467,21 +4419,19 @@ export default function App() {
       : [])
   ].sort((a, b) => b.puntos - a.puntos);
 
-  // Paleta limpia estilo Google Classroom (Modo Claro y Modo Oscuro)
+  // Paleta institucional pulida de Codethics (contraste limpio, bordes suaves y elevación sutil)
   const tema = {
-    fondoPagina: modoNoche ? '#202124' : '#F8F9FA',
-    fondoBarra: modoNoche ? '#292A2D' : '#FFFFFF',
-    tarjeta: modoNoche ? '#292A2D' : '#FFFFFF',
-    tarjetaSecundaria: modoNoche ? '#35363A' : '#F8F9FA',
-    textoPrincipal: modoNoche ? '#E8EAED' : '#202124',
-    textoSecundario: modoNoche ? '#9AA0A6' : '#5F6368',
-    borde: modoNoche ? '#3C4043' : '#DADCE0',
-    azulClassroom: modoNoche ? '#8AB4F8' : '#1967D2',
-    azulBoton: '#1967D2',
-    azulSuave: modoNoche ? 'rgba(138, 180, 248, 0.16)' : '#E8F0FE',
-    azulOscuro: '#174EA6',
-    azulMedio: '#1967D2',
-    azulClaro: '#E8F0FE'
+    fondoVeteado: modoNoche
+      ? 'radial-gradient(circle at 14% 18%, rgba(30, 136, 229, 0.18) 0%, transparent 45%), radial-gradient(circle at 86% 78%, rgba(0, 86, 179, 0.22) 0%, transparent 50%), linear-gradient(165deg, #050F1E 0%, #091931 54%, #061224 100%)'
+      : 'radial-gradient(circle at 12% 16%, rgba(144, 202, 249, 0.42) 0%, transparent 44%), radial-gradient(circle at 88% 82%, rgba(30, 136, 229, 0.15) 0%, transparent 48%), linear-gradient(165deg, #EAF3FC 0%, #F7FAFF 54%, #E2EFFB 100%)',
+    tarjeta: modoNoche ? 'rgba(11, 27, 52, 0.94)' : 'rgba(255, 255, 255, 0.97)',
+    tarjetaSecundaria: modoNoche ? '#102544' : '#F0F6FE',
+    textoPrincipal: modoNoche ? '#F8FAFC' : '#00224B',
+    textoSecundario: modoNoche ? '#B8D4F8' : '#234876',
+    borde: modoNoche ? 'rgba(96, 165, 250, 0.34)' : '#C5DDF8',
+    azulOscuro: '#00224B',
+    azulMedio: '#0056B3',
+    azulClaro: '#E8F2FE'
   };
 
   // Validación reactiva en tiempo real para impedir correos o cédulas duplicadas durante el registro
@@ -4507,7 +4457,7 @@ export default function App() {
     clavesNoCoincidenEnVivo;
 
   // ==========================================================================
-  // VISTA 1: ACCESO ESTILO GOOGLE CLASSROOM (BULMA 1.0 + VALIDACIÓN ÚNICA)
+  // VISTA 1: REGISTRO E INICIO DE SESIÓN OBLIGATORIO (BULMA 1.0 + SUPABASE)
   // ==========================================================================
   if (!usuarioActivo) {
     return (
@@ -4515,364 +4465,427 @@ export default function App() {
         data-theme="light"
         style={{
           minHeight: '100vh',
-          backgroundColor: '#F8F9FA',
+          backgroundColor: '#E3F0FC',
+          backgroundImage:
+            'radial-gradient(circle at 12% 18%, rgba(144, 202, 249, 0.6) 0%, transparent 42%), radial-gradient(circle at 88% 80%, rgba(30, 136, 229, 0.24) 0%, transparent 48%), linear-gradient(160deg, #DCEBFA 0%, #F4F9FF 52%, #D4E7FA 100%)',
+          backgroundAttachment: 'fixed',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
-          color: '#202124'
+          justifyContent: 'space-between'
         }}
       >
         <style>{`
-          .gc-auth-box .label {
-            color: #3C4043 !important;
-            font-size: 0.82rem !important;
-            font-weight: 600 !important;
+          .codethics-auth-card .label {
+            color: #002855 !important;
+            font-size: 0.8rem !important;
+            font-weight: 800 !important;
             margin-bottom: 0.3rem !important;
           }
-          .gc-auth-box .input {
+          .codethics-auth-card .input {
             background-color: #FFFFFF !important;
-            color: #202124 !important;
-            border: 1px solid #DADCE0;
-            border-radius: 6px;
-            font-weight: 500;
-            box-shadow: none !important;
-            height: 2.65rem;
+            color: #002855 !important;
+            border-color: #90CAF9;
+            font-weight: 600;
+            box-shadow: inset 0 1px 2px rgba(0, 40, 85, 0.05);
           }
-          .gc-auth-box .input::placeholder {
-            color: #80868B !important;
+          .codethics-auth-card .input::placeholder {
+            color: #6B8BAE !important;
           }
-          .gc-auth-box .input:focus {
-            border-color: #1967D2 !important;
-            box-shadow: 0 0 0 2px rgba(25, 103, 210, 0.2) !important;
+          .codethics-auth-card .input:focus {
+            border-color: #0056B3 !important;
+            box-shadow: 0 0 0 0.16em rgba(30, 136, 229, 0.25) !important;
           }
-          .gc-auth-box .input.is-danger {
-            border-color: #D93025 !important;
-            background-color: #FCE8E6 !important;
+          .codethics-auth-card .input.is-danger {
+            border-color: #D32F2F !important;
+            background-color: #FFF8F8 !important;
           }
-          .gc-auth-box .input.is-success {
-            border-color: #1E8E3E !important;
+          .codethics-auth-card .input.is-success {
+            border-color: #1B8A5A !important;
+          }
+          .codethics-auth-tabs.tabs.is-toggle li a {
+            border-color: #90CAF9;
+            background-color: #EBF4FF;
+            color: #002855;
+            font-weight: 800;
+            font-size: 0.82rem;
+          }
+          .codethics-auth-tabs.tabs.is-toggle li.is-active a {
+            background-color: #002855 !important;
+            border-color: #002855 !important;
+            color: #FFFFFF !important;
           }
         `}</style>
 
-        {/* Barra superior minimalista estilo Google Classroom */}
-        <header
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderBottom: '1px solid #DADCE0',
-            padding: '0.75rem 1.5rem'
-          }}
-        >
+        {/* Encabezado Hero Superior con Bulma + Logo Oficial Codethics */}
+        <header className="codethics-hero-header" style={{ padding: '0.95rem 1.5rem' }}>
           <div
+            className="container is-max-widescreen"
             style={{
-              maxWidth: '1120px',
-              margin: '0 auto',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '1rem'
+              flexWrap: 'wrap',
+              gap: '0.9rem'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <LogoCodethicsBanner height={36} sinMarco />
-              <span style={{ width: '1px', height: '24px', backgroundColor: '#DADCE0' }} />
-              <span style={{ color: '#5F6368', fontSize: '0.95rem', fontWeight: 500 }}>
-                Programación III · UNIMAR
-              </span>
+            <div>
+              <div className="tags has-addons" style={{ marginBottom: '0.3rem' }}>
+                <span className="tag is-info is-dark" style={{ fontWeight: 800, letterSpacing: '0.5px' }}>
+                  UNIMAR
+                </span>
+                <span
+                  className="tag"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    color: '#E1EFFE',
+                    fontWeight: 700
+                  }}
+                >
+                  Ingeniería de Sistemas · Programación III
+                </span>
+              </div>
+              <h1
+                className="title is-4"
+                style={{ color: '#FFFFFF', fontWeight: 900, margin: 0, letterSpacing: '-0.2px' }}
+              >
+                Codethics — Programa con IA y criterio propio
+              </h1>
             </div>
-            <LogoUnimarOficial size={38} />
+            <LogoCodethicsBanner height={46} />
           </div>
         </header>
 
-        {/* Tarjeta central limpia tipo Google / Classroom */}
-        <main style={{ padding: '2.2rem 1rem', flex: 1, display: 'flex', alignItems: 'center' }}>
+        {/* Tarjeta Central Bulma 1.0 de Acceso */}
+        <main className="section" style={{ padding: '2rem 1rem', flex: 1, display: 'flex', alignItems: 'center' }}>
           <div
-            className="gc-card gc-auth-box gc-anim-derecha"
+            className="card codethics-bulma-card codethics-auth-card codethics-anim-derecha"
             style={{
-              maxWidth: '460px',
+              maxWidth: '510px',
               width: '100%',
               margin: '0 auto',
               backgroundColor: '#FFFFFF',
-              border: '1px solid #DADCE0',
-              borderRadius: '12px',
-              padding: '2.1rem 2.2rem'
+              border: '1px solid #C5DDF8',
+              boxShadow: '0 20px 48px rgba(0, 34, 75, 0.14)',
+              overflow: 'hidden'
             }}
           >
-            <div style={{ textAlign: 'center', marginBottom: '1.35rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
-                <LogoCodethicsBanner height={48} sinMarco />
-              </div>
-              <h1 style={{ color: '#202124', fontSize: '1.38rem', fontWeight: 600, margin: '0 0 0.3rem 0' }}>
-                {vistaAcceso === 'login' ? 'Iniciar sesión' : 'Crear cuenta de estudiante'}
-              </h1>
-              <p style={{ color: '#5F6368', fontSize: '0.88rem', margin: 0 }}>
-                Ir al aula de Programación III (Flutter y Bases de Datos)
-              </p>
-            </div>
-
-            {/* Selector limpio de pestaña estilo Google */}
             <div
               style={{
+                backgroundColor: '#FFFFFF',
+                padding: '1.15rem 1.5rem 0.9rem',
+                borderBottom: '1px solid #DCEBFA',
                 display: 'flex',
-                borderBottom: '1px solid #DADCE0',
-                marginBottom: '1.35rem'
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '0.45rem'
               }}
             >
-              {[
-                { id: 'login', label: 'Iniciar sesión' },
-                { id: 'registro', label: 'Registrarse' }
-              ].map((t) => {
-                const activo = vistaAcceso === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setVistaAcceso(t.id);
-                      setAlertaAcceso({ tipo: '', texto: '' });
-                    }}
-                    style={{
-                      flex: 1,
-                      background: 'transparent',
-                      border: 'none',
-                      borderBottom: activo ? '3px solid #1967D2' : '3px solid transparent',
-                      color: activo ? '#1967D2' : '#5F6368',
-                      fontWeight: 600,
-                      fontSize: '0.88rem',
-                      padding: '0.65rem 0.5rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
+              <LogoCodethicsBanner height={56} sinMarco />
+              <div className="tags has-addons" style={{ marginBottom: 0 }}>
+                <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
+                  Flutter &amp; Bases de Datos
+                </span>
+                <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#003876' }}>
+                  🔥 Rachas Diarias Activas
+                </span>
+              </div>
             </div>
 
-            {alertaAcceso.texto && (
-              <div
-                className={`notification ${
-                  alertaAcceso.tipo === 'error' ? 'is-danger is-light' : 'is-info is-light'
-                }`}
-                style={{
-                  padding: '0.75rem 0.95rem',
-                  marginBottom: '1.1rem',
-                  fontSize: '0.84rem',
-                  fontWeight: 500,
-                  borderRadius: '8px'
-                }}
-              >
-                {alertaAcceso.texto}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #002855 0%, #004494 100%)',
+                padding: '1.05rem 1.5rem',
+                borderBottom: '3px solid #1E88E5'
+              }}
+            >
+              <p style={{ color: '#90CAF9', fontSize: '0.72rem', fontWeight: 800, margin: 0, letterSpacing: '0.5px' }}>
+                PLATAFORMA ACADÉMICA AUDITADA · ACCESO VERIFICADO
+              </p>
+              <h2 className="title is-5" style={{ color: '#FFFFFF', fontWeight: 900, margin: '0.2rem 0 0 0' }}>
+                {vistaAcceso === 'login'
+                  ? 'Iniciar Sesión en Codethics'
+                  : 'Registro de Estudiante (Validación Única)'}
+              </h2>
+            </div>
+
+            <div className="card-content" style={{ padding: '1.35rem 1.5rem 1.5rem' }}>
+              {/* Pestañas Bulma Toggle */}
+              <div className="tabs is-toggle is-fullwidth codethics-auth-tabs" style={{ marginBottom: '1.15rem' }}>
+                <ul>
+                  <li className={vistaAcceso === 'login' ? 'is-active' : ''}>
+                    <a
+                      href="#login"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setVistaAcceso('login');
+                        setAlertaAcceso({ tipo: '', texto: '' });
+                      }}
+                    >
+                      <span>1. INICIAR SESIÓN</span>
+                    </a>
+                  </li>
+                  <li className={vistaAcceso === 'registro' ? 'is-active' : ''}>
+                    <a
+                      href="#registro"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setVistaAcceso('registro');
+                        setAlertaAcceso({ tipo: '', texto: '' });
+                      }}
+                    >
+                      <span>2. CREAR CUENTA</span>
+                    </a>
+                  </li>
+                </ul>
               </div>
-            )}
 
-            {vistaAcceso === 'login' ? (
-              <form onSubmit={manejarLogin}>
-                <div className="field">
-                  <label className="label">Correo electrónico</label>
-                  <div className="control">
-                    <input
-                      className="input"
-                      type="email"
-                      value={correo}
-                      onChange={(e) => setCorreo(e.target.value)}
-                      placeholder="estudiante@unimar.edu.ve"
-                      required
-                    />
-                  </div>
+              {alertaAcceso.texto && (
+                <div
+                  className={`notification ${
+                    alertaAcceso.tipo === 'error' ? 'is-danger is-light' : 'is-link'
+                  }`}
+                  style={{
+                    padding: '0.8rem 1rem',
+                    marginBottom: '1rem',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    borderLeft:
+                      alertaAcceso.tipo === 'error' ? '4px solid #D32F2F' : '4px solid #90CAF9'
+                  }}
+                >
+                  {alertaAcceso.texto}
                 </div>
+              )}
 
-                <div className="field" style={{ marginBottom: '1.4rem' }}>
-                  <label className="label">Contraseña</label>
-                  <div className="control">
-                    <input
-                      className="input"
-                      type="password"
-                      value={clave}
-                      onChange={(e) => setClave(e.target.value)}
-                      placeholder="Ingresa tu contraseña"
-                      required
-                    />
+              {vistaAcceso === 'login' ? (
+                <form onSubmit={manejarLogin}>
+                  <div className="field">
+                    <label className="label">Correo Institucional o Personal Registrado</label>
+                    <div className="control">
+                      <input
+                        className="input"
+                        type="email"
+                        value={correo}
+                        onChange={(e) => setCorreo(e.target.value)}
+                        placeholder="estudiante@unimar.edu.ve"
+                        required
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                  <button
-                    type="button"
-                    className="button is-ghost"
-                    onClick={() => {
-                      setVistaAcceso('registro');
-                      setAlertaAcceso({ tipo: '', texto: '' });
-                    }}
-                    style={{ color: '#1967D2', fontWeight: 600, paddingLeft: 0, textDecoration: 'none', fontSize: '0.86rem' }}
-                  >
-                    Crear cuenta
-                  </button>
+                  <div className="field" style={{ marginBottom: '1.2rem' }}>
+                    <label className="label">Contraseña de Acceso</label>
+                    <div className="control">
+                      <input
+                        className="input"
+                        type="password"
+                        value={clave}
+                        onChange={(e) => setClave(e.target.value)}
+                        placeholder="Ingrese su contraseña"
+                        required
+                      />
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={cargandoAuth}
-                    className={`button is-link ${cargandoAuth ? 'is-loading' : ''}`}
+                    className={`button is-link is-fullwidth ${cargandoAuth ? 'is-loading' : ''}`}
                     style={{
-                      backgroundColor: '#1967D2',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      padding: '0 1.4rem',
-                      height: '2.5rem'
+                      backgroundColor: '#002855',
+                      fontWeight: 800,
+                      letterSpacing: '0.3px',
+                      height: '2.85rem'
                     }}
                   >
-                    Siguiente
+                    INGRESAR A CODETHICS
                   </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={manejarRegistro}>
-                <div className="field">
-                  <label className="label">Nombre y apellido</label>
-                  <div className="control">
-                    <input
-                      className="input"
-                      type="text"
-                      value={nombre}
-                      onChange={(e) => setNombre(e.target.value)}
-                      placeholder="Ej. Fernando Beltrán"
-                      required
-                    />
-                  </div>
-                </div>
 
-                <div className="field">
-                  <label className="label">Cédula de identidad</label>
-                  <div className="control">
-                    <input
-                      className={`input ${
-                        cedulaYaRegistradaEnVivo
-                          ? 'is-danger'
-                          : digitosCedulaEnVivo.length >= 6
-                          ? 'is-success'
-                          : ''
-                      }`}
-                      type="text"
-                      value={cedula}
-                      onChange={(e) => setCedula(e.target.value)}
-                      placeholder="Ej. V-29.000.000"
-                      required
-                    />
-                  </div>
-                  {cedulaYaRegistradaEnVivo ? (
-                    <p className="help is-danger" style={{ fontWeight: 600 }}>
-                      Ya existe una cuenta con la cédula {formatearCedulaEstandar(cedula)}. No se permiten cédulas duplicadas.
-                    </p>
-                  ) : digitosCedulaEnVivo.length >= 6 ? (
-                    <p className="help is-success" style={{ fontWeight: 500 }}>
-                      Cédula disponible ({formatearCedulaEstandar(cedula)}).
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="field">
-                  <label className="label">Correo electrónico</label>
-                  <div className="control">
-                    <input
-                      className={`input ${
-                        correoYaRegistradoEnVivo
-                          ? 'is-danger'
-                          : formatoCorreoValidoEnVivo
-                          ? 'is-success'
-                          : ''
-                      }`}
-                      type="email"
-                      value={correo}
-                      onChange={(e) => setCorreo(e.target.value)}
-                      placeholder="estudiante@unimar.edu.ve"
-                      required
-                    />
-                  </div>
-                  {correoYaRegistradoEnVivo ? (
-                    <p className="help is-danger" style={{ fontWeight: 600 }}>
-                      Este correo ya está asociado a otra cuenta registrada.
-                    </p>
-                  ) : formatoCorreoValidoEnVivo ? (
-                    <p className="help is-success" style={{ fontWeight: 500 }}>
-                      Correo disponible.
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="columns is-mobile" style={{ marginBottom: '0.15rem' }}>
-                  <div className="column" style={{ paddingBottom: '0.35rem' }}>
-                    <div className="field">
-                      <label className="label">Contraseña</label>
-                      <div className="control">
-                        <input
-                          className="input"
-                          type="password"
-                          value={clave}
-                          onChange={(e) => setClave(e.target.value)}
-                          placeholder="Mín. 6 caracteres"
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="column" style={{ paddingBottom: '0.35rem' }}>
-                    <div className="field">
-                      <label className="label">Confirmación</label>
-                      <div className="control">
-                        <input
-                          className={`input ${clavesNoCoincidenEnVivo ? 'is-danger' : ''}`}
-                          type="password"
-                          value={confirmarClave}
-                          onChange={(e) => setConfirmarClave(e.target.value)}
-                          placeholder="Repite la clave"
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                {clavesNoCoincidenEnVivo && (
-                  <p className="help is-danger" style={{ fontWeight: 600, marginBottom: '0.6rem' }}>
-                    Las contraseñas no coinciden.
+                  <p
+                    className="help"
+                    style={{
+                      color: '#003876',
+                      textAlign: 'center',
+                      marginTop: '0.65rem',
+                      fontWeight: 700,
+                      fontSize: '0.76rem'
+                    }}
+                  >
+                    Acceso exclusivo para estudiantes, docentes y administradores registrados.
                   </p>
-                )}
+                </form>
+              ) : (
+                <form onSubmit={manejarRegistro}>
+                  <div className="field">
+                    <label className="label">Nombre y Apellido Completo</label>
+                    <div className="control">
+                      <input
+                        className="input"
+                        type="text"
+                        value={nombre}
+                        onChange={(e) => setNombre(e.target.value)}
+                        placeholder="Ej. Fernando Beltrán"
+                        required
+                      />
+                    </div>
+                  </div>
 
-                <p style={{ fontSize: '0.78rem', color: '#5F6368', margin: '0.2rem 0 1rem 0' }}>
-                  Se te inscribirá automáticamente como estudiante en <strong>Programación III</strong>.
-                </p>
+                  <div className="field">
+                    <label className="label">Cédula de Identidad (Única por Estudiante)</label>
+                    <div className="control">
+                      <input
+                        className={`input ${
+                          cedulaYaRegistradaEnVivo
+                            ? 'is-danger'
+                            : digitosCedulaEnVivo.length >= 6
+                            ? 'is-success'
+                            : ''
+                        }`}
+                        type="text"
+                        value={cedula}
+                        onChange={(e) => setCedula(e.target.value)}
+                        placeholder="Ej. V-29.000.000"
+                        required
+                      />
+                    </div>
+                    {cedulaYaRegistradaEnVivo ? (
+                      <p className="help is-danger" style={{ fontWeight: 800 }}>
+                        ⚠️ Ya existe una cuenta registrada con esta cédula ({formatearCedulaEstandar(cedula)}). No se permiten 2 cuentas con la misma cédula.
+                      </p>
+                    ) : digitosCedulaEnVivo.length >= 6 ? (
+                      <p className="help is-success" style={{ fontWeight: 700 }}>
+                        ✓ Cédula disponible ({formatearCedulaEstandar(cedula)}).
+                      </p>
+                    ) : (
+                      <p className="help" style={{ color: '#4A6B8C', fontWeight: 600 }}>
+                        Ingresa entre 6 y 10 dígitos; se normaliza automáticamente al formato V-XX.XXX.XXX.
+                      </p>
+                    )}
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={bloqueoFormularioRegistro}
-                  className={`button is-link is-fullwidth ${cargandoAuth ? 'is-loading' : ''}`}
-                  style={{
-                    backgroundColor: bloqueoFormularioRegistro ? '#9AA0A6' : '#1967D2',
-                    fontWeight: 600,
-                    borderRadius: '6px',
-                    height: '2.55rem'
-                  }}
-                >
-                  {cedulaYaRegistradaEnVivo || correoYaRegistradoEnVivo
-                    ? 'Corrige los datos duplicados'
-                    : 'Unirse a la clase'}
-                </button>
-              </form>
-            )}
+                  <div className="field">
+                    <label className="label">Unidad Curricular y Rol Asignado</label>
+                    <div className="control">
+                      <input
+                        className="input is-static"
+                        type="text"
+                        value="Programación III (Flutter y BD) · Rol: Estudiante"
+                        readOnly
+                        style={{
+                          backgroundColor: '#EBF4FF',
+                          color: '#002855',
+                          fontWeight: 800,
+                          paddingLeft: '0.75rem',
+                          borderRadius: '6px',
+                          border: '1px solid #90CAF9'
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label className="label">Correo Electrónico (Único por Cuenta)</label>
+                    <div className="control">
+                      <input
+                        className={`input ${
+                          correoYaRegistradoEnVivo
+                            ? 'is-danger'
+                            : formatoCorreoValidoEnVivo
+                            ? 'is-success'
+                            : ''
+                        }`}
+                        type="email"
+                        value={correo}
+                        onChange={(e) => setCorreo(e.target.value)}
+                        placeholder="estudiante@unimar.edu.ve"
+                        required
+                      />
+                    </div>
+                    {correoYaRegistradoEnVivo ? (
+                      <p className="help is-danger" style={{ fontWeight: 800 }}>
+                        ⚠️ Este correo electrónico ya pertenece a una cuenta registrada. Inicia sesión o usa otro correo.
+                      </p>
+                    ) : formatoCorreoValidoEnVivo ? (
+                      <p className="help is-success" style={{ fontWeight: 700 }}>
+                        ✓ Correo disponible para registro.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="columns is-mobile" style={{ marginBottom: '0.25rem' }}>
+                    <div className="column" style={{ paddingBottom: '0.35rem' }}>
+                      <div className="field">
+                        <label className="label">Contraseña</label>
+                        <div className="control">
+                          <input
+                            className="input"
+                            type="password"
+                            value={clave}
+                            onChange={(e) => setClave(e.target.value)}
+                            placeholder="Mín. 6 caracteres"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="column" style={{ paddingBottom: '0.35rem' }}>
+                      <div className="field">
+                        <label className="label">Confirmar</label>
+                        <div className="control">
+                          <input
+                            className={`input ${clavesNoCoincidenEnVivo ? 'is-danger' : ''}`}
+                            type="password"
+                            value={confirmarClave}
+                            onChange={(e) => setConfirmarClave(e.target.value)}
+                            placeholder="Repita clave"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  {clavesNoCoincidenEnVivo && (
+                    <p className="help is-danger" style={{ fontWeight: 800, marginBottom: '0.75rem' }}>
+                      ⚠️ Las contraseñas ingresadas aún no coinciden.
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={bloqueoFormularioRegistro}
+                    className={`button is-link is-fullwidth ${cargandoAuth ? 'is-loading' : ''}`}
+                    style={{
+                      backgroundColor: bloqueoFormularioRegistro ? '#6B8BAE' : '#0056B3',
+                      fontWeight: 800,
+                      height: '2.85rem',
+                      marginTop: '0.35rem'
+                    }}
+                  >
+                    {cedulaYaRegistradaEnVivo || correoYaRegistradoEnVivo
+                      ? 'CORRIGE DATOS DUPLICADOS PARA CONTINUAR'
+                      : 'COMPLETAR REGISTRO DE ESTUDIANTE'}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         </main>
 
+        {/* Pie de página con Easter Egg en 2026 */}
         <footer
           style={{
-            backgroundColor: '#FFFFFF',
-            color: '#5F6368',
-            padding: '0.85rem 1rem',
+            backgroundColor: '#001F42',
+            color: '#E1EFFE',
+            padding: '0.9rem',
             textAlign: 'center',
-            fontSize: '0.78rem',
-            borderTop: '1px solid #DADCE0'
+            fontSize: '0.8rem',
+            borderTop: '2px solid #0056B3'
           }}
         >
-          Codethics · Universidad de Margarita (UNIMAR) · Ingeniería de Sistemas ·{' '}
+          Codethics — Programa con IA y criterio propio — Universidad de Margarita (UNIMAR) — Año{' '}
           <span
             onClick={manejarClicEasterEgg2026}
-            style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}
+            style={{ cursor: 'pointer', fontWeight: 800, userSelect: 'none' }}
           >
             2026
           </span>
@@ -4889,230 +4902,327 @@ export default function App() {
   const totalChecksMarcados = Object.values(checksEticos).filter(Boolean).length;
   const configTransicionActual =
     TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
-  const inicialUsuario = String(usuarioActivo?.nombre || 'U').trim().charAt(0).toUpperCase();
 
   // ==========================================================================
-  // VISTA 2: AULA ESTILO GOOGLE CLASSROOM (BULMA 1.0 + ANIMACIONES JSON)
+  // VISTA 2: PLATAFORMA INTERNA AUTENTICADA CON BULMA 1.0 + ANIMACIONES JSON/DRIVER.JS
   // ==========================================================================
   return (
     <div
       style={{
         minHeight: '100vh',
-        backgroundColor: tema.fondoPagina,
+        backgroundColor: modoNoche ? '#061021' : '#E3F0FC',
+        backgroundImage: tema.fondoVeteado,
+        backgroundAttachment: 'fixed',
         color: tema.textoPrincipal,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between'
       }}
     >
+      {/* Estilos institucionales Codethics × Bulma 1.0 + Popover Driver.js */}
       <style>{`
+        @keyframes aparecerTourSuave {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes bordeDestacadoTour {
+          0% { box-shadow: 0 0 0 0 rgba(144, 202, 249, 0.85); }
+          70% { box-shadow: 0 0 0 8px rgba(144, 202, 249, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(144, 202, 249, 0); }
+        }
         .driver-popover.compaprende-driver-popover {
-          background: #FFFFFF;
-          color: #202124;
-          border: 1px solid #DADCE0;
-          border-radius: 10px;
+          background: linear-gradient(145deg, #002855 0%, #003876 100%);
+          color: #FFFFFF;
+          border: 2px solid #90CAF9;
+          border-radius: 12px;
           padding: 18px 20px;
-          max-width: 390px;
-          box-shadow: 0 8px 28px rgba(60, 64, 67, 0.28);
+          max-width: 410px;
+          box-shadow: 0 18px 40px rgba(0, 12, 32, 0.65);
         }
         .driver-popover.compaprende-driver-popover .driver-popover-title {
-          color: #202124;
-          font-size: 1.02rem;
-          font-weight: 600;
+          color: #FFFFFF;
+          font-size: 1.06rem;
+          font-weight: 900;
           margin-bottom: 6px;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-description {
-          color: #5F6368;
-          font-size: 0.87rem;
+          color: #E1EFFE;
+          font-size: 0.88rem;
           line-height: 1.5;
           margin-bottom: 12px;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-progress-text {
-          color: #5F6368;
+          color: #90CAF9;
           font-size: 0.76rem;
-          font-weight: 600;
+          font-weight: 800;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-prev-btn {
-          background-color: #FFFFFF !important;
-          color: #1967D2 !important;
-          border: 1px solid #DADCE0 !important;
+          background-color: #001B3A !important;
+          color: #90CAF9 !important;
+          border: 1px solid #90CAF9 !important;
           border-radius: 6px !important;
           padding: 6px 12px !important;
-          font-size: 0.78rem !important;
-          font-weight: 600 !important;
+          font-size: 0.76rem !important;
+          font-weight: 800 !important;
           text-shadow: none !important;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-next-btn {
-          background-color: #1967D2 !important;
+          background-color: #1E88E5 !important;
           color: #FFFFFF !important;
-          border: none !important;
+          border: 1px solid #90CAF9 !important;
           border-radius: 6px !important;
           padding: 6px 14px !important;
-          font-size: 0.78rem !important;
-          font-weight: 600 !important;
+          font-size: 0.76rem !important;
+          font-weight: 800 !important;
           text-shadow: none !important;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-close-btn {
-          color: #5F6368 !important;
+          color: #90CAF9 !important;
           background: transparent !important;
           border: none !important;
         }
         strong, b {
           color: inherit !important;
         }
-        .gc-surface {
+        thead th {
+          color: #FFFFFF !important;
+        }
+        .codethics-surface-card {
           background-color: ${tema.tarjeta} !important;
           border: 1px solid ${tema.borde} !important;
           color: ${tema.textoPrincipal} !important;
-          border-radius: 8px !important;
-          box-shadow: none !important;
+          box-shadow: ${
+            modoNoche
+              ? '0 10px 28px rgba(0, 8, 22, 0.45)'
+              : '0 10px 26px rgba(0, 40, 85, 0.08)'
+          } !important;
         }
-        .gc-tab-btn {
-          position: relative;
-          background: transparent;
-          border: none;
-          height: 62px;
-          padding: 0 1.15rem;
-          font-size: 0.88rem;
-          font-weight: 600;
-          cursor: pointer;
-          color: ${tema.textoSecundario};
-          transition: color 0.16s ease, background-color 0.16s ease;
-          white-space: nowrap;
+        .codethics-nav-pill {
+          transition: all 0.18s ease !important;
+          font-weight: 800 !important;
+          letter-spacing: 0.2px;
         }
-        .gc-tab-btn:hover {
-          background-color: ${modoNoche ? 'rgba(255,255,255,0.04)' : '#F8F9FA'};
-          color: ${tema.textoPrincipal};
-        }
-        .gc-tab-btn.is-active {
-          color: ${tema.azulClassroom};
-        }
-        .gc-tab-btn.is-active::after {
-          content: '';
-          position: absolute;
-          left: 10px;
-          right: 10px;
-          bottom: 0;
-          height: 3.5px;
-          border-radius: 4px 4px 0 0;
-          background-color: ${tema.azulClassroom};
+        .codethics-nav-pill:hover {
+          transform: translateY(-1px);
         }
       `}</style>
 
-      {/* BARRA SUPERIOR UNIFICADA ESTILO GOOGLE CLASSROOM */}
-      <header
+      {/* ENCABEZADO SUPERIOR HERO CODETHICS × BULMA */}
+      <header className="codethics-hero-header" style={{ padding: '0.85rem 1.5rem' }}>
+        <div
+          className="container is-max-widescreen"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem', flexWrap: 'wrap' }}>
+            <LogoCodethicsBanner height={46} />
+            <div>
+              <div className="tags has-addons" style={{ marginBottom: '0.2rem' }}>
+                <span className="tag is-info is-dark" style={{ fontWeight: 800, fontSize: '0.68rem' }}>
+                  UNIMAR
+                </span>
+                <span
+                  className="tag"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    color: '#E1EFFE',
+                    fontWeight: 700,
+                    fontSize: '0.68rem'
+                  }}
+                >
+                  Ingeniería de Sistemas
+                </span>
+              </div>
+              <h1 style={{ color: '#FFFFFF', fontSize: '1.1rem', fontWeight: 900, margin: 0 }}>
+                Codethics · Programación III (Flutter y Bases de Datos)
+              </h1>
+            </div>
+          </div>
+
+          <div
+            id="tour-header-perfil"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.95rem',
+              padding: '0.4rem 0.75rem',
+              borderRadius: '10px',
+              backgroundColor: 'rgba(0, 24, 55, 0.42)',
+              border: '1px solid rgba(144, 202, 249, 0.35)'
+            }}
+          >
+            <div style={{ textAlign: 'right' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '0.45rem',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <span
+                  className={`tag ${
+                    rolUsuarioActual === 'admin'
+                      ? 'is-warning'
+                      : rolUsuarioActual === 'docente'
+                      ? 'is-info'
+                      : 'is-link is-light'
+                  }`}
+                  style={{ fontWeight: 900, fontSize: '0.66rem', letterSpacing: '0.4px' }}
+                >
+                  {rolUsuarioActual === 'admin'
+                    ? 'ADMINISTRADOR'
+                    : rolUsuarioActual === 'docente'
+                    ? 'DOCENTE'
+                    : 'ESTUDIANTE'}
+                </span>
+                <p style={{ color: '#FFFFFF', fontSize: '0.88rem', fontWeight: 800, margin: 0 }}>
+                  {usuarioActivo.nombre}
+                </p>
+              </div>
+              <p style={{ color: '#90CAF9', fontSize: '0.73rem', margin: '0.12rem 0 0.22rem 0', fontWeight: 700 }}>
+                {usuarioActivo.cedula}
+                {rolUsuarioActual === 'usuario' ? ` · Puntaje Ético: ${puntosQuests} PTS` : ''}
+              </p>
+              <div
+                className="tags has-addons"
+                style={{ justifyContent: 'flex-end', marginBottom: 0 }}
+                title="Racha sincronizada automáticamente con Supabase por cada día consecutivo conectado"
+              >
+                <span
+                  className="tag"
+                  style={{
+                    backgroundColor: '#003876',
+                    color: '#FFFFFF',
+                    border: '1px solid #90CAF9',
+                    fontWeight: 900,
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  🔥 Racha: {rachaDiasActual}{' '}
+                  {rachaDiasActual === 1 ? 'día seguido' : 'días seguidos'}
+                </span>
+                <span
+                  className="tag"
+                  style={{
+                    backgroundColor: '#001F42',
+                    color: '#90CAF9',
+                    border: '1px solid #1E88E5',
+                    fontWeight: 800,
+                    fontSize: '0.68rem'
+                  }}
+                >
+                  Récord: {mejorRachaActual}d
+                </span>
+              </div>
+            </div>
+            <LogoUnimarOficial size={50} />
+          </div>
+        </div>
+      </header>
+
+      {/* BARRA DE NAVEGACIÓN STICKY CON BULMA + ENGRANAJE Y TRANSICIONES JSON/DRIVER.JS */}
+      <nav
+        className="codethics-subnav"
         style={{
-          backgroundColor: tema.fondoBarra,
-          borderBottom: `1px solid ${tema.borde}`,
+          padding: '0.55rem 1.5rem',
           position: 'sticky',
           top: 0,
-          zIndex: 45
+          zIndex: 40
         }}
       >
         <div
+          className="container is-max-widescreen"
           style={{
-            maxWidth: '1280px',
-            margin: '0 auto',
-            padding: '0 1.25rem',
-            minHeight: '62px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.75rem'
+            gap: '0.6rem'
           }}
         >
-          {/* Izquierda: Ajustes + Logo Codethics + Nombre de la clase */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {/* Botón de Engranaje (Ajustes + Selector de Animación Driver.js/JSON) */}
             <div id="tour-btn-engranaje" style={{ position: 'relative' }}>
               <button
                 type="button"
+                className="button is-small"
                 onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
-                title="Ajustes y sesión"
+                title="Ajustes, Transiciones y Cerrar Sesión"
                 style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  border: 'none',
-                  backgroundColor: menuEngranajeAbierto ? tema.azulSuave : 'transparent',
-                  cursor: 'pointer',
+                  backgroundColor: menuEngranajeAbierto ? '#1E88E5' : '#002855',
+                  border: '1.5px solid #90CAF9',
+                  borderRadius: '8px',
+                  height: '2.15rem',
+                  padding: '0 0.65rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}
               >
-                <IconoEngranajeSVG size={20} color={tema.textoSecundario} />
+                <IconoEngranajeSVG size={18} color="#FFFFFF" />
               </button>
 
-              {/* Menú limpio estilo Google Classroom (sin selector de animación extra) */}
+              {/* Menú Desplegable Bulma del Engranaje */}
               {menuEngranajeAbierto && (
                 <div
+                  className="box"
                   style={{
                     position: 'absolute',
-                    top: 'calc(100% + 6px)',
+                    top: 'calc(100% + 8px)',
                     left: 0,
-                    width: '250px',
-                    backgroundColor: tema.tarjeta,
-                    border: `1px solid ${tema.borde}`,
-                    borderRadius: '8px',
-                    padding: '0.55rem',
-                    boxShadow: '0 6px 20px rgba(60, 64, 67, 0.22)',
+                    width: '295px',
+                    backgroundColor: '#002855',
+                    border: '2px solid #90CAF9',
+                    borderRadius: '10px',
+                    padding: '0.9rem',
+                    boxShadow: '0 14px 32px rgba(0, 15, 40, 0.55)',
                     zIndex: 99
                   }}
                 >
-                  <p
-                    style={{
-                      color: tema.textoSecundario,
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      padding: '0.35rem 0.6rem',
-                      margin: 0
-                    }}
-                  >
-                    Opciones del aula
+                  <p style={{ color: '#90CAF9', fontSize: '0.71rem', fontWeight: 800, margin: '0 0 0.6rem 0', letterSpacing: '0.5px' }}>
+                    AJUSTES DE LA PLATAFORMA
                   </p>
                   <button
                     type="button"
+                    className="button is-small is-fullwidth"
                     onClick={() => setModoNoche(!modoNoche)}
                     style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '0.55rem 0.7rem',
-                      backgroundColor: 'transparent',
-                      color: tema.textoPrincipal,
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '0.84rem',
-                      fontWeight: 500,
-                      cursor: 'pointer'
+                      marginBottom: '0.45rem',
+                      backgroundColor: modoNoche ? '#1E88E5' : '#FFFFFF',
+                      color: modoNoche ? '#FFFFFF' : '#002855',
+                      fontWeight: 800,
+                      border: 'none'
                     }}
                   >
-                    {modoNoche ? '☀️ Cambiar a tema claro' : '🌙 Cambiar a tema oscuro'}
+                    {modoNoche ? '🌙 MODO NOCHE: ACTIVADO' : '☀️ MODO CLARO: ACTIVADO'}
                   </button>
                   <button
                     type="button"
+                    className="button is-small is-fullwidth"
                     onClick={() => {
                       setMenuEngranajeAbierto(false);
                       iniciarTourDriverJS();
                     }}
                     style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '0.55rem 0.7rem',
-                      backgroundColor: 'transparent',
-                      color: tema.textoPrincipal,
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '0.84rem',
-                      fontWeight: 500,
-                      cursor: 'pointer'
+                      marginBottom: '0.55rem',
+                      backgroundColor: '#0056B3',
+                      color: '#FFFFFF',
+                      fontWeight: 800,
+                      border: '1px solid rgba(144, 202, 249, 0.6)'
                     }}
                   >
-                    🧭 Recorrido guiado del aula
+                    🧭 INICIAR TOUR GUIADO
                   </button>
-                  <hr style={{ margin: '0.35rem 0', backgroundColor: tema.borde }} />
                   <button
                     type="button"
+                    className="button is-small is-fullwidth"
                     onClick={() => {
                       if (driverTourRef.current) {
                         try {
@@ -5136,860 +5246,844 @@ export default function App() {
                       setUsuarioActivo(null);
                     }}
                     style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '0.55rem 0.7rem',
-                      backgroundColor: 'transparent',
-                      color: '#D93025',
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '0.84rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Cerrar sesión
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div
-              onClick={() => cambiarSeccionConTransicion('principal')}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', cursor: 'pointer' }}
-            >
-              {modoNoche ? (
-                <div style={{ backgroundColor: '#FFFFFF', padding: '3px 8px', borderRadius: '6px' }}>
-                  <LogoCodethicsBanner height={28} sinMarco />
-                </div>
-              ) : (
-                <LogoCodethicsBanner height={34} sinMarco />
-              )}
-              <span style={{ width: '1px', height: '24px', backgroundColor: tema.borde }} />
-              <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: tema.textoPrincipal, lineHeight: 1.15 }}>
-                  Programación III
-                </div>
-                <div style={{ fontSize: '0.74rem', color: tema.textoSecundario }}>
-                  Ingeniería de Sistemas · UNIMAR
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Centro: Pestañas horizontales estilo Google Classroom (Tablón / Trabajo de clase) */}
-          <nav
-            aria-label="Secciones de la clase"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              overflowX: 'auto'
-            }}
-          >
-            {[
-              { id: 'principal', texto: 'Tablón' },
-              { id: 'ejemplos', texto: 'Ejemplos' },
-              { id: 'noticias', texto: 'Noticias' },
-              { id: 'quests', texto: 'Quests' },
-              { id: 'foro', texto: 'Foro' },
-              ...(esAdmin ? [{ id: 'admin_bd', texto: 'Base de datos' }] : [])
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => cambiarSeccionConTransicion(tab.id)}
-                className={`gc-tab-btn ${seccionActiva === tab.id ? 'is-active' : ''}`}
-              >
-                {tab.texto}
-              </button>
-            ))}
-          </nav>
-
-          {/* Derecha: Racha diaria, puntos y avatar circular del usuario */}
-          <div
-            id="tour-header-perfil"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.65rem'
-            }}
-          >
-            <div
-              title={`Racha actual: ${rachaDiasActual} días seguidos · Récord: ${mejorRachaActual} días`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.28rem 0.65rem',
-                borderRadius: '999px',
-                backgroundColor: tema.azulSuave,
-                color: tema.azulClassroom,
-                fontSize: '0.78rem',
-                fontWeight: 600
-              }}
-            >
-              <span>🔥 {rachaDiasActual}d</span>
-              <span style={{ opacity: 0.75, fontSize: '0.72rem' }}>· máx {mejorRachaActual}d</span>
-            </div>
-
-            {rolUsuarioActual === 'usuario' && (
-              <span
-                style={{
-                  padding: '0.28rem 0.65rem',
-                  borderRadius: '999px',
-                  border: `1px solid ${tema.borde}`,
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: tema.textoPrincipal
-                }}
-              >
-                {puntosQuests} pts
-              </span>
-            )}
-
-            {rolUsuarioActual !== 'usuario' && (
-              <span
-                style={{
-                  padding: '0.24rem 0.6rem',
-                  borderRadius: '6px',
-                  backgroundColor: rolUsuarioActual === 'admin' ? '#FEF7E0' : '#E8F0FE',
-                  color: rolUsuarioActual === 'admin' ? '#B06000' : '#1967D2',
-                  fontSize: '0.74rem',
-                  fontWeight: 700
-                }}
-              >
-                {rolUsuarioActual === 'admin' ? 'Admin' : 'Docente'}
-              </span>
-            )}
-
-            <div
-              title={`${usuarioActivo.nombre} (${usuarioActivo.cedula})`}
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                backgroundColor: '#1967D2',
-                color: '#FFFFFF',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              {inicialUsuario}
-            </div>
-          </div>
-        </div>
-
-        {/* Línea de barrido estilo Google Classroom al cambiar de pestaña */}
-        {infoTransicionActiva && (
-          <div
-            className="gc-barra-transicion-top"
-            style={{ '--gc-color-barra': infoTransicionActiva.colorBarra }}
-          />
-        )}
-      </header>
-
-      {/* CONTENEDOR CENTRAL ESTILO GOOGLE CLASSROOM (ANCHO DE LECTURA 1060px) */}
-      <main
-        style={{
-          maxWidth: seccionActiva === 'admin_bd' ? '1220px' : '1060px',
-          width: '100%',
-          margin: '0 auto',
-          padding: '1.5rem 1rem 2.2rem',
-          flex: 1
-        }}
-      >
-        <div
-          key={`${seccionActiva}-${claveAnimacionSeccion}`}
-          className={`gc-vista-escalonada ${
-            direccionAnimacionJSON === 'derecha' ? 'gc-anim-derecha' : 'gc-anim-izquierda'
-          }`}
-          style={{
-            '--gc-duracion': `${configTransicionActual.duracionMs}ms`,
-            '--gc-offset-x': `${configTransicionActual.desplazamientoX}px`,
-            '--gc-offset-y': `${configTransicionActual.desplazamientoY}px`,
-            '--gc-curva': configTransicionActual.curvaEasing
-          }}
-        >
-        {/* ==================================================================
-            APARTADO 1: TABLÓN DE LA CLASE (ESTRUCTURA GOOGLE CLASSROOM)
-            ================================================================== */}
-        {seccionActiva === 'principal' && (
-          <div>
-            {/* Banner Superior del Curso al Estilo Google Classroom */}
-            <div
-              id="tour-bienvenida"
-              style={{
-                position: 'relative',
-                borderRadius: '12px',
-                overflow: 'hidden',
-                minHeight: '196px',
-                background: 'linear-gradient(135deg, #1967D2 0%, #174EA6 100%)',
-                padding: '1.5rem 1.75rem',
-                marginBottom: '1.5rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                color: '#FFFFFF'
-              }}
-            >
-              {/* Ilustración geométrica sutil tipo Classroom en el fondo derecho */}
-              <svg
-                width="260"
-                height="196"
-                viewBox="0 0 260 196"
-                fill="none"
-                style={{ position: 'absolute', right: 0, bottom: 0, opacity: 0.16, pointerEvents: 'none' }}
-              >
-                <circle cx="210" cy="40" r="78" stroke="#FFFFFF" strokeWidth="16" />
-                <rect x="85" y="92" width="140" height="86" rx="12" stroke="#FFFFFF" strokeWidth="10" />
-                <path d="M122 126L106 138L122 150M166 126L182 138L166 150M150 120L138 156" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" />
-              </svg>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', position: 'relative' }}>
-                <span
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.18)',
-                    padding: '0.22rem 0.7rem',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
-                >
-                  Universidad de Margarita · Ingeniería de Sistemas
-                </span>
-                <LogoUnimarOficial size={42} />
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-end',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                  position: 'relative',
-                  marginTop: '1.8rem'
-                }}
-              >
-                <div>
-                  <h1 style={{ fontSize: '1.68rem', fontWeight: 600, margin: '0 0 0.2rem 0', color: '#FFFFFF' }}>
-                    Programación III — Flutter y Bases de Datos
-                  </h1>
-                  <p style={{ fontSize: '0.94rem', margin: 0, color: 'rgba(255,255,255,0.92)', fontWeight: 400 }}>
-                    Codethics · Programa con IA y criterio propio
-                  </p>
-                </div>
-
-                {esDocenteOAdmin && (
-                  <button
-                    type="button"
-                    disabled={refrescandoTodoIA}
-                    onClick={ejecutarRefrescoGlobalDocenteIA}
-                    className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      color: '#1967D2',
-                      fontWeight: 600,
-                      borderRadius: '6px',
+                      backgroundColor: '#E8F2FE',
+                      color: '#00224B',
+                      fontWeight: 900,
                       border: 'none'
                     }}
                   >
-                    Refrescar con IA para todos los estudiantes
+                    CERRAR SESIÓN
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
-            {avisoRefrescoDocente && esDocenteOAdmin && (
-              <div
-                className="notification is-info is-light"
-                style={{
-                  padding: '0.75rem 1rem',
-                  marginBottom: '1.2rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  borderRadius: '8px'
-                }}
-              >
-                {avisoRefrescoDocente}
-              </div>
-            )}
+            {/* Pestañas principales con transición animada exclusivamente en JSON */}
+            {[
+              { id: 'principal', texto: 'PÁGINA PRINCIPAL' },
+              { id: 'ejemplos', texto: 'EJEMPLOS' },
+              { id: 'noticias', texto: 'TEMAS DE INTERÉS / NOTICIAS' },
+              { id: 'quests', texto: 'QUESTS' },
+              { id: 'foro', texto: 'FORO CHAT' },
+              ...(esAdmin ? [{ id: 'admin_bd', texto: 'BASE DE DATOS (ADMIN)' }] : [])
+            ].map((tab) => {
+              const esActiva = seccionActiva === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => cambiarSeccionConTransicion(tab.id)}
+                  className="button is-small codethics-nav-pill"
+                  style={{
+                    height: '2.2rem',
+                    padding: '0 1rem',
+                    fontSize: '0.76rem',
+                    borderRadius: '9px',
+                    border: esActiva ? '1.5px solid #FFFFFF' : '1px solid rgba(144, 202, 249, 0.36)',
+                    backgroundColor: esActiva ? '#FFFFFF' : 'rgba(0, 26, 58, 0.65)',
+                    color: esActiva ? '#00224B' : '#E8F2FE',
+                    boxShadow: esActiva ? '0 6px 16px rgba(0, 18, 42, 0.26)' : 'none'
+                  }}
+                >
+                  {tab.texto}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {infoTransicionActiva && (
+          <div style={{ marginTop: '0.5rem' }}>
+            <div className="codethics-barra-transicion" />
+          </div>
+        )}
+      </nav>
 
-            {/* Estructura de 2 Columnas propia de Google Classroom: Barra lateral izquierda + Tablón principal */}
-            <div className="columns is-variable is-4">
-              {/* COLUMNA IZQUIERDA (Resumen del alumno + Accesos de Trabajo de clase) */}
-              <div className="column is-3-desktop">
-                <div className="gc-surface" style={{ padding: '1.1rem 1.15rem', marginBottom: '1rem' }}>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 600, color: tema.textoPrincipal, margin: '0 0 0.8rem 0' }}>
-                    Tu resumen en la clase
-                  </h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.83rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: tema.textoSecundario }}>Racha diaria</span>
-                      <strong style={{ color: tema.textoPrincipal }}>🔥 {rachaDiasActual} {rachaDiasActual === 1 ? 'día' : 'días'}</strong>
+      {/* CONTENIDO PRINCIPAL DE CADA APARTADO CON COREOGRAFÍA JSON ESCALONADA */}
+      <main className="container is-max-widescreen" style={{ width: '100%', padding: '1.5rem 1rem 2rem', flex: 1 }}>
+        <div
+          key={`${seccionActiva}-${claveAnimacionSeccion}`}
+          className={`codethics-cascada ${
+            direccionAnimacionJSON === 'derecha' ? 'codethics-anim-derecha' : 'codethics-anim-izquierda'
+          }`}
+        >
+        {/* ==================================================================
+            APARTADO 1: PÁGINA PRINCIPAL (EXPLOTANDO BULMA 1.0 AL MÁXIMO)
+            ================================================================== */}
+        {seccionActiva === 'principal' && (
+          <div>
+            {/* Hero / Tarjeta de Bienvenida + Level KPI Strip de Bulma */}
+            <div
+              id="tour-bienvenida"
+              className="card codethics-bulma-card codethics-surface-card"
+              style={{ marginBottom: '1.25rem', overflow: 'hidden' }}
+            >
+              <div className="card-content" style={{ padding: '1.4rem 1.5rem' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    flexWrap: 'wrap',
+                    gap: '1rem',
+                    marginBottom: '1.15rem'
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: '260px' }}>
+                    <div className="tags has-addons" style={{ marginBottom: '0.4rem' }}>
+                      <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
+                        CODETHICS
+                      </span>
+                      <span className="tag is-info" style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}>
+                        PANEL ACADÉMICO · PROGRAMACIÓN III
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: tema.textoSecundario }}>Mejor racha</span>
-                      <strong style={{ color: tema.textoPrincipal }}>{mejorRachaActual} días</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: tema.textoSecundario }}>Puntaje ético</span>
-                      <strong style={{ color: tema.azulClassroom }}>{puntosQuests} pts</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: tema.textoSecundario }}>Quests superadas</span>
-                      <strong style={{ color: tema.textoPrincipal }}>{cantidadQuestsCorrectas}</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: tema.textoSecundario }}>Ejemplos resueltos</span>
-                      <strong style={{ color: tema.textoPrincipal }}>{Object.keys(ejemplosResueltosIds).length} / 5</strong>
-                    </div>
-                    <hr style={{ margin: '0.2rem 0', backgroundColor: tema.borde }} />
-                    <div style={{ fontSize: '0.76rem', color: tema.textoSecundario }}>
-                      Próxima rotación (08:00 AM):{' '}
-                      <strong style={{ color: tema.textoPrincipal }}>{formatearReloj24h(segundosRestantes24h)}</strong>
-                    </div>
+                    <h2
+                      style={{
+                        color: tema.textoPrincipal,
+                        fontSize: '1.45rem',
+                        fontWeight: 900,
+                        margin: '0 0 0.35rem 0',
+                        letterSpacing: '-0.2px'
+                      }}
+                    >
+                      Bienvenido(a) a Codethics, {usuarioActivo.nombre}
+                    </h2>
+                    <p style={{ color: tema.textoSecundario, fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
+                      <strong>Programa con IA y criterio propio:</strong> audita fragmentos sugeridos por IA, domina el ciclo de vida en{' '}
+                      <strong>Flutter (Dart)</strong> y aplica consultas parametrizadas seguras en <strong>bases de datos</strong>.
+                    </p>
                   </div>
                 </div>
 
-                {/* Módulos de Trabajo de clase */}
-                <div id="tour-accesos-rapidos" className="gc-surface" style={{ padding: '1rem 1.1rem' }}>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 600, color: tema.textoPrincipal, margin: '0 0 0.7rem 0' }}>
-                    Trabajo de clase
-                  </h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    {[
-                      { id: 'ejemplos', nombre: 'Ejemplos prácticos', meta: '+50 pts' },
-                      { id: 'quests', nombre: 'Quests diarias', meta: '+150 pts' },
-                      { id: 'noticias', nombre: 'Noticias verificadas', meta: `${articulosNoticias.slice(0, 10).length} notas` },
-                      { id: 'foro', nombre: 'Foro de la clase', meta: `${tematicasForo.length} temas` }
-                    ].map((mod) => (
+                {/* Bulma Level KPIs */}
+                <div
+                  className="level"
+                  style={{
+                    backgroundColor: modoNoche ? 'rgba(0, 24, 55, 0.72)' : '#EBF4FF',
+                    border: `1px solid ${tema.borde}`,
+                    borderRadius: '10px',
+                    padding: '0.85rem 1rem',
+                    marginBottom: 0
+                  }}
+                >
+                  <div className="level-item has-text-centered">
+                    <div>
+                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
+                        Racha Activa
+                      </p>
+                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
+                        🔥 {rachaDiasActual} {rachaDiasActual === 1 ? 'día' : 'días'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="level-item has-text-centered">
+                    <div>
+                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
+                        Puntaje Ético
+                      </p>
+                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
+                        {puntosQuests} PTS
+                      </p>
+                    </div>
+                  </div>
+                  <div className="level-item has-text-centered">
+                    <div>
+                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
+                        Quests Superadas
+                      </p>
+                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
+                        {cantidadQuestsCorrectas} (+150 c/u)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="level-item has-text-centered">
+                    <div>
+                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
+                        Casos Validados
+                      </p>
+                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
+                        {Object.keys(ejemplosResueltosIds).length} / 5 (+50 c/u)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="level-item has-text-centered">
+                    <div>
+                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
+                        Próximo Ciclo IA
+                      </p>
+                      <p className="title is-6" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
+                        ⏱️ {formatearReloj24h(segundosRestantes24h)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* CARTELERA DE AVISOS DEL DOCENTE EN PÁGINA PRINCIPAL (VISIBLE PARA TODOS LOS ESTUDIANTES; CREAR, EDITAR Y QUITAR POR DOCENTE/ADMIN) */}
+            {(esDocenteOAdmin || avisosInicio.length > 0) && (
+              <article
+                className="message is-link codethics-bulma-card"
+                style={{
+                  backgroundColor: '#00224B',
+                  border: '1px solid rgba(144, 202, 249, 0.42)',
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  marginBottom: '1.35rem',
+                  boxShadow: '0 12px 28px rgba(0, 28, 64, 0.16)'
+                }}
+              >
+                <div
+                  className="message-header"
+                  style={{
+                    background: 'linear-gradient(125deg, #001B3D 0%, #003572 100%)',
+                    borderBottom: '1px solid rgba(144, 202, 249, 0.28)',
+                    padding: '1rem 1.35rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div>
+                    <div className="tags has-addons" style={{ marginBottom: '0.25rem' }}>
+                      <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.68rem' }}>
+                        CARTELERA DOCENTE
+                      </span>
+                      <span
+                        className="tag"
+                        style={{
+                          backgroundColor: '#001833',
+                          color: '#90CAF9',
+                          fontWeight: 800,
+                          fontSize: '0.68rem'
+                        }}
+                      >
+                        Visible para todos los estudiantes ({avisosInicio.length}{' '}
+                        {avisosInicio.length === 1 ? 'aviso activo' : 'avisos activos'})
+                      </span>
+                    </div>
+                    <h3 style={{ color: '#FFFFFF', fontSize: '1.1rem', fontWeight: 900, margin: 0 }}>
+                      📢 Avisos Oficiales de la Cátedra — Programación III
+                    </h3>
+                  </div>
+
+                  {esDocenteOAdmin && (
+                    <div className="buttons" style={{ marginBottom: 0 }}>
                       <button
-                        key={mod.id}
                         type="button"
-                        onClick={() => cambiarSeccionConTransicion(mod.id)}
+                        className="button is-small is-light"
+                        onClick={() => {
+                          if (mostrarFormAviso) {
+                            cancelarFormularioAvisoDocente();
+                          } else {
+                            setIdAvisoEditando(null);
+                            setTituloNuevoAviso('');
+                            setContenidoNuevoAviso('');
+                            setImportanciaNuevoAviso('informativo');
+                            setMostrarFormAviso(true);
+                          }
+                        }}
+                        style={{ fontWeight: 900, color: '#00224B', borderRadius: '8px' }}
+                      >
+                        {mostrarFormAviso ? 'OCULTAR EDITOR DE AVISO' : '+ PUBLICAR NUEVO AVISO'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={refrescandoTodoIA}
+                        onClick={ejecutarRefrescoGlobalDocenteIA}
+                        className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
+                        style={{ fontWeight: 900, color: '#00224B', borderRadius: '8px' }}
+                      >
+                        🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="message-body" style={{ backgroundColor: '#002855', color: '#FFFFFF', border: 'none', padding: '1.15rem 1.25rem' }}>
+                  {avisoRefrescoDocente && esDocenteOAdmin && (
+                    <div
+                      className="notification is-info is-light"
+                      style={{
+                        padding: '0.65rem 0.95rem',
+                        marginBottom: '0.9rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
+                        color: '#002855'
+                      }}
+                    >
+                      {avisoRefrescoDocente}
+                    </div>
+                  )}
+
+                  {esDocenteOAdmin && mostrarFormAviso && (
+                    <form
+                      onSubmit={publicarAvisoDocente}
+                      className="box"
+                      style={{
+                        backgroundColor: '#001B3A',
+                        border: '1px solid #90CAF9',
+                        borderRadius: '10px',
+                        padding: '1rem',
+                        marginBottom: avisosInicio.length > 0 ? '1rem' : 0
+                      }}
+                    >
+                      <p style={{ color: '#90CAF9', fontSize: '0.76rem', fontWeight: 900, marginBottom: '0.6rem' }}>
+                        {idAvisoEditando !== null
+                          ? '✏️ EDITANDO AVISO PUBLICADO EN LA PÁGINA PRINCIPAL'
+                          : '➕ NUEVO AVISO VISIBLE PARA TODOS LOS ESTUDIANTES'}
+                      </p>
+                      <div className="columns is-variable is-2" style={{ marginBottom: '0.25rem' }}>
+                        <div className="column is-8-tablet">
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={tituloNuevoAviso}
+                            onChange={(e) => setTituloNuevoAviso(e.target.value)}
+                            placeholder="Título del aviso (ej. Entrega Práctica de StatefulWidget y SQLite)..."
+                            style={{
+                              backgroundColor: '#FFFFFF',
+                              color: '#002855',
+                              fontWeight: 700,
+                              height: '2.35rem'
+                            }}
+                            required
+                          />
+                        </div>
+                        <div className="column is-4-tablet">
+                          <div className="select is-small is-fullwidth">
+                            <select
+                              value={importanciaNuevoAviso}
+                              onChange={(e) => setImportanciaNuevoAviso(e.target.value)}
+                              style={{
+                                backgroundColor: '#FFFFFF',
+                                color: '#002855',
+                                fontWeight: 800,
+                                height: '2.35rem'
+                              }}
+                            >
+                              <option value="informativo">Aviso Informativo</option>
+                              <option value="importante">Aviso Importante</option>
+                              <option value="evaluacion">Fecha de Evaluación</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="field" style={{ marginBottom: '0.65rem' }}>
+                        <textarea
+                          className="textarea is-small"
+                          rows={3}
+                          value={contenidoNuevoAviso}
+                          onChange={(e) => setContenidoNuevoAviso(e.target.value)}
+                          placeholder="Escribe aquí el comunicado o instrucciones que verán todos los estudiantes al iniciar sesión..."
+                          style={{
+                            backgroundColor: '#FFFFFF',
+                            color: '#002855',
+                            fontWeight: 600,
+                            fontSize: '0.85rem'
+                          }}
+                          required
+                        />
+                      </div>
+                      <div className="buttons" style={{ marginBottom: 0 }}>
+                        <button
+                          type="submit"
+                          disabled={guardandoAviso}
+                          className={`button is-info is-small ${guardandoAviso ? 'is-loading' : ''}`}
+                          style={{ fontWeight: 900 }}
+                        >
+                          {idAvisoEditando !== null
+                            ? 'GUARDAR CAMBIOS DEL AVISO'
+                            : 'PUBLICAR AVISO PARA TODOS LOS ESTUDIANTES'}
+                        </button>
+                        {idAvisoEditando !== null && (
+                          <button
+                            type="button"
+                            className="button is-light is-small"
+                            onClick={cancelarFormularioAvisoDocente}
+                            style={{ fontWeight: 800, color: '#002855' }}
+                          >
+                            CANCELAR EDICIÓN
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  )}
+
+                  {avisosInicio.length === 0 && esDocenteOAdmin && !mostrarFormAviso && (
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#E1EFFE', fontWeight: 600 }}>
+                      Actualmente no hay avisos publicados en la Página Principal. Pulsa «+ PUBLICAR NUEVO AVISO» para fijar un comunicado visible para toda la sección.
+                    </p>
+                  )}
+
+                  {avisosInicio.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                      {avisosInicio.map((av) => {
+                        const imp = String(av.importancia || 'informativo').toLowerCase();
+                        const claseTagImp =
+                          imp === 'evaluacion'
+                            ? 'is-danger'
+                            : imp === 'importante'
+                            ? 'is-warning'
+                            : 'is-info';
+                        const confirmandoQuitar = idAvisoConfirmarQuitar === av.id;
+                        return (
+                          <div
+                            key={av.id}
+                            style={{
+                              backgroundColor: '#003876',
+                              borderLeft:
+                                imp === 'evaluacion'
+                                  ? '5px solid #FF5252'
+                                  : imp === 'importante'
+                                  ? '5px solid #FFD54F'
+                                  : '5px solid #90CAF9',
+                              borderRadius: '8px',
+                              padding: '0.9rem 1.05rem',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                              gap: '0.85rem',
+                              flexWrap: 'wrap'
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: '230px' }}>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  gap: '0.5rem',
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                  marginBottom: '0.3rem'
+                                }}
+                              >
+                                <span className={`tag ${claseTagImp}`} style={{ fontWeight: 900, fontSize: '0.68rem' }}>
+                                  {imp.toUpperCase()}
+                                </span>
+                                <span style={{ fontSize: '0.75rem', color: '#90CAF9', fontWeight: 800 }}>
+                                  Docente: {av.autor_nombre || 'Flavio'}
+                                </span>
+                              </div>
+                              <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.98rem', fontWeight: 900, color: '#FFFFFF' }}>
+                                {av.titulo}
+                              </h4>
+                              <p style={{ margin: 0, fontSize: '0.86rem', color: '#FFFFFF', lineHeight: 1.48, whiteSpace: 'pre-line' }}>
+                                {av.contenido}
+                              </p>
+                            </div>
+
+                            {esDocenteOAdmin && (
+                              <div className="buttons are-small" style={{ marginBottom: 0 }}>
+                                <button
+                                  type="button"
+                                  className="button is-light"
+                                  onClick={() => iniciarEdicionAvisoDocente(av)}
+                                  style={{ fontWeight: 800, color: '#002855' }}
+                                >
+                                  ✏️ EDITAR
+                                </button>
+                                {confirmandoQuitar ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="button is-danger"
+                                      onClick={() => eliminarAvisoDocente(av.id)}
+                                      style={{ fontWeight: 900 }}
+                                    >
+                                      CONFIRMAR QUITAR
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="button is-dark"
+                                      onClick={() => setIdAvisoConfirmarQuitar(null)}
+                                      style={{ fontWeight: 800 }}
+                                    >
+                                      CANCELAR
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="button is-dark"
+                                    onClick={() => setIdAvisoConfirmarQuitar(av.id)}
+                                    style={{
+                                      backgroundColor: '#001F42',
+                                      color: '#FFFFFF',
+                                      border: '1px solid #90CAF9',
+                                      fontWeight: 800
+                                    }}
+                                  >
+                                    🗑️ QUITAR AVISO
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </article>
+            )}
+
+            {/* Tarjetas Bulma Columns de acceso directo a los apartados */}
+            <div id="tour-accesos-rapidos" className="columns is-multiline is-variable is-3" style={{ marginBottom: '0.75rem' }}>
+              {[
+                {
+                  id: 'ejemplos',
+                  badge: '+50 PTS / CASO',
+                  colorTag: 'is-info',
+                  titulo: '1. Ejemplos en Flutter',
+                  desc: '5 casos interactivos de ciclo de vida, Null Safety, dispose() y sqflite por bloques.'
+                },
+                {
+                  id: 'noticias',
+                  badge: 'MÁX. 10 FUENTES',
+                  colorTag: 'is-primary',
+                  titulo: '2. Noticias Flutter + IA',
+                  desc: 'Boletín verificado cada 24 horas sobre avances y riesgos de la IA en programación.'
+                },
+                {
+                  id: 'quests',
+                  badge: '+150 PTS / QUEST',
+                  colorTag: 'is-success',
+                  titulo: '3. Quests Prácticas',
+                  desc: 'Misiones diarias sincronizadas para toda la sección con 3 opciones de auditoría.'
+                },
+                {
+                  id: 'foro',
+                  badge: `${tematicasForo.length} TEMÁTICAS`,
+                  colorTag: 'is-link',
+                  titulo: '4. Foro Chat Estudiantil',
+                  desc: 'Salas de debate administradas por el docente con respuestas y código Dart opcional.'
+                }
+              ].map((item) => (
+                <div key={item.id} className="column is-3-desktop is-6-tablet" style={{ display: 'flex' }}>
+                  <div
+                    className="card codethics-bulma-card codethics-bulma-card-hover codethics-surface-card"
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <div className="card-content" style={{ padding: '1.15rem 1.2rem 0.9rem' }}>
+                      <span className={`tag ${item.colorTag}`} style={{ fontWeight: 900, fontSize: '0.68rem', marginBottom: '0.5rem' }}>
+                        {item.badge}
+                      </span>
+                      <h3 style={{ color: tema.textoPrincipal, fontSize: '1.02rem', fontWeight: 900, margin: '0 0 0.4rem 0' }}>
+                        {item.titulo}
+                      </h3>
+                      <p style={{ color: tema.textoSecundario, fontSize: '0.83rem', margin: 0, lineHeight: 1.45 }}>
+                        {item.desc}
+                      </p>
+                    </div>
+                    <div style={{ padding: '0 1.2rem 1.15rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => cambiarSeccionConTransicion(item.id)}
+                        className="button is-link is-small is-fullwidth"
+                        style={{
+                          backgroundColor: '#002855',
+                          fontWeight: 800,
+                          borderRadius: '8px'
+                        }}
+                      >
+                        ABRIR APARTADO →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* LEADERBOARD BULMA TABLE: TOP ESTUDIANTES CON MÁS PUNTOS ÉTICOS */}
+            <div
+              id="tour-leaderboard"
+              className="card codethics-bulma-card codethics-surface-card"
+              style={{ marginBottom: '1.4rem', overflow: 'hidden' }}
+            >
+              <div className="card-content" style={{ padding: '1.3rem 1.4rem' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                    marginBottom: '0.95rem'
+                  }}
+                >
+                  <div>
+                    <span
+                      className="tag is-dark"
+                      style={{
+                        backgroundColor: '#002855',
+                        color: '#90CAF9',
+                        fontWeight: 800,
+                        fontSize: '0.7rem',
+                        marginBottom: '0.3rem'
+                      }}
+                    >
+                      RANKING EN TIEMPO REAL — SINCRONIZADO CON SUPABASE
+                    </span>
+                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.18rem', fontWeight: 900, margin: 0 }}>
+                      🏆 Leaderboard: Top Estudiantes con Más Puntos Éticos
+                    </h3>
+                  </div>
+                  <div className="tags has-addons" style={{ marginBottom: 0 }}>
+                    <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
+                      Tu Puntaje Actual
+                    </span>
+                    <span className="tag is-info" style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 900 }}>
+                      {puntosQuests} PTS
+                    </span>
+                  </div>
+                </div>
+
+                <div className="table-container" style={{ marginBottom: 0 }}>
+                  <table
+                    className="table is-fullwidth is-hoverable"
+                    style={{ backgroundColor: 'transparent', fontSize: '0.84rem', marginBottom: 0 }}
+                  >
+                    <thead>
+                      <tr style={{ backgroundColor: '#002855' }}>
+                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Posición</th>
+                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Estudiante</th>
+                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Cédula</th>
+                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Racha Diaria</th>
+                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Actividad Validada</th>
+                        <th style={{ padding: '0.7rem 0.85rem', textAlign: 'right', color: '#FFFFFF' }}>Puntaje Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {listaLeaderboardOrdenada.map((est, index) => (
+                        <tr
+                          key={est.id}
+                          style={{
+                            backgroundColor: est.esUsuarioActual
+                              ? '#1E88E5'
+                              : index % 2 === 0
+                              ? tema.tarjetaSecundaria
+                              : tema.tarjeta,
+                            color: est.esUsuarioActual ? '#FFFFFF' : tema.textoPrincipal,
+                            fontWeight: est.esUsuarioActual ? 900 : 600
+                          }}
+                        >
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>
+                            {index === 0 ? '🥇 #1 (LÍDER)' : index === 1 ? '🥈 #2' : index === 2 ? '🥉 #3' : `#${index + 1}`}
+                          </td>
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>
+                            {est.nombre} {est.esUsuarioActual ? '(TÚ)' : ''}
+                          </td>
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>{est.cedula}</td>
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde, fontWeight: 800 }}>
+                            🔥 {est.racha || 1} {(est.racha || 1) === 1 ? 'día' : 'días'}
+                          </td>
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>{est.aportes}</td>
+                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde, textAlign: 'right', fontWeight: 900 }}>
+                            {est.puntos} PTS
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Auditor en Vivo de Código Flutter + Checklist Pre-Entrega con Bulma Progress */}
+            <div id="tour-auditor-checklist" className="columns is-variable is-4">
+              <div className="column is-6-desktop" style={{ display: 'flex' }}>
+                <div className="card codethics-bulma-card codethics-surface-card" style={{ width: '100%' }}>
+                  <div className="card-content" style={{ padding: '1.25rem 1.35rem' }}>
+                    <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#003876', marginBottom: '0.4rem' }}>
+                      INSPECTOR ESTÁTICO DART
+                    </span>
+                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.06rem', fontWeight: 900, margin: '0 0 0.35rem 0' }}>
+                      Auditor Rápido de Código Flutter / Dart
+                    </h3>
+                    <p style={{ color: tema.textoSecundario, fontSize: '0.82rem', margin: '0 0 0.75rem 0' }}>
+                      Pega un fragmento sugerido por IA para verificar si abusa del operador (!), llama a setState en build() o concatena SQL.
+                    </p>
+                    <textarea
+                      rows={6}
+                      value={codigoAuditor}
+                      onChange={(e) => setCodigoAuditor(e.target.value)}
+                      className="codethics-code-block"
+                      style={{
+                        width: '100%',
+                        fontSize: '0.8rem',
+                        padding: '0.7rem',
+                        marginBottom: '0.7rem'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={ejecutarAuditoriaFlutter}
+                      className="button is-link is-small"
+                      style={{
+                        backgroundColor: '#0056B3',
+                        fontWeight: 800,
+                        borderRadius: '7px'
+                      }}
+                    >
+                      AUDITAR FRAGMENTO DART
+                    </button>
+
+                    {hallazgosAuditor.length > 0 && (
+                      <div style={{ marginTop: '0.85rem' }}>
+                        {hallazgosAuditor.map((h, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              backgroundColor: tema.tarjetaSecundaria,
+                              borderLeft: '4px solid #0056B3',
+                              padding: '0.65rem 0.8rem',
+                              borderRadius: '6px',
+                              marginBottom: '0.45rem'
+                            }}
+                          >
+                            <p style={{ fontWeight: 800, fontSize: '0.82rem', margin: '0 0 0.2rem 0', color: tema.textoPrincipal }}>
+                              {h.regla}
+                            </p>
+                            <p style={{ fontSize: '0.78rem', margin: 0, color: tema.textoSecundario }}>{h.detalle}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Lista de Verificación Ética Pre-Entrega con Barra de Progreso Bulma */}
+              <div className="column is-6-desktop" style={{ display: 'flex' }}>
+                <div className="card codethics-bulma-card codethics-surface-card" style={{ width: '100%' }}>
+                  <div className="card-content" style={{ padding: '1.25rem 1.35rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                      <span className="tag is-success is-light" style={{ fontWeight: 800, color: '#0F5132' }}>
+                        CONTROL PRE-ENTREGA
+                      </span>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 900, color: tema.textoPrincipal }}>
+                        {totalChecksMarcados} / 5 completados ({Math.round((totalChecksMarcados / 5) * 100)}%)
+                      </span>
+                    </div>
+                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.06rem', fontWeight: 900, margin: '0 0 0.35rem 0' }}>
+                      Lista de Verificación Ética antes de Entregar
+                    </h3>
+                    <progress
+                      className={`progress is-small ${totalChecksMarcados === 5 ? 'is-success' : 'is-link'}`}
+                      value={totalChecksMarcados}
+                      max={5}
+                      style={{ marginBottom: '0.8rem' }}
+                    >
+                      {Math.round((totalChecksMarcados / 5) * 100)}%
+                    </progress>
+
+                    {[
+                      { k: 'c1', t: 'Comprendo y puedo explicar cada StatefulWidget y método de mi entrega.' },
+                      { k: 'c2', t: 'Reemplacé los operadores (!) riesgosos de la IA por tipos anulables y ??.' },
+                      { k: 'c3', t: 'Liberé todos los TextEditingController dentro del método dispose().' },
+                      { k: 'c4', t: 'Verifiqué if (!mounted) return; después de las operaciones con await.' },
+                      { k: 'c5', t: 'Usé consultas con "?" y whereArgs en las pruebas básicas de base de datos.' }
+                    ].map((item) => (
+                      <label
+                        key={item.k}
+                        className="checkbox"
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                          padding: '0.55rem 0.6rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: 'transparent',
-                          color: tema.textoPrincipal,
+                          gap: '0.65rem',
+                          padding: '0.55rem 0.7rem',
+                          marginBottom: '0.45rem',
+                          backgroundColor: tema.tarjetaSecundaria,
+                          border: checksEticos[item.k] ? '1px solid #1E88E5' : '1px solid transparent',
+                          borderRadius: '8px',
                           cursor: 'pointer',
-                          textAlign: 'left',
-                          fontSize: '0.83rem',
-                          fontWeight: 500
+                          fontSize: '0.82rem',
+                          color: tema.textoPrincipal,
+                          fontWeight: 600
                         }}
                       >
-                        <span>{mod.nombre}</span>
-                        <span style={{ fontSize: '0.74rem', color: tema.azulClassroom, fontWeight: 600 }}>
-                          {mod.meta}
-                        </span>
-                      </button>
+                        <input
+                          type="checkbox"
+                          checked={checksEticos[item.k]}
+                          onChange={() => setChecksEticos({ ...checksEticos, [item.k]: !checksEticos[item.k] })}
+                        />
+                        <span>{item.t}</span>
+                      </label>
                     ))}
                   </div>
                 </div>
               </div>
-
-              {/* COLUMNA DERECHA PRINCIPAL DEL TABLÓN */}
-              <div className="column is-9-desktop">
-                {/* 1. Compositor estilo Google Classroom ("Anuncia algo a tu clase") exclusivo para Docente/Admin */}
-                {esDocenteOAdmin && (
-                  <div className="gc-surface gc-card-interactive" style={{ padding: '1rem 1.25rem', marginBottom: '1rem' }}>
-                    {!mostrarFormAviso ? (
-                      <div
-                        onClick={() => {
-                          setIdAvisoEditando(null);
-                          setTituloNuevoAviso('');
-                          setContenidoNuevoAviso('');
-                          setImportanciaNuevoAviso('informativo');
-                          setMostrarFormAviso(true);
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.85rem',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: '38px',
-                            height: '38px',
-                            borderRadius: '50%',
-                            backgroundColor: '#1967D2',
-                            color: '#FFFFFF',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 600,
-                            flexShrink: 0
-                          }}
-                        >
-                          {inicialUsuario}
-                        </div>
-                        <span style={{ color: tema.textoSecundario, fontSize: '0.9rem' }}>
-                          Anuncia algo a tu clase...
-                        </span>
-                      </div>
-                    ) : (
-                      <form onSubmit={publicarAvisoDocente}>
-                        <p style={{ fontSize: '0.85rem', fontWeight: 600, color: tema.azulClassroom, marginBottom: '0.65rem' }}>
-                          {idAvisoEditando !== null ? 'Editar anuncio de la clase' : 'Publicar anuncio para todos los estudiantes'}
-                        </p>
-                        <div className="columns is-variable is-2" style={{ marginBottom: '0.35rem' }}>
-                          <div className="column is-8-tablet">
-                            <input
-                              className="input is-small"
-                              type="text"
-                              value={tituloNuevoAviso}
-                              onChange={(e) => setTituloNuevoAviso(e.target.value)}
-                              placeholder="Título del anuncio (ej. Evaluación práctica de StatefulWidget)"
-                              style={{ height: '2.35rem' }}
-                              required
-                            />
-                          </div>
-                          <div className="column is-4-tablet">
-                            <div className="select is-small is-fullwidth">
-                              <select
-                                value={importanciaNuevoAviso}
-                                onChange={(e) => setImportanciaNuevoAviso(e.target.value)}
-                                style={{ height: '2.35rem' }}
-                              >
-                                <option value="informativo">Informativo</option>
-                                <option value="importante">Importante</option>
-                                <option value="evaluacion">Fecha de evaluación</option>
-                              </select>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="field" style={{ marginBottom: '0.75rem' }}>
-                          <textarea
-                            className="textarea is-small"
-                            rows={3}
-                            value={contenidoNuevoAviso}
-                            onChange={(e) => setContenidoNuevoAviso(e.target.value)}
-                            placeholder="Comparte indicaciones, recordatorios o fechas con tu sección..."
-                            required
-                          />
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                          <button
-                            type="button"
-                            className="button is-white is-small"
-                            onClick={cancelarFormularioAvisoDocente}
-                            style={{ color: tema.textoSecundario, fontWeight: 600 }}
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={guardandoAviso}
-                            className={`button is-link is-small ${guardandoAviso ? 'is-loading' : ''}`}
-                            style={{ backgroundColor: '#1967D2', fontWeight: 600, borderRadius: '6px' }}
-                          >
-                            {idAvisoEditando !== null ? 'Guardar cambios' : 'Publicar'}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </div>
-                )}
-
-                {/* Publicaciones de Avisos del Docente en el Tablón (visibles para todos los estudiantes) */}
-                {avisosInicio.map((av) => {
-                  const imp = String(av.importancia || 'informativo').toLowerCase();
-                  const confirmandoQuitar = idAvisoConfirmarQuitar === av.id;
-                  const inicialAutor = String(av.autor_nombre || 'D').trim().charAt(0).toUpperCase();
-                  return (
-                    <article
-                      key={av.id}
-                      className="gc-surface"
-                      style={{
-                        padding: '1.15rem 1.3rem',
-                        marginBottom: '1rem',
-                        borderLeft:
-                          imp === 'evaluacion'
-                            ? '4px solid #D93025'
-                            : imp === 'importante'
-                            ? '4px solid #F9AB00'
-                            : '4px solid #1967D2'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.65rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <div
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '50%',
-                              backgroundColor: '#1967D2',
-                              color: '#FFFFFF',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 600,
-                              flexShrink: 0
-                            }}
-                          >
-                            {inicialAutor}
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: tema.textoPrincipal }}>
-                              Prof. {av.autor_nombre || 'Docente'}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: tema.textoSecundario }}>
-                              Anuncio de la cátedra ·{' '}
-                              <span
-                                style={{
-                                  fontWeight: 600,
-                                  color:
-                                    imp === 'evaluacion'
-                                      ? '#D93025'
-                                      : imp === 'importante'
-                                      ? '#B06000'
-                                      : tema.azulClassroom
-                                }}
-                              >
-                                {imp === 'evaluacion' ? 'Evaluación' : imp === 'importante' ? 'Importante' : 'Informativo'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {esDocenteOAdmin && (
-                          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              className="button is-small is-white"
-                              onClick={() => iniciarEdicionAvisoDocente(av)}
-                              style={{ border: `1px solid ${tema.borde}`, color: tema.textoPrincipal, fontWeight: 600 }}
-                            >
-                              Editar
-                            </button>
-                            {confirmandoQuitar ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="button is-small is-danger"
-                                  onClick={() => eliminarAvisoDocente(av.id)}
-                                  style={{ fontWeight: 600 }}
-                                >
-                                  Confirmar
-                                </button>
-                                <button
-                                  type="button"
-                                  className="button is-small is-white"
-                                  onClick={() => setIdAvisoConfirmarQuitar(null)}
-                                >
-                                  Cancelar
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                className="button is-small is-white"
-                                onClick={() => setIdAvisoConfirmarQuitar(av.id)}
-                                style={{ border: `1px solid ${tema.borde}`, color: '#D93025', fontWeight: 600 }}
-                              >
-                                Quitar
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <h4 style={{ fontSize: '0.98rem', fontWeight: 600, color: tema.textoPrincipal, margin: '0 0 0.3rem 0' }}>
-                        {av.titulo}
-                      </h4>
-                      <p style={{ fontSize: '0.88rem', color: tema.textoPrincipal, margin: 0, lineHeight: 1.55, whiteSpace: 'pre-line' }}>
-                        {av.contenido}
-                      </p>
-                    </article>
-                  );
-                })}
-
-                {/* 2. Leaderboard al estilo limpio de Calificaciones / Personas de Classroom */}
-                <div id="tour-leaderboard" className="gc-surface" style={{ padding: '1.25rem 1.35rem', marginBottom: '1rem' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.75rem',
-                      paddingBottom: '0.85rem',
-                      marginBottom: '0.65rem',
-                      borderBottom: `1px solid ${tema.borde}`
-                    }}
-                  >
-                    <div>
-                      <h3 style={{ fontSize: '1.08rem', fontWeight: 600, color: tema.azulClassroom, margin: 0 }}>
-                        Tabla de posiciones de la sección
-                      </h3>
-                      <p style={{ fontSize: '0.8rem', color: tema.textoSecundario, margin: '0.15rem 0 0 0' }}>
-                        +50 pts por ejemplo validado · +150 pts por quest respondida correctamente
-                      </p>
-                    </div>
-                    <span
-                      style={{
-                        backgroundColor: tema.azulSuave,
-                        color: tema.azulClassroom,
-                        padding: '0.32rem 0.75rem',
-                        borderRadius: '999px',
-                        fontSize: '0.8rem',
-                        fontWeight: 600
-                      }}
-                    >
-                      Tu puntaje: {puntosQuests} pts
-                    </span>
-                  </div>
-
-                  <div className="table-container" style={{ marginBottom: 0 }}>
-                    <table
-                      className="table is-fullwidth is-hoverable"
-                      style={{ backgroundColor: 'transparent', fontSize: '0.84rem', marginBottom: 0 }}
-                    >
-                      <thead>
-                        <tr style={{ borderBottom: `1px solid ${tema.borde}` }}>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none' }}>#</th>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none' }}>Estudiante</th>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none' }}>Cédula</th>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none' }}>Racha</th>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none' }}>Progreso</th>
-                          <th style={{ color: tema.textoSecundario, fontWeight: 600, border: 'none', textAlign: 'right' }}>Puntos</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {listaLeaderboardOrdenada.map((est, index) => (
-                          <tr
-                            key={est.id}
-                            style={{
-                              backgroundColor: est.esUsuarioActual ? tema.azulSuave : 'transparent',
-                              color: tema.textoPrincipal,
-                              fontWeight: est.esUsuarioActual ? 600 : 400
-                            }}
-                          >
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle' }}>
-                              {index === 0 ? '🥇 1' : index === 1 ? '🥈 2' : index === 2 ? '🥉 3' : index + 1}
-                            </td>
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                                <span
-                                  style={{
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '50%',
-                                    backgroundColor: est.esUsuarioActual ? '#1967D2' : '#5F6368',
-                                    color: '#FFFFFF',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    flexShrink: 0
-                                  }}
-                                >
-                                  {String(est.nombre || 'E').trim().charAt(0).toUpperCase()}
-                                </span>
-                                <span>
-                                  {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
-                                </span>
-                              </div>
-                            </td>
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle', color: tema.textoSecundario }}>
-                              {est.cedula}
-                            </td>
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle' }}>
-                              🔥 {est.racha || 1}d
-                            </td>
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle', color: tema.textoSecundario }}>
-                              {est.aportes}
-                            </td>
-                            <td style={{ borderColor: tema.borde, verticalAlign: 'middle', textAlign: 'right', fontWeight: 600, color: tema.azulClassroom }}>
-                              {est.puntos} pts
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* 3. Auditor Dart + Lista de verificación pre-entrega */}
-                <div id="tour-auditor-checklist" className="columns is-variable is-3">
-                  <div className="column is-6-desktop" style={{ display: 'flex' }}>
-                    <div className="gc-surface" style={{ width: '100%', padding: '1.2rem 1.25rem' }}>
-                      <h3 style={{ fontSize: '0.98rem', fontWeight: 600, color: tema.textoPrincipal, margin: '0 0 0.3rem 0' }}>
-                        Auditor rápido de código Flutter / Dart
-                      </h3>
-                      <p style={{ fontSize: '0.81rem', color: tema.textoSecundario, margin: '0 0 0.75rem 0' }}>
-                        Revisa si un fragmento abusa del operador (!), llama a setState en build() o concatena SQL.
-                      </p>
-                      <textarea
-                        rows={5}
-                        value={codigoAuditor}
-                        onChange={(e) => setCodigoAuditor(e.target.value)}
-                        className="codethics-code-block"
-                        style={{
-                          width: '100%',
-                          fontSize: '0.79rem',
-                          padding: '0.65rem',
-                          marginBottom: '0.65rem'
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={ejecutarAuditoriaFlutter}
-                        className="button is-link is-small"
-                        style={{ backgroundColor: '#1967D2', fontWeight: 600, borderRadius: '6px' }}
-                      >
-                        Revisar código
-                      </button>
-
-                      {hallazgosAuditor.length > 0 && (
-                        <div style={{ marginTop: '0.8rem' }}>
-                          {hallazgosAuditor.map((h, i) => (
-                            <div
-                              key={i}
-                              style={{
-                                backgroundColor: tema.tarjetaSecundaria,
-                                borderLeft: '3px solid #1967D2',
-                                padding: '0.6rem 0.75rem',
-                                borderRadius: '6px',
-                                marginBottom: '0.45rem'
-                              }}
-                            >
-                              <p style={{ fontWeight: 600, fontSize: '0.81rem', margin: '0 0 0.15rem 0', color: tema.textoPrincipal }}>
-                                {h.regla}
-                              </p>
-                              <p style={{ fontSize: '0.77rem', margin: 0, color: tema.textoSecundario }}>{h.detalle}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="column is-6-desktop" style={{ display: 'flex' }}>
-                    <div className="gc-surface" style={{ width: '100%', padding: '1.2rem 1.25rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                        <h3 style={{ fontSize: '0.98rem', fontWeight: 600, color: tema.textoPrincipal, margin: 0 }}>
-                          Verificación antes de entregar
-                        </h3>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: tema.azulClassroom }}>
-                          {totalChecksMarcados}/5
-                        </span>
-                      </div>
-                      <progress
-                        className={`progress is-small ${totalChecksMarcados === 5 ? 'is-success' : 'is-link'}`}
-                        value={totalChecksMarcados}
-                        max={5}
-                        style={{ marginBottom: '0.75rem', height: '6px' }}
-                      />
-                      {[
-                        { k: 'c1', t: 'Comprendo y puedo explicar cada widget y método de mi entrega.' },
-                        { k: 'c2', t: 'Reemplacé los operadores (!) riesgosos por tipos anulables y ??.' },
-                        { k: 'c3', t: 'Liberé todos los TextEditingController dentro de dispose().' },
-                        { k: 'c4', t: 'Verifiqué if (!mounted) return; después de cada await.' },
-                        { k: 'c5', t: 'Usé consultas con "?" y whereArgs en base de datos.' }
-                      ].map((item) => (
-                        <label
-                          key={item.k}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            gap: '0.6rem',
-                            padding: '0.45rem 0.5rem',
-                            marginBottom: '0.3rem',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontSize: '0.81rem',
-                            color: tema.textoPrincipal
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            style={{ marginTop: '0.2rem' }}
-                            checked={checksEticos[item.k]}
-                            onChange={() => setChecksEticos({ ...checksEticos, [item.k]: !checksEticos[item.k] })}
-                          />
-                          <span>{item.t}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         )}
 
         {/* ==================================================================
-            APARTADO 2: EJEMPLOS PRÁCTICOS (ESTILO CLASSROOM + BOTÓN RESPONDER)
+            APARTADO 2: EJEMPLOS (BULMA 1.0 + AGENTE IA 24H, BLOQUES Y CORRIDA EN FRÍO)
             ================================================================== */}
         {seccionActiva === 'ejemplos' && (
           <div id="tour-seccion-ejemplos">
-            {/* Encabezado limpio estilo Google Classroom con botón blanco para el Docente */}
+            {/* Hero Banner Bulma del Agente IA de 24 Horas para Ejemplos */}
             <div
+              className="box codethics-banner-modulo"
               style={{
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #1967D2 0%, #174EA6 100%)',
                 color: '#FFFFFF',
-                padding: '1.35rem 1.6rem',
-                marginBottom: '1.15rem',
+                padding: '1.25rem 1.45rem',
+                marginBottom: '1.1rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '1rem'
+                gap: '0.85rem'
               }}
             >
               <div>
-                <span style={{ fontSize: '0.78rem', opacity: 0.9, fontWeight: 500 }}>
-                  Trabajo de clase · +50 pts por práctica validada
-                </span>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 600, margin: '0.2rem 0 0.15rem 0', color: '#FFFFFF' }}>
-                  Ejemplos prácticos de Flutter y Bases de Datos
+                <div className="tags has-addons" style={{ marginBottom: '0.3rem' }}>
+                  <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
+                    PRÁCTICA GUIADA FLUTTER
+                  </span>
+                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
+                    +50 PTS POR SECUENCIA VALIDADA
+                  </span>
+                </div>
+                <h2 style={{ fontSize: '1.18rem', fontWeight: 900, margin: '0 0 0.2rem 0', color: '#FFFFFF' }}>
+                  Casos Prácticos de Flutter y Base de Datos Renovados por IA
                 </h2>
-                <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.86rem', margin: 0 }}>
-                  Compara el código sugerido por IA frente al código auditado, responde la pregunta guía y ordena los bloques.
+                <p style={{ color: '#E1EFFE', fontSize: '0.83rem', margin: 0 }}>
+                  Compara código riesgoso vs. auditado, ordena los bloques lógicos y verifica la corrida en frío paso a paso.
                 </p>
               </div>
 
               <div style={{ textAlign: 'right' }}>
-                <p style={{ color: 'rgba(255,255,255,0.88)', fontSize: '0.76rem', fontWeight: 500, margin: '0 0 0.4rem 0' }}>
-                  Próximo ciclo (08:00 AM): {formatearReloj24h(segundosRestantes24h)}
+                <p style={{ color: '#90CAF9', fontSize: '0.74rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
+                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)}
                 </p>
-                {esDocenteOAdmin && (
+                {esDocenteOAdmin ? (
                   <button
                     type="button"
                     disabled={refrescandoTodoIA}
                     onClick={ejecutarRefrescoGlobalDocenteIA}
                     className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      color: '#1967D2',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      border: 'none'
-                    }}
+                    style={{ fontWeight: 900, color: '#002855' }}
                   >
-                    Refrescar con IA para todos los estudiantes
+                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
                   </button>
+                ) : (
+                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
+                    ✓ Ejemplos sincronizados para toda la sección
+                  </span>
                 )}
               </div>
             </div>
 
-            {/* Selector estilo píldoras Classroom de los 5 casos */}
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.1rem' }}>
+            {/* Selector Bulma Buttons de los 5 ejemplos activos */}
+            <div className="buttons" style={{ marginBottom: '1rem' }}>
               {ejemplosActivos.map((ej, idx) => {
                 const seleccionado = indiceEjemplo === idx;
                 const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
@@ -6005,459 +6099,460 @@ export default function App() {
                       setMensajeValidacionBloques(null);
                       setPasoCorridaActual(0);
                     }}
+                    className="button is-small"
                     style={{
-                      padding: '0.45rem 0.95rem',
-                      borderRadius: '999px',
-                      border: seleccionado ? '1px solid #1967D2' : `1px solid ${tema.borde}`,
-                      backgroundColor: seleccionado ? tema.azulSuave : tema.tarjeta,
-                      color: seleccionado ? tema.azulClassroom : tema.textoSecundario,
-                      fontWeight: 600,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer'
+                      borderRadius: '8px',
+                      border: seleccionado ? '2px solid #1E88E5' : `1px solid ${tema.borde}`,
+                      backgroundColor: seleccionado ? '#002855' : tema.tarjeta,
+                      color: seleccionado ? '#FFFFFF' : tema.textoPrincipal,
+                      fontWeight: 800
                     }}
                   >
-                    Práctica {idx + 1} {resuelto ? '· ✓ 50 pts' : ''}
+                    CASO 0{idx + 1} {resuelto ? '✓ (+50 PTS)' : ''}
                   </button>
                 );
               })}
             </div>
 
-            <div className="gc-surface" style={{ position: 'relative', padding: '1.4rem 1.5rem' }}>
-              <BotonAyudaIA
-                id="tour-boton-ayuda"
-                texto={[
-                  ejemploActual.unidad,
-                  ejemploActual.titulo,
-                  ejemploActual.contexto,
-                  ejemploActual.codigoRiesgosoIA,
-                  ejemploActual.codigoEticoAuditado,
-                  ejemploActual.preguntaGuia
-                ].join(' ')}
-              />
-              <p style={{ color: tema.azulClassroom, fontSize: '0.78rem', fontWeight: 600, margin: 0, paddingRight: '2.2rem' }}>
-                {ejemploActual.unidad}
-              </p>
-              <h2 style={{ color: tema.textoPrincipal, fontSize: '1.25rem', fontWeight: 600, margin: '0.2rem 0 0.45rem 0' }}>
-                {ejemploActual.titulo}
-              </h2>
-              {ejemploActual.urlVerificacion && (
-                <div style={{ marginBottom: '0.65rem' }}>
-                  <a
-                    href={ejemploActual.urlVerificacion}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-block',
-                      backgroundColor: tema.azulSuave,
-                      color: tema.azulClassroom,
-                      padding: '0.24rem 0.65rem',
-                      borderRadius: '6px',
-                      fontSize: '0.76rem',
-                      fontWeight: 600,
-                      textDecoration: 'none'
-                    }}
-                  >
-                    Documentación oficial: {ejemploActual.fuenteOficial || 'Flutter / Dart Docs'} ↗
-                  </a>
-                </div>
-              )}
-              <p style={{ color: tema.textoSecundario, fontSize: '0.88rem', marginBottom: '1.15rem', lineHeight: 1.55 }}>
-                {ejemploActual.contexto}
-              </p>
-
-              {/* Comparador Lado a Lado */}
-              <div className="columns is-variable is-3" style={{ marginBottom: '1.15rem' }}>
-                <div className="column is-6-desktop" style={{ position: 'relative' }}>
-                  <div style={{ position: 'relative' }}>
-                    <BotonAyudaIA texto={ejemploActual.codigoRiesgosoIA} />
-                    <div
+            <div
+              className="card codethics-bulma-card codethics-surface-card"
+              style={{ position: 'relative' }}
+            >
+              <div className="card-content" style={{ padding: '1.35rem 1.45rem' }}>
+                <BotonAyudaIA
+                  id="tour-boton-ayuda"
+                  texto={[
+                    ejemploActual.unidad,
+                    ejemploActual.titulo,
+                    ejemploActual.contexto,
+                    ejemploActual.codigoRiesgosoIA,
+                    ejemploActual.codigoEticoAuditado,
+                    ejemploActual.preguntaGuia
+                  ].join(' ')}
+                />
+                <p style={{ color: '#0056B3', fontSize: '0.75rem', fontWeight: 800, margin: 0, paddingRight: '2.2rem' }}>
+                  {ejemploActual.unidad}
+                </p>
+                <h2 style={{ color: tema.textoPrincipal, fontSize: '1.26rem', fontWeight: 900, margin: '0.2rem 0 0.45rem 0' }}>
+                  {ejemploActual.titulo}
+                </h2>
+                {ejemploActual.urlVerificacion && (
+                  <div style={{ marginBottom: '0.6rem' }}>
+                    <a
+                      href={ejemploActual.urlVerificacion}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tag is-dark"
                       style={{
-                        backgroundColor: '#FCE8E6',
-                        color: '#C5221F',
-                        border: '1px solid #FAD2CF',
-                        borderBottom: 'none',
-                        padding: '0.5rem 2.2rem 0.5rem 0.85rem',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        borderRadius: '8px 8px 0 0'
+                        backgroundColor: '#002855',
+                        color: '#90CAF9',
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                        border: '1px solid #1E88E5'
                       }}
                     >
-                      Código sugerido por IA sin auditar (riesgoso)
-                    </div>
-                    <pre
-                      className="codethics-code-block"
-                      style={{
-                        padding: '0.85rem',
-                        borderRadius: '0 0 8px 8px',
-                        fontSize: '0.78rem',
-                        overflowX: 'auto',
-                        margin: 0
-                      }}
-                    >
-                      {ejemploActual.codigoRiesgosoIA}
-                    </pre>
+                      VERIFICADO EN DOCS OFICIALES: {ejemploActual.fuenteOficial || 'Flutter / Dart Docs'} ↗
+                    </a>
                   </div>
-                </div>
-                <div className="column is-6-desktop" style={{ position: 'relative' }}>
-                  <div style={{ position: 'relative' }}>
-                    <BotonAyudaIA texto={ejemploActual.codigoEticoAuditado} />
-                    <div
-                      style={{
-                        backgroundColor: '#E6F4EA',
-                        color: '#137333',
-                        border: '1px solid #CEEAD6',
-                        borderBottom: 'none',
-                        padding: '0.5rem 2.2rem 0.5rem 0.85rem',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        borderRadius: '8px 8px 0 0'
-                      }}
-                    >
-                      Código Flutter auditado y verificado
-                    </div>
-                    <pre
-                      className="codethics-code-block"
-                      style={{
-                        padding: '0.85rem',
-                        borderRadius: '0 0 8px 8px',
-                        fontSize: '0.78rem',
-                        overflowX: 'auto',
-                        margin: 0
-                      }}
-                    >
-                      {ejemploActual.codigoEticoAuditado}
-                    </pre>
-                  </div>
-                </div>
-              </div>
+                )}
+                <p style={{ color: tema.textoSecundario, fontSize: '0.88rem', marginBottom: '1.1rem', lineHeight: 1.5 }}>
+                  {ejemploActual.contexto}
+                </p>
 
-              {/* Paso 1: Pregunta Orientadora con botón obligatorio «Responder» y bloqueo posterior */}
-              {(() => {
-                const confirmadaGuia = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
-                const yaRespondioGuia = Boolean(confirmadaGuia);
-                return (
-                  <div
-                    style={{
-                      position: 'relative',
-                      backgroundColor: tema.tarjetaSecundaria,
-                      border: `1px solid ${tema.borde}`,
-                      padding: '1.1rem',
-                      borderRadius: '8px',
-                      marginBottom: '1rem'
-                    }}
-                  >
-                    <BotonAyudaIA
-                      texto={[ejemploActual.preguntaGuia, ...(ejemploActual.opcionesGuia || []).map((o) => o.texto)].join(' ')}
-                    />
-                    <p style={{ fontWeight: 600, fontSize: '0.88rem', color: tema.textoPrincipal, margin: '0 2rem 0.65rem 0' }}>
-                      Paso 1 · Pregunta orientadora: {ejemploActual.preguntaGuia}
-                    </p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                      {ejemploActual.opcionesGuia.map((op) => {
-                        const marcadaEnBorrador = !yaRespondioGuia && seleccionBorradorGuia === op.id;
-                        const fueLaEnviada = yaRespondioGuia && confirmadaGuia.id === op.id;
-                        let bgOpcion = tema.tarjeta;
-                        let bordeOpcion = `1px solid ${tema.borde}`;
-                        let colorTexto = tema.textoPrincipal;
-
-                        if (marcadaEnBorrador) {
-                          bgOpcion = tema.azulSuave;
-                          bordeOpcion = '2px solid #1967D2';
-                        } else if (fueLaEnviada) {
-                          bgOpcion = op.esCorrecta ? '#E6F4EA' : '#FCE8E6';
-                          bordeOpcion = op.esCorrecta ? '2px solid #1E8E3E' : '2px solid #D93025';
-                          colorTexto = op.esCorrecta ? '#137333' : '#C5221F';
-                        } else if (yaRespondioGuia && op.esCorrecta) {
-                          bordeOpcion = '1.5px solid #1E8E3E';
-                        }
-
-                        return (
-                          <button
-                            key={op.id}
-                            type="button"
-                            disabled={yaRespondioGuia}
-                            onClick={() => {
-                              if (!yaRespondioGuia) setSeleccionBorradorGuia(op.id);
-                            }}
-                            style={{
-                              textAlign: 'left',
-                              padding: '0.65rem 0.9rem',
-                              borderRadius: '8px',
-                              border: bordeOpcion,
-                              backgroundColor: bgOpcion,
-                              color: colorTexto,
-                              fontWeight: marcadaEnBorrador || fueLaEnviada ? 600 : 500,
-                              fontSize: '0.83rem',
-                              cursor: yaRespondioGuia ? 'default' : 'pointer',
-                              opacity: yaRespondioGuia && !fueLaEnviada && !op.esCorrecta ? 0.72 : 1
-                            }}
-                          >
-                            {op.id.toUpperCase()}) {op.texto}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {!yaRespondioGuia ? (
-                      <div style={{ marginTop: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <button
-                          type="button"
-                          disabled={!seleccionBorradorGuia}
-                          onClick={() => {
-                            const objetoOp = ejemploActual.opcionesGuia.find(
-                              (o) => o.id === seleccionBorradorGuia
-                            );
-                            if (!objetoOp) return;
-                            setGuiasConfirmadasPorEjemplo({
-                              ...guiasConfirmadasPorEjemplo,
-                              [ejemploActual.id]: objetoOp
-                            });
-                            setOpcionGuiaElegida(objetoOp);
-                          }}
-                          className="button is-link is-small"
-                          style={{
-                            backgroundColor: seleccionBorradorGuia ? '#1967D2' : '#9AA0A6',
-                            fontWeight: 600,
-                            borderRadius: '6px',
-                            padding: '0 1.15rem'
-                          }}
-                        >
-                          Responder
-                        </button>
-                        <span style={{ fontSize: '0.77rem', color: tema.textoSecundario }}>
-                          Selecciona una opción y pulsa «Responder» para comprobarla.
-                        </span>
-                      </div>
-                    ) : (
+                {/* Comparador Lado a Lado con Bulma Columns */}
+                <div className="columns is-variable is-3" style={{ marginBottom: '1.1rem' }}>
+                  <div className="column is-6-desktop" style={{ position: 'relative' }}>
+                    <div style={{ position: 'relative' }}>
+                      <BotonAyudaIA texto={ejemploActual.codigoRiesgosoIA} />
                       <div
                         style={{
-                          marginTop: '0.7rem',
-                          padding: '0.7rem 0.9rem',
-                          borderRadius: '6px',
-                          backgroundColor: confirmadaGuia.esCorrecta ? '#E6F4EA' : '#FCE8E6',
-                          color: confirmadaGuia.esCorrecta ? '#137333' : '#C5221F',
-                          fontSize: '0.82rem',
-                          fontWeight: 600
+                          backgroundColor: '#003876',
+                          color: '#FFFFFF',
+                          padding: '0.5rem 2.2rem 0.5rem 0.85rem',
+                          fontSize: '0.75rem',
+                          fontWeight: 800,
+                          borderRadius: '8px 8px 0 0'
                         }}
                       >
-                        {confirmadaGuia.retroalimentacion}
+                        ⚠️ CÓDIGO GENERADO POR IA SIN AUDITORÍA (RIESGOSO)
                       </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Paso 2: Constructor por Bloques */}
-              <div
-                style={{
-                  position: 'relative',
-                  backgroundColor: tema.tarjetaSecundaria,
-                  border: `1px solid ${tema.borde}`,
-                  padding: '1.1rem',
-                  borderRadius: '8px',
-                  marginBottom: '1rem'
-                }}
-              >
-                <BotonAyudaIA
-                  texto={(ejemploActual.bloquesDesordenados || []).map((b) => b.fragmento).join(' ')}
-                />
-                <p style={{ fontWeight: 600, fontSize: '0.88rem', color: tema.textoPrincipal, margin: '0 2rem 0.55rem 0' }}>
-                  Paso 2 · Ordena los bloques lógicos (descarta el bloque trampa de la IA):
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '0.8rem' }}>
-                  {ejemploActual.bloquesDesordenados.map((b) => {
-                    const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        disabled={yaAgregado}
-                        onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
+                      <pre
+                        className="codethics-code-block"
                         style={{
-                          textAlign: 'left',
-                          padding: '0.58rem 0.85rem',
-                          borderRadius: '6px',
-                          border: `1px solid ${tema.borde}`,
-                          backgroundColor: yaAgregado ? tema.azulSuave : tema.tarjeta,
-                          color: yaAgregado ? tema.textoSecundario : tema.textoPrincipal,
-                          fontWeight: 500,
-                          fontSize: '0.81rem',
-                          cursor: yaAgregado ? 'not-allowed' : 'pointer'
+                          padding: '0.85rem',
+                          borderRadius: '0 0 8px 8px',
+                          fontSize: '0.78rem',
+                          overflowX: 'auto',
+                          margin: 0
                         }}
                       >
-                        <strong>[{b.etiqueta}]</strong> {b.fragmento}
-                      </button>
-                    );
-                  })}
+                        {ejemploActual.codigoRiesgosoIA}
+                      </pre>
+                    </div>
+                  </div>
+                  <div className="column is-6-desktop" style={{ position: 'relative' }}>
+                    <div style={{ position: 'relative' }}>
+                      <BotonAyudaIA texto={ejemploActual.codigoEticoAuditado} />
+                      <div
+                        style={{
+                          backgroundColor: '#002855',
+                          color: '#90CAF9',
+                          padding: '0.5rem 2.2rem 0.5rem 0.85rem',
+                          fontSize: '0.75rem',
+                          fontWeight: 800,
+                          borderRadius: '8px 8px 0 0'
+                        }}
+                      >
+                        ✓ CÓDIGO FLUTTER AUDITADO (ESTÁNDAR CODETHICS)
+                      </div>
+                      <pre
+                        className="codethics-code-block"
+                        style={{
+                          padding: '0.85rem',
+                          borderRadius: '0 0 8px 8px',
+                          fontSize: '0.78rem',
+                          overflowX: 'auto',
+                          margin: 0
+                        }}
+                      >
+                        {ejemploActual.codigoEticoAuditado}
+                      </pre>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="codethics-code-block" style={{ padding: '0.8rem 0.9rem', marginBottom: '0.75rem' }}>
-                  <p style={{ fontSize: '0.75rem', color: '#93C5FD', fontWeight: 600, margin: '0 0 0.4rem 0' }}>
-                    Secuencia ensamblada ({bloquesSeleccionados.length} bloques):
-                  </p>
-                  {bloquesSeleccionados.length === 0 ? (
-                    <p style={{ fontSize: '0.8rem', margin: 0, color: '#CBD5E1' }}>
-                      Haz clic en los bloques superiores en el orden correcto.
-                    </p>
-                  ) : (
-                    bloquesSeleccionados.map((b, i) => (
-                      <div key={b.id} style={{ fontSize: '0.8rem', marginBottom: '0.25rem', color: '#FFFFFF' }}>
-                        {i + 1}. {b.fragmento}
+                {/* Paso 1: Pregunta Orientadora con botón obligatorio «RESPONDER» y bloqueo anti-trampa */}
+                {(() => {
+                  const confirmadaGuia = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
+                  const yaRespondioGuia = Boolean(confirmadaGuia);
+                  return (
+                    <div
+                      style={{
+                        position: 'relative',
+                        backgroundColor: tema.tarjetaSecundaria,
+                        border: `1px solid ${tema.borde}`,
+                        padding: '1.1rem',
+                        borderRadius: '12px',
+                        marginBottom: '1rem'
+                      }}
+                    >
+                      <BotonAyudaIA
+                        texto={[ejemploActual.preguntaGuia, ...(ejemploActual.opcionesGuia || []).map((o) => o.texto)].join(' ')}
+                      />
+                      <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: '0 2rem 0.65rem 0' }}>
+                        PASO 1 — PREGUNTA ORIENTADORA: {ejemploActual.preguntaGuia}
+                      </p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                        {ejemploActual.opcionesGuia.map((op) => {
+                          const marcadaEnBorrador = !yaRespondioGuia && seleccionBorradorGuia === op.id;
+                          const fueLaEnviada = yaRespondioGuia && confirmadaGuia.id === op.id;
+                          let bgOp = '#FFFFFF';
+                          let colorOp = '#00224B';
+                          let bordeOp = '1px solid #90CAF9';
+
+                          if (marcadaEnBorrador) {
+                            bgOp = '#00224B';
+                            colorOp = '#FFFFFF';
+                            bordeOp = '2px solid #1E88E5';
+                          } else if (fueLaEnviada) {
+                            bgOp = op.esCorrecta ? '#0D5C3B' : '#A61B1B';
+                            colorOp = '#FFFFFF';
+                            bordeOp = op.esCorrecta ? '2px solid #34D399' : '2px solid #FCA5A5';
+                          } else if (yaRespondioGuia && op.esCorrecta) {
+                            bordeOp = '2px solid #0D5C3B';
+                          }
+
+                          return (
+                            <button
+                              key={op.id}
+                              type="button"
+                              disabled={yaRespondioGuia}
+                              className="codethics-option-btn"
+                              onClick={() => {
+                                if (!yaRespondioGuia) setSeleccionBorradorGuia(op.id);
+                              }}
+                              style={{
+                                textAlign: 'left',
+                                padding: '0.65rem 0.95rem',
+                                borderRadius: '9px',
+                                border: bordeOp,
+                                backgroundColor: bgOp,
+                                color: colorOp,
+                                fontWeight: 700,
+                                fontSize: '0.82rem',
+                                cursor: yaRespondioGuia ? 'default' : 'pointer',
+                                opacity: yaRespondioGuia && !fueLaEnviada && !op.esCorrecta ? 0.72 : 1
+                              }}
+                            >
+                              {op.id.toUpperCase()}) {op.texto}
+                            </button>
+                          );
+                        })}
                       </div>
-                    ))
+
+                      {!yaRespondioGuia ? (
+                        <div style={{ marginTop: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            disabled={!seleccionBorradorGuia}
+                            onClick={() => {
+                              const objetoOp = ejemploActual.opcionesGuia.find(
+                                (o) => o.id === seleccionBorradorGuia
+                              );
+                              if (!objetoOp) return;
+                              setGuiasConfirmadasPorEjemplo({
+                                ...guiasConfirmadasPorEjemplo,
+                                [ejemploActual.id]: objetoOp
+                              });
+                              setOpcionGuiaElegida(objetoOp);
+                            }}
+                            className="button is-link is-small"
+                            style={{
+                              backgroundColor: seleccionBorradorGuia ? '#00224B' : '#7B93B2',
+                              fontWeight: 800,
+                              borderRadius: '8px',
+                              padding: '0 1.15rem'
+                            }}
+                          >
+                            RESPONDER
+                          </button>
+                          <span style={{ fontSize: '0.77rem', color: tema.textoSecundario, fontWeight: 600 }}>
+                            Selecciona una opción y pulsa «RESPONDER» para verificarla.
+                          </span>
+                        </div>
+                      ) : (
+                        <div
+                          className="notification is-info is-light"
+                          style={{
+                            marginTop: '0.7rem',
+                            marginBottom: 0,
+                            padding: '0.7rem 0.9rem',
+                            borderRadius: '8px',
+                            fontSize: '0.82rem',
+                            fontWeight: 800,
+                            color: '#00224B'
+                          }}
+                        >
+                          {confirmadaGuia.retroalimentacion}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Paso 2: Constructor por Bloques */}
+                <div
+                  style={{
+                    position: 'relative',
+                    backgroundColor: tema.tarjetaSecundaria,
+                    border: `1px solid ${tema.borde}`,
+                    padding: '1.05rem',
+                    borderRadius: '10px',
+                    marginBottom: '1rem'
+                  }}
+                >
+                  <BotonAyudaIA
+                    texto={(ejemploActual.bloquesDesordenados || []).map((b) => b.fragmento).join(' ')}
+                  />
+                  <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: '0 2rem 0.55rem 0' }}>
+                    PASO 2 — ORDENA LOS BLOQUES LÓGICOS (DESCARTA EL BLOQUE TRAMPA DE LA IA):
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '0.8rem' }}>
+                    {ejemploActual.bloquesDesordenados.map((b) => {
+                      const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          disabled={yaAgregado}
+                          onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
+                          style={{
+                            textAlign: 'left',
+                            padding: '0.58rem 0.85rem',
+                            borderRadius: '8px',
+                            border: '1px solid #0056B3',
+                            backgroundColor: yaAgregado ? '#90CAF9' : '#FFFFFF',
+                            color: '#002855',
+                            fontWeight: 700,
+                            fontSize: '0.8rem',
+                            cursor: yaAgregado ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          [{b.etiqueta}] {b.fragmento}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Bloques ensamblados por el estudiante */}
+                  <div className="codethics-code-block" style={{ padding: '0.8rem 0.9rem', marginBottom: '0.7rem' }}>
+                    <p style={{ fontSize: '0.74rem', color: '#90CAF9', fontWeight: 800, margin: '0 0 0.4rem 0' }}>
+                      SECUENCIA ENSAMBLADA ({bloquesSeleccionados.length} BLOQUES):
+                    </p>
+                    {bloquesSeleccionados.length === 0 ? (
+                      <p style={{ fontSize: '0.8rem', margin: 0, color: '#90CAF9' }}>
+                        Haz clic en los bloques de arriba en el orden correcto.
+                      </p>
+                    ) : (
+                      bloquesSeleccionados.map((b, i) => (
+                        <div key={b.id} style={{ fontSize: '0.8rem', marginBottom: '0.25rem', color: '#FFFFFF' }}>
+                          {i + 1}. {b.fragmento}
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="buttons" style={{ marginBottom: 0 }}>
+                    <button
+                      type="button"
+                      className="button is-link is-small"
+                      onClick={() => {
+                        const ids = bloquesSeleccionados.map((b) => b.id);
+                        const esIgual =
+                          ids.length === ejemploActual.ordenCorrecto.length &&
+                          ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
+                        if (esIgual) {
+                          const nuevosEjemplosMap = {
+                            ...ejemplosResueltosIds,
+                            [ejemploActual.id]: true
+                          };
+                          setEjemplosResueltosIds(nuevosEjemplosMap);
+                          const nuevosPuntos =
+                            puntosHistoricosQuests + Object.keys(nuevosEjemplosMap).length * 50;
+                          const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${
+                            Object.keys(nuevosEjemplosMap).length
+                          } Ejemplos IA`;
+                          guardarProgresoUsuarioEnSupabase(
+                            nuevosPuntos,
+                            nuevosAportes,
+                            respuestasQuests,
+                            nuevosEjemplosMap
+                          );
+                        }
+                        setMensajeValidacionBloques(
+                          esIgual
+                            ? '¡Secuencia correcta (+50 PTS guardados automáticamente en Supabase)! Descartaste el riesgo de la IA y estructuraste el widget adecuadamente.'
+                            : 'El orden aún no es correcto o incluiste el bloque trampa [RIESGO_IA]. Reinicia e intenta de nuevo.'
+                        );
+                      }}
+                      style={{ backgroundColor: '#002855', fontWeight: 800 }}
+                    >
+                      VALIDAR SECUENCIA
+                    </button>
+                    <button
+                      type="button"
+                      className="button is-light is-small"
+                      onClick={() => {
+                        setBloquesSeleccionados([]);
+                        setMensajeValidacionBloques(null);
+                      }}
+                      style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
+                    >
+                      REINICIAR BLOQUES
+                    </button>
+                  </div>
+
+                  {mensajeValidacionBloques && (
+                    <div
+                      className="notification is-info is-light"
+                      style={{
+                        marginTop: '0.65rem',
+                        marginBottom: 0,
+                        padding: '0.65rem 0.85rem',
+                        fontWeight: 800,
+                        fontSize: '0.82rem',
+                        color: '#002855'
+                      }}
+                    >
+                      {mensajeValidacionBloques}
+                    </div>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="button is-link is-small"
-                    onClick={() => {
-                      const ids = bloquesSeleccionados.map((b) => b.id);
-                      const esIgual =
-                        ids.length === ejemploActual.ordenCorrecto.length &&
-                        ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
-                      if (esIgual) {
-                        const nuevosEjemplosMap = {
-                          ...ejemplosResueltosIds,
-                          [ejemploActual.id]: true
-                        };
-                        setEjemplosResueltosIds(nuevosEjemplosMap);
-                        const nuevosPuntos =
-                          puntosHistoricosQuests + Object.keys(nuevosEjemplosMap).length * 50;
-                        const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${
-                          Object.keys(nuevosEjemplosMap).length
-                        } Ejemplos IA`;
-                        guardarProgresoUsuarioEnSupabase(
-                          nuevosPuntos,
-                          nuevosAportes,
-                          respuestasQuests,
-                          nuevosEjemplosMap
-                        );
-                      }
-                      setMensajeValidacionBloques(
-                        esIgual
-                          ? '¡Secuencia correcta (+50 pts guardados)! Descartaste el riesgo de la IA y estructuraste el widget adecuadamente.'
-                          : 'El orden aún no es correcto o incluiste el bloque trampa [RIESGO_IA]. Reinicia e intenta nuevamente.'
-                      );
-                    }}
-                    style={{ backgroundColor: '#1967D2', fontWeight: 600, borderRadius: '6px' }}
-                  >
-                    Validar secuencia
-                  </button>
-                  <button
-                    type="button"
-                    className="button is-white is-small"
-                    onClick={() => {
-                      setBloquesSeleccionados([]);
-                      setMensajeValidacionBloques(null);
-                    }}
-                    style={{ border: `1px solid ${tema.borde}`, color: tema.textoPrincipal, fontWeight: 600, borderRadius: '6px' }}
-                  >
-                    Reiniciar bloques
-                  </button>
-                </div>
-
-                {mensajeValidacionBloques && (
-                  <div
-                    style={{
-                      marginTop: '0.65rem',
-                      padding: '0.65rem 0.85rem',
-                      borderRadius: '6px',
-                      backgroundColor: mensajeValidacionBloques.startsWith('¡Secuencia') ? '#E6F4EA' : '#FEF7E0',
-                      color: mensajeValidacionBloques.startsWith('¡Secuencia') ? '#137333' : '#B06000',
-                      fontWeight: 600,
-                      fontSize: '0.82rem'
-                    }}
-                  >
-                    {mensajeValidacionBloques}
-                  </div>
-                )}
-              </div>
-
-              {/* Paso 3: Corrida en Frío (Texto blanco preservado sobre tabla oscura) */}
-              <div
-                style={{
-                  position: 'relative',
-                  backgroundColor: tema.tarjetaSecundaria,
-                  border: `1px solid ${tema.borde}`,
-                  padding: '1.1rem',
-                  borderRadius: '8px'
-                }}
-              >
-                <BotonAyudaIA
-                  texto={
-                    (ejemploActual.corridaEnFrio || [])
-                      .map((f) => [f.entrada, f.estado, f.salida].join(' '))
-                      .join(' ') + ' widget build() Flutter'
-                  }
-                />
+                {/* Paso 3: Corrida en Frío (Texto blanco preservado sobre tabla oscura) */}
                 <div
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem',
-                    marginBottom: '0.65rem',
-                    paddingRight: '2.2rem'
+                    position: 'relative',
+                    backgroundColor: tema.tarjetaSecundaria,
+                    border: `1px solid ${tema.borde}`,
+                    padding: '1.05rem',
+                    borderRadius: '10px'
                   }}
                 >
-                  <p style={{ fontWeight: 600, fontSize: '0.88rem', color: tema.textoPrincipal, margin: 0 }}>
-                    Paso 3 · Corrida en frío (estado en memoria paso a paso):
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="button is-small is-white"
-                      disabled={pasoCorridaActual === 0}
-                      onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
-                      style={{ border: `1px solid ${tema.borde}`, fontWeight: 600 }}
-                    >
-                      ← Anterior
-                    </button>
-                    <button
-                      type="button"
-                      className="button is-small is-link"
-                      disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
-                      onClick={() =>
-                        setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
-                      }
-                      style={{ backgroundColor: '#1967D2', fontWeight: 600 }}
-                    >
-                      Siguiente →
-                    </button>
+                  <BotonAyudaIA
+                    texto={
+                      (ejemploActual.corridaEnFrio || [])
+                        .map((f) => [f.entrada, f.estado, f.salida].join(' '))
+                        .join(' ') + ' widget build() Flutter'
+                    }
+                  />
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      marginBottom: '0.65rem',
+                      paddingRight: '2.2rem'
+                    }}
+                  >
+                    <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: 0 }}>
+                      PASO 3 — CORRIDA EN FRÍO (ESTADO DE MEMORIA PASO A PASO):
+                    </p>
+                    <div className="buttons are-small" style={{ marginBottom: 0 }}>
+                      <button
+                        type="button"
+                        className="button is-dark"
+                        disabled={pasoCorridaActual === 0}
+                        onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
+                        style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}
+                      >
+                        ← PASO ANTERIOR
+                      </button>
+                      <button
+                        type="button"
+                        className="button is-link"
+                        disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
+                        onClick={() =>
+                          setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
+                        }
+                        style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}
+                      >
+                        SIGUIENTE PASO →
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div className="table-container" style={{ marginBottom: 0 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', color: '#FFFFFF' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#1E293B', color: '#FFFFFF' }}>
-                        <th style={{ padding: '0.55rem 0.7rem', textAlign: 'left', color: '#FFFFFF' }}>Paso</th>
-                        <th style={{ padding: '0.55rem 0.7rem', textAlign: 'left', color: '#FFFFFF' }}>Evento / Entrada</th>
-                        <th style={{ padding: '0.55rem 0.7rem', textAlign: 'left', color: '#FFFFFF' }}>Estado en Memoria</th>
-                        <th style={{ padding: '0.55rem 0.7rem', textAlign: 'left', color: '#FFFFFF' }}>Resultado en Flutter</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ejemploActual.corridaEnFrio.map((fila, idx) => (
-                        <tr
-                          key={fila.paso}
-                          style={{
-                            backgroundColor: idx === pasoCorridaActual ? '#1967D2' : '#0F172A',
-                            color: '#FFFFFF',
-                            fontWeight: idx === pasoCorridaActual ? 600 : 400,
-                            borderBottom: '1px solid #334155'
-                          }}
-                        >
-                          <td style={{ padding: '0.55rem 0.7rem', color: '#FFFFFF' }}>#{fila.paso}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', color: '#FFFFFF' }}>{fila.entrada}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', color: '#FFFFFF' }}>{fila.estado}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', color: '#FFFFFF' }}>{fila.salida}</td>
+                  <div className="table-container" style={{ marginBottom: 0 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', color: '#FFFFFF' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#002855', color: '#FFFFFF' }}>
+                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Paso</th>
+                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Evento / Entrada</th>
+                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Estado en Memoria</th>
+                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Resultado en Flutter</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {ejemploActual.corridaEnFrio.map((fila, idx) => (
+                          <tr
+                            key={fila.paso}
+                            style={{
+                              backgroundColor: idx === pasoCorridaActual ? '#1E88E5' : '#001B3A',
+                              color: '#FFFFFF',
+                              fontWeight: idx === pasoCorridaActual ? 800 : 600,
+                              borderBottom: '1px solid #0056B3'
+                            }}
+                          >
+                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>#{fila.paso}</td>
+                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.entrada}</td>
+                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.estado}</td>
+                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.salida}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             </div>
@@ -6465,16 +6560,15 @@ export default function App() {
         )}
 
         {/* ==================================================================
-            APARTADO 3: NOTICIAS VERIFICADAS (ESTILO CLASSROOM, SIN SUBTÍTULO DE ESTADO)
+            APARTADO 3: TEMAS DE INTERÉS / NOTICIAS (BULMA 1.0 + MÁXIMO 10 ARTÍCULOS)
             ================================================================== */}
         {seccionActiva === 'noticias' && (
           <div id="tour-seccion-noticias">
             <div
+              className="box codethics-banner-modulo"
               style={{
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #1967D2 0%, #174EA6 100%)',
                 color: '#FFFFFF',
-                padding: '1.35rem 1.6rem',
+                padding: '1.25rem 1.45rem',
                 marginBottom: '1.15rem',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -6484,43 +6578,46 @@ export default function App() {
               }}
             >
               <div>
-                <span style={{ fontSize: '0.78rem', opacity: 0.9, fontWeight: 500 }}>
-                  Material de lectura · {articulosNoticias.slice(0, 10).length} de 10 artículos activos
-                </span>
-                <h2 style={{ color: '#FFFFFF', fontSize: '1.35rem', fontWeight: 600, margin: '0.2rem 0 0 0' }}>
-                  Noticias sobre IA en entornos de programación
+                <div className="tags has-addons" style={{ marginBottom: '0.35rem' }}>
+                  <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
+                    CURADOR GEMINI API · 24H
+                  </span>
+                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
+                    CAPACIDAD: {articulosNoticias.slice(0, 10).length} / 10 ARTÍCULOS
+                  </span>
+                </div>
+                <h2 style={{ color: '#FFFFFF', fontSize: '1.22rem', fontWeight: 900, margin: 0 }}>
+                  Noticias Verificadas: IA en los Entornos de Programación y sus Avances
                 </h2>
               </div>
 
               <div style={{ textAlign: 'right' }}>
-                <p style={{ color: 'rgba(255,255,255,0.88)', fontSize: '0.76rem', fontWeight: 500, margin: '0 0 0.4rem 0' }}>
-                  Próximo ciclo (08:00 AM): {formatearReloj24h(segundosRestantes24h)}
+                <p style={{ color: '#90CAF9', fontSize: '0.75rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
+                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)}
                 </p>
-                {esDocenteOAdmin && (
+                {esDocenteOAdmin ? (
                   <button
                     type="button"
                     disabled={refrescandoTodoIA}
                     onClick={ejecutarRefrescoGlobalDocenteIA}
                     className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      color: '#1967D2',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      border: 'none'
-                    }}
+                    style={{ fontWeight: 900, color: '#002855' }}
                   >
-                    Refrescar con IA para todos los estudiantes
+                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
                   </button>
+                ) : (
+                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
+                    ✓ Noticias sincronizadas para toda la sección
+                  </span>
                 )}
               </div>
             </div>
 
-            {/* Buscador limpio estilo Classroom */}
+            {/* Buscador Bulma rápido dentro de los 10 artículos activos */}
             <div
-              className="gc-surface"
+              className="box codethics-bulma-card codethics-surface-card"
               style={{
-                padding: '0.75rem 1rem',
+                padding: '0.85rem 1.05rem',
                 marginBottom: '1.1rem',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -6529,23 +6626,24 @@ export default function App() {
                 gap: '0.75rem'
               }}
             >
-              <div className="control" style={{ flex: 1, minWidth: '240px' }}>
+              <div className="control" style={{ flex: 1, minWidth: '250px' }}>
                 <input
                   className="input is-small"
                   type="text"
                   value={filtroNoticia}
                   onChange={(e) => setFiltroNoticia(e.target.value)}
-                  placeholder="Buscar por tema (ej. Null Safety, ListView, sqflite, Gemini)..."
+                  placeholder="🔍 Filtrar artículos por palabra clave (ej. Null Safety, ListView, sqflite, Gemini)..."
                   style={{
-                    backgroundColor: tema.tarjetaSecundaria,
-                    color: tema.textoPrincipal,
-                    borderColor: tema.borde,
-                    borderRadius: '6px',
+                    backgroundColor: '#FFFFFF',
+                    color: '#002855',
+                    borderColor: '#0056B3',
+                    fontWeight: 600,
                     height: '2.35rem'
                   }}
                 />
               </div>
-              <span style={{ fontSize: '0.8rem', color: tema.textoSecundario, fontWeight: 500 }}>
+              <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#002855' }}>
+                Mostrando{' '}
                 {
                   articulosNoticias
                     .slice(0, 10)
@@ -6555,11 +6653,11 @@ export default function App() {
                         .includes(filtroNoticia.toLowerCase())
                     ).length
                 }{' '}
-                resultados
+                de {articulosNoticias.slice(0, 10).length} artículos activos
               </span>
             </div>
 
-            {/* Lista de artículos estilo publicaciones de material en Classroom */}
+            {/* Lista Bulma Columns de Artículos (Tope estricto de 10 artículos, sin fechas/horas) */}
             <div className="columns is-multiline is-variable is-3">
               {articulosNoticias
                 .slice(0, 10)
@@ -6571,74 +6669,65 @@ export default function App() {
                 .map((art, idx) => (
                   <div key={art.id} className="column is-6-desktop" style={{ display: 'flex' }}>
                     <article
-                      className="gc-surface gc-card-interactive"
+                      className="card codethics-bulma-card codethics-bulma-card-hover codethics-surface-card"
                       style={{
                         width: '100%',
-                        padding: '1.2rem 1.3rem',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between'
                       }}
                     >
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.6rem' }}>
-                          <span
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              backgroundColor: tema.azulSuave,
-                              color: tema.azulClassroom,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '0.82rem',
-                              fontWeight: 700,
-                              flexShrink: 0
-                            }}
-                          >
-                            {idx + 1}
-                          </span>
-                          <span style={{ fontSize: '0.76rem', color: tema.textoSecundario, fontWeight: 600 }}>
-                            {art.categoria}
-                          </span>
-                        </div>
+                      <div className="card-content" style={{ padding: '1.2rem 1.3rem 0.9rem' }}>
+                        <span
+                          className="tag is-dark"
+                          style={{
+                            backgroundColor: '#002855',
+                            color: '#90CAF9',
+                            fontWeight: 800,
+                            fontSize: '0.69rem',
+                            marginBottom: '0.55rem'
+                          }}
+                        >
+                          ARTÍCULO #{idx + 1} DE 10 — {art.categoria.toUpperCase()}
+                        </span>
 
-                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.02rem', fontWeight: 600, margin: '0 0 0.45rem 0', lineHeight: 1.35 }}>
+                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.03rem', fontWeight: 900, margin: '0 0 0.45rem 0' }}>
                           {art.titulo}
                         </h3>
-                        <p style={{ color: tema.textoSecundario, fontSize: '0.84rem', margin: '0 0 0.85rem 0', lineHeight: 1.5 }}>
+                        <p style={{ color: tema.textoSecundario, fontSize: '0.84rem', margin: 0, lineHeight: 1.48 }}>
                           {art.resumen}
                         </p>
                       </div>
 
-                      <div>
+                      <div style={{ padding: '0 1.3rem 1.2rem' }}>
                         <div
                           style={{
                             backgroundColor: tema.tarjetaSecundaria,
-                            borderLeft: '3px solid #1967D2',
-                            padding: '0.55rem 0.75rem',
-                            borderRadius: '4px',
+                            borderLeft: '4px solid #0056B3',
+                            padding: '0.6rem 0.8rem',
+                            borderRadius: '6px',
                             fontSize: '0.79rem',
-                            color: tema.textoPrincipal
+                            color: tema.textoPrincipal,
+                            fontWeight: 700
                           }}
                         >
-                          <strong>Aplicación en clase:</strong> {art.recomendacion}
+                          Consejo práctico Flutter: {art.recomendacion}
                         </div>
                         {art.urlFuente && (
-                          <div style={{ marginTop: '0.7rem', textAlign: 'right' }}>
+                          <div style={{ marginTop: '0.65rem', textAlign: 'right' }}>
                             <a
                               href={art.urlFuente}
                               target="_blank"
                               rel="noopener noreferrer"
+                              className="button is-small is-link"
                               style={{
-                                color: tema.azulClassroom,
-                                fontSize: '0.8rem',
-                                fontWeight: 600,
-                                textDecoration: 'none'
+                                backgroundColor: '#002855',
+                                color: '#FFFFFF',
+                                fontWeight: 800,
+                                borderRadius: '6px'
                               }}
                             >
-                              Abrir fuente original ({art.origen || 'Enlace'}) ↗
+                              VERIFICAR FUENTE OFICIAL ({art.origen || 'Enlace directo'}) ↗
                             </a>
                           </div>
                         )}
@@ -6651,55 +6740,57 @@ export default function App() {
         )}
 
         {/* ==================================================================
-            APARTADO 4: QUESTS (ESTILO CLASSROOM + BOTÓN RESPONDER ANTI-TRAMPA)
+            APARTADO 4: QUESTS (BULMA 1.0 + MISIONES GAMIFICADAS 24H)
             ================================================================== */}
         {seccionActiva === 'quests' && (
           <div id="tour-seccion-quests">
             <div
+              className="box codethics-banner-modulo"
               style={{
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #1967D2 0%, #174EA6 100%)',
                 color: '#FFFFFF',
-                padding: '1.35rem 1.6rem',
+                padding: '1.25rem 1.45rem',
                 marginBottom: '1.2rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '1rem'
+                gap: '0.85rem'
               }}
             >
               <div>
-                <span style={{ fontSize: '0.78rem', opacity: 0.9, fontWeight: 500 }}>
-                  Evaluación formativa · +150 pts por quest correcta · {planIncrementalActual.etiquetaNivel}
-                </span>
-                <h2 style={{ color: '#FFFFFF', fontSize: '1.35rem', fontWeight: 600, margin: '0.2rem 0 0.15rem 0' }}>
-                  Quests diarias — {planIncrementalActual.tituloSemana}
+                <div className="tags has-addons" style={{ marginBottom: '0.35rem' }}>
+                  <span className="tag is-success" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
+                    +150 PTS POR MISIÓN
+                  </span>
+                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
+                    {planIncrementalActual.etiquetaNivel} · DÍA {planIncrementalActual.diaCurso} · OPCIONES A/B/C
+                  </span>
+                </div>
+                <h2 style={{ color: '#FFFFFF', fontSize: '1.22rem', fontWeight: 900, margin: '0 0 0.2rem 0' }}>
+                  Quests Incrementales de IA Aplicada a Flutter ({planIncrementalActual.tituloSemana})
                 </h2>
-                <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.85rem', margin: 0 }}>
-                  Selecciona tu respuesta y pulsa «Responder». Cada misión permite un único envío definitivo.
+                <p style={{ color: '#E1EFFE', fontSize: '0.84rem', margin: 0 }}>
+                  Misiones diarias sincronizadas para todos los estudiantes ({planIncrementalActual.resumenSemana}).
                 </p>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <p style={{ color: 'rgba(255,255,255,0.88)', fontSize: '0.76rem', fontWeight: 500, margin: '0 0 0.4rem 0' }}>
-                  Próximo ciclo (08:00 AM): {formatearReloj24h(segundosRestantes24h)} · Puntaje: {puntosQuests} pts
+                <p style={{ color: '#90CAF9', fontSize: '0.74rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
+                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)} · PUNTAJE: {puntosQuests} PTS
                 </p>
-                {esDocenteOAdmin && (
+                {esDocenteOAdmin ? (
                   <button
                     type="button"
                     disabled={refrescandoTodoIA}
                     onClick={ejecutarRefrescoGlobalDocenteIA}
                     className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      color: '#1967D2',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      border: 'none'
-                    }}
+                    style={{ fontWeight: 900, color: '#002855' }}
                   >
-                    Refrescar con IA para todos los estudiantes
+                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
                   </button>
+                ) : (
+                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
+                    ✓ Quests sincronizadas para toda la sección
+                  </span>
                 )}
               </div>
             </div>
@@ -6708,265 +6799,253 @@ export default function App() {
               {questsActivas.map((q) => {
                 const elegidaConfirmada = respuestasQuests[q.id];
                 const yaRespondida = Boolean(elegidaConfirmada);
-                const opConfirmada = q.opciones.find((o) => o.id === elegidaConfirmada);
+                const opElegida = q.opciones.find((o) => o.id === elegidaConfirmada);
                 const elegidaBorrador = seleccionBorradorQuests[q.id] || null;
-
                 return (
                   <div key={q.id} className="column is-6-desktop" style={{ display: 'flex' }}>
                     <div
-                      className="gc-surface"
-                      style={{ position: 'relative', width: '100%', padding: '1.25rem 1.35rem' }}
+                      className="card codethics-bulma-card codethics-surface-card"
+                      style={{ position: 'relative', width: '100%' }}
                     >
-                      <BotonAyudaIA
-                        texto={[
-                          q.nivel,
-                          q.titulo,
-                          q.escenario,
-                          q.codigoInspeccion,
-                          q.pregunta,
-                          ...(q.opciones || []).map((o) => o.texto)
-                        ].join(' ')}
-                      />
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          paddingRight: '2.2rem',
-                          marginBottom: '0.4rem'
-                        }}
-                      >
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: tema.textoSecundario }}>
-                          {q.nivel}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            padding: '0.16rem 0.55rem',
-                            borderRadius: '999px',
-                            backgroundColor: yaRespondida
-                              ? opConfirmada?.correcta
-                                ? '#E6F4EA'
-                                : '#FCE8E6'
-                              : tema.azulSuave,
-                            color: yaRespondida
-                              ? opConfirmada?.correcta
-                                ? '#137333'
-                                : '#C5221F'
-                              : tema.azulClassroom
-                          }}
-                        >
-                          {yaRespondida
-                            ? opConfirmada?.correcta
-                              ? '✓ +150 pts obtenidos'
-                              : 'Respuesta enviada (0 pts)'
-                            : `${q.puntos} puntos`}
-                        </span>
-                      </div>
-
-                      <h3 style={{ color: tema.textoPrincipal, fontSize: '1.04rem', fontWeight: 600, margin: '0.2rem 0 0.4rem 0' }}>
-                        {q.titulo}
-                      </h3>
-
-                      {q.urlVerificacion && (
-                        <div style={{ marginBottom: '0.5rem' }}>
-                          <a
-                            href={q.urlVerificacion}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              color: tema.azulClassroom,
-                              textDecoration: 'none'
-                            }}
-                          >
-                            Referencia oficial: {q.fuenteOficial || 'Flutter / Dart Docs'} ↗
-                          </a>
-                        </div>
-                      )}
-
-                      <p style={{ color: tema.textoSecundario, fontSize: '0.83rem', marginBottom: '0.65rem', lineHeight: 1.48 }}>
-                        {q.escenario}
-                      </p>
-
-                      <pre
-                        className="codethics-code-block"
-                        style={{ padding: '0.7rem', fontSize: '0.76rem', overflowX: 'auto', marginBottom: '0.65rem' }}
-                      >
-                        {q.codigoInspeccion}
-                      </pre>
-
-                      <button
-                        type="button"
-                        onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          padding: 0,
-                          color: tema.azulClassroom,
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          marginBottom: '0.5rem'
-                        }}
-                      >
-                        {pistasAbiertas[q.id] ? 'Ocultar pista' : 'Ver pista pedagógica'}
-                      </button>
-
-                      {pistasAbiertas[q.id] && (
+                      <div className="card-content" style={{ padding: '1.3rem 1.35rem' }}>
+                        <BotonAyudaIA
+                          texto={[
+                            q.nivel,
+                            q.titulo,
+                            q.escenario,
+                            q.codigoInspeccion,
+                            q.pregunta,
+                            ...(q.opciones || []).map((o) => o.texto)
+                          ].join(' ')}
+                        />
                         <div
                           style={{
-                            fontSize: '0.79rem',
-                            backgroundColor: tema.tarjetaSecundaria,
-                            borderLeft: '3px solid #1967D2',
-                            padding: '0.55rem 0.75rem',
-                            borderRadius: '4px',
-                            color: tema.textoPrincipal,
-                            marginBottom: '0.6rem'
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            paddingRight: '2.2rem',
+                            marginBottom: '0.35rem'
                           }}
                         >
-                          {q.pista}
+                          <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#00224B' }}>
+                            {q.nivel}
+                          </span>
+                          <span className="tag is-success" style={{ fontWeight: 900 }}>
+                            +{q.puntos} PTS
+                          </span>
                         </div>
-                      )}
-
-                      <p style={{ fontWeight: 600, fontSize: '0.84rem', color: tema.textoPrincipal, margin: '0.45rem 0 0.55rem 0' }}>
-                        {q.pregunta}
-                      </p>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                        {q.opciones.map((op) => {
-                          const marcadaBorrador = !yaRespondida && elegidaBorrador === op.id;
-                          const fueLaEnviada = yaRespondida && elegidaConfirmada === op.id;
-                          let bgBtn = tema.tarjeta;
-                          let bordeBtn = `1px solid ${tema.borde}`;
-                          let textoBtn = tema.textoPrincipal;
-
-                          if (marcadaBorrador) {
-                            bgBtn = tema.azulSuave;
-                            bordeBtn = '2px solid #1967D2';
-                          } else if (fueLaEnviada) {
-                            bgBtn = op.correcta ? '#E6F4EA' : '#FCE8E6';
-                            bordeBtn = op.correcta ? '2px solid #1E8E3E' : '2px solid #D93025';
-                            textoBtn = op.correcta ? '#137333' : '#C5221F';
-                          } else if (yaRespondida && op.correcta) {
-                            bordeBtn = '1.5px solid #1E8E3E';
-                          }
-
-                          return (
-                            <button
-                              key={op.id}
-                              type="button"
-                              disabled={yaRespondida}
-                              onClick={() => {
-                                if (!yaRespondida) {
-                                  setSeleccionBorradorQuests({
-                                    ...seleccionBorradorQuests,
-                                    [q.id]: op.id
-                                  });
-                                }
-                              }}
+                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.05rem', fontWeight: 900, margin: '0.25rem 0 0.4rem 0' }}>
+                          {q.titulo}
+                        </h3>
+                        {q.urlVerificacion && (
+                          <div style={{ marginBottom: '0.5rem' }}>
+                            <a
+                              href={q.urlVerificacion}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="tag is-dark"
                               style={{
-                                textAlign: 'left',
-                                padding: '0.6rem 0.85rem',
-                                borderRadius: '8px',
-                                border: bordeBtn,
-                                backgroundColor: bgBtn,
-                                color: textoBtn,
-                                fontWeight: marcadaBorrador || fueLaEnviada ? 600 : 500,
-                                fontSize: '0.8rem',
-                                cursor: yaRespondida ? 'default' : 'pointer',
-                                opacity: yaRespondida && !fueLaEnviada && !op.correcta ? 0.72 : 1
+                                backgroundColor: '#00224B',
+                                color: '#90CAF9',
+                                fontWeight: 800,
+                                textDecoration: 'none',
+                                border: '1px solid #1E88E5'
                               }}
                             >
-                              {op.id.toUpperCase()}) {op.texto}
-                            </button>
-                          );
-                        })}
-                      </div>
+                              REFERENCIA VERIFICADA: {q.fuenteOficial || 'Docs Oficiales Flutter/Dart'} ↗
+                            </a>
+                          </div>
+                        )}
+                        <p style={{ color: tema.textoSecundario, fontSize: '0.83rem', marginBottom: '0.65rem', lineHeight: 1.48 }}>
+                          {q.escenario}
+                        </p>
+                        <pre
+                          className="codethics-code-block"
+                          style={{ padding: '0.75rem', fontSize: '0.76rem', overflowX: 'auto', marginBottom: '0.65rem' }}
+                        >
+                          {q.codigoInspeccion}
+                        </pre>
 
-                      {!yaRespondida ? (
-                        <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '0.76rem', color: tema.textoSecundario }}>
-                            {elegidaBorrador
-                              ? `Opción ${elegidaBorrador.toUpperCase()} seleccionada · confirma con «Responder»`
-                              : 'Elige una opción antes de enviar'}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={!elegidaBorrador}
-                            onClick={() => {
-                              if (!elegidaBorrador || respuestasQuests[q.id]) return;
-                              const opcionConfirmar = q.opciones.find((o) => o.id === elegidaBorrador);
-                              if (!opcionConfirmar) return;
-
-                              const nuevosPuntosQ = opcionConfirmar.correcta
-                                ? puntosHistoricosQuests + q.puntos
-                                : puntosHistoricosQuests;
-                              const nuevasRespuestasQ = { ...respuestasQuests, [q.id]: opcionConfirmar.id };
-                              setPuntosHistoricosQuests(nuevosPuntosQ);
-                              setRespuestasQuests(nuevasRespuestasQ);
-
-                              const cantCorrectasVisibles = Object.entries(nuevasRespuestasQ).filter(
-                                ([idQ, resp]) => {
-                                  const todasLasQuests = [
-                                    ...QUESTS_PROGRAMACION_III,
-                                    ...questsActivas
-                                  ];
-                                  const itemQ = todasLasQuests.find((item) => item.id === idQ);
-                                  const opcionQ = itemQ?.opciones.find((o) => o.id === resp);
-                                  return Boolean(opcionQ?.correcta);
-                                }
-                              ).length;
-                              const cantCorrectas = Math.max(
-                                cantCorrectasVisibles,
-                                Math.round(nuevosPuntosQ / 150)
-                              );
-                              const totalPuntos =
-                                nuevosPuntosQ + Object.keys(ejemplosResueltosIds).length * 50;
-                              const nuevosAportes = `${cantCorrectas} Quests + ${
-                                Object.keys(ejemplosResueltosIds).length
-                              } Ejemplos IA`;
-                              guardarProgresoUsuarioEnSupabase(
-                                totalPuntos,
-                                nuevosAportes,
-                                nuevasRespuestasQ,
-                                ejemplosResueltosIds
-                              );
-                            }}
-                            className="button is-link is-small"
+                        <button
+                          type="button"
+                          onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
+                          className="button is-ghost is-small"
+                          style={{
+                            padding: 0,
+                            height: 'auto',
+                            color: modoNoche ? '#90CAF9' : '#0056B3',
+                            fontWeight: 800,
+                            marginBottom: '0.5rem',
+                            textDecoration: 'none'
+                          }}
+                        >
+                          💡 {pistasAbiertas[q.id] ? 'OCULTAR PISTA PEDAGÓGICA' : 'VER PISTA PEDAGÓGICA'}
+                        </button>
+                        {pistasAbiertas[q.id] && (
+                          <div
                             style={{
-                              backgroundColor: elegidaBorrador ? '#1967D2' : '#9AA0A6',
-                              fontWeight: 600,
+                              fontSize: '0.78rem',
+                              backgroundColor: tema.tarjetaSecundaria,
+                              borderLeft: '3px solid #1E88E5',
+                              padding: '0.55rem 0.75rem',
                               borderRadius: '6px',
-                              padding: '0 1.15rem'
+                              color: tema.textoPrincipal,
+                              marginBottom: '0.55rem',
+                              fontWeight: 600
                             }}
                           >
-                            Responder
-                          </button>
+                            {q.pista}
+                          </div>
+                        )}
+
+                        <p style={{ fontWeight: 800, fontSize: '0.83rem', color: tema.textoPrincipal, margin: '0.45rem 0 0.55rem 0' }}>
+                          {q.pregunta}
+                        </p>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.44rem' }}>
+                          {q.opciones.map((op) => {
+                            const marcadaBorrador = !yaRespondida && elegidaBorrador === op.id;
+                            const fueLaEnviada = yaRespondida && elegidaConfirmada === op.id;
+                            let bgBtn = '#FFFFFF';
+                            let colorBtn = '#00224B';
+                            let bordeBtn = '1px solid #90CAF9';
+
+                            if (marcadaBorrador) {
+                              bgBtn = '#00224B';
+                              colorBtn = '#FFFFFF';
+                              bordeBtn = '2px solid #1E88E5';
+                            } else if (fueLaEnviada) {
+                              bgBtn = op.correcta ? '#0D5C3B' : '#A61B1B';
+                              colorBtn = '#FFFFFF';
+                              bordeBtn = op.correcta ? '2px solid #34D399' : '2px solid #FCA5A5';
+                            } else if (yaRespondida && op.correcta) {
+                              bordeBtn = '2px solid #0D5C3B';
+                            }
+
+                            return (
+                              <button
+                                key={op.id}
+                                type="button"
+                                disabled={yaRespondida}
+                                className="codethics-option-btn"
+                                onClick={() => {
+                                  if (!yaRespondida) {
+                                    setSeleccionBorradorQuests({
+                                      ...seleccionBorradorQuests,
+                                      [q.id]: op.id
+                                    });
+                                  }
+                                }}
+                                style={{
+                                  textAlign: 'left',
+                                  padding: '0.6rem 0.85rem',
+                                  borderRadius: '9px',
+                                  border: bordeBtn,
+                                  backgroundColor: bgBtn,
+                                  color: colorBtn,
+                                  fontWeight: 700,
+                                  fontSize: '0.79rem',
+                                  cursor: yaRespondida ? 'default' : 'pointer',
+                                  opacity: yaRespondida && !fueLaEnviada && !op.correcta ? 0.72 : 1
+                                }}
+                              >
+                                {op.id.toUpperCase()}) {op.texto}
+                              </button>
+                            );
+                          })}
                         </div>
-                      ) : (
-                        opConfirmada && (
+
+                        {!yaRespondida ? (
                           <div
                             style={{
                               marginTop: '0.75rem',
-                              padding: '0.7rem 0.9rem',
-                              borderRadius: '6px',
-                              backgroundColor: opConfirmada.correcta ? '#E6F4EA' : '#FCE8E6',
-                              color: opConfirmada.correcta ? '#137333' : '#C5221F',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              lineHeight: 1.45
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: '0.5rem'
                             }}
                           >
-                            {opConfirmada.correcta
-                              ? q.explicacion
-                              : `Respuesta incorrecta. ${q.explicacion}`}
+                            <span style={{ fontSize: '0.75rem', color: tema.textoSecundario, fontWeight: 700 }}>
+                              {elegidaBorrador
+                                ? `Opción ${elegidaBorrador.toUpperCase()} marcada · confirma con «RESPONDER»`
+                                : 'Selecciona una opción y pulsa «RESPONDER»'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!elegidaBorrador}
+                              onClick={() => {
+                                if (!elegidaBorrador || respuestasQuests[q.id]) return;
+                                const opcionConfirmada = q.opciones.find((o) => o.id === elegidaBorrador);
+                                if (!opcionConfirmada) return;
+
+                                const nuevosPuntosQ = opcionConfirmada.correcta
+                                  ? puntosHistoricosQuests + q.puntos
+                                  : puntosHistoricosQuests;
+                                const nuevasRespuestasQ = { ...respuestasQuests, [q.id]: opcionConfirmada.id };
+                                setPuntosHistoricosQuests(nuevosPuntosQ);
+                                setRespuestasQuests(nuevasRespuestasQ);
+
+                                const cantCorrectasVisibles = Object.entries(nuevasRespuestasQ).filter(
+                                  ([idQ, resp]) => {
+                                    const todasLasQuests = [
+                                      ...QUESTS_PROGRAMACION_III,
+                                      ...questsActivas
+                                    ];
+                                    const itemQ = todasLasQuests.find((item) => item.id === idQ);
+                                    const opcionQ = itemQ?.opciones.find((o) => o.id === resp);
+                                    return Boolean(opcionQ?.correcta);
+                                  }
+                                ).length;
+                                const cantCorrectas = Math.max(
+                                  cantCorrectasVisibles,
+                                  Math.round(nuevosPuntosQ / 150)
+                                );
+                                const totalPuntos =
+                                  nuevosPuntosQ + Object.keys(ejemplosResueltosIds).length * 50;
+                                const nuevosAportes = `${cantCorrectas} Quests + ${
+                                  Object.keys(ejemplosResueltosIds).length
+                                } Ejemplos IA`;
+                                guardarProgresoUsuarioEnSupabase(
+                                  totalPuntos,
+                                  nuevosAportes,
+                                  nuevasRespuestasQ,
+                                  ejemplosResueltosIds
+                                );
+                              }}
+                              className="button is-link is-small"
+                              style={{
+                                backgroundColor: elegidaBorrador ? '#00224B' : '#7B93B2',
+                                fontWeight: 800,
+                                borderRadius: '8px',
+                                padding: '0 1.15rem'
+                              }}
+                            >
+                              RESPONDER
+                            </button>
                           </div>
-                        )
-                      )}
+                        ) : (
+                          opElegida && (
+                            <div
+                              className={`notification ${opElegida.correcta ? 'is-link' : 'is-warning is-light'}`}
+                              style={{
+                                marginTop: '0.7rem',
+                                marginBottom: 0,
+                                padding: '0.7rem 0.9rem',
+                                borderRadius: '8px',
+                                backgroundColor: opElegida.correcta ? '#0D5C3B' : '#FFF8E1',
+                                color: opElegida.correcta ? '#FFFFFF' : '#5D4037',
+                                fontSize: '0.79rem',
+                                fontWeight: 700
+                              }}
+                            >
+                              {opElegida.correcta
+                                ? `✓ ${q.explicacion}`
+                                : `⚠️ Respuesta incorrecta. ${q.explicacion}`}
+                            </div>
+                          )
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -6976,46 +7055,49 @@ export default function App() {
         )}
 
         {/* ==================================================================
-            APARTADO 5: FORO DE LA CLASE (ESTILO GOOGLE CLASSROOM + TEMAS DOCENTES)
+            APARTADO 5: FORO CHAT (BULMA 1.0 + TEMÁTICAS DOCENTES VISIBLES PARA TODOS)
             ================================================================== */}
         {seccionActiva === 'foro' && (
           <div id="tour-seccion-foro">
-            {/* Encabezado estilo Classroom del Foro */}
+            {/* Barra Superior Hero del Foro: Ocultar/Mostrar Temáticas + Botón Directo Docente */}
             <div
+              className="box codethics-banner-modulo"
               style={{
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #1967D2 0%, #174EA6 100%)',
                 color: '#FFFFFF',
-                padding: '1.25rem 1.55rem',
-                marginBottom: '1.15rem',
+                padding: '1.15rem 1.4rem',
+                marginBottom: '1.1rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '0.85rem'
+                gap: '0.8rem'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={() => setSidebarForoAbierta(!sidebarForoAbierta)}
-                  className="button is-small is-light"
+                  className="button is-info is-small"
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.18)',
+                    backgroundColor: '#1E88E5',
                     color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontWeight: 600
+                    border: '1px solid #90CAF9',
+                    fontWeight: 800
                   }}
                 >
-                  {sidebarForoAbierta ? 'Ocultar temas' : 'Mostrar temas'}
+                  {sidebarForoAbierta ? '◀ OCULTAR TEMÁTICAS' : '▶ MOSTRAR TEMÁTICAS'}
                 </button>
                 <div>
-                  <span style={{ fontSize: '0.76rem', opacity: 0.9 }}>
-                    Debate colaborativo · {tematicasForo.length} temas disponibles
-                  </span>
-                  <h2 style={{ fontSize: '1.28rem', fontWeight: 600, margin: '0.1rem 0 0 0', color: '#FFFFFF' }}>
-                    Foro de la clase — Experiencias con IA en Flutter
+                  <div className="tags has-addons" style={{ marginBottom: '0.2rem' }}>
+                    <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.68rem' }}>
+                      FORO ACADÉMICO
+                    </span>
+                    <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.68rem' }}>
+                      {tematicasForo.length} temáticas disponibles para estudiantes
+                    </span>
+                  </div>
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 900, margin: 0, color: '#FFFFFF' }}>
+                    Foro Chat Estudiantil — Experiencias con la IA en Flutter
                   </h2>
                 </div>
               </div>
@@ -7035,44 +7117,45 @@ export default function App() {
                       setMostrarFormTematica(true);
                     }
                   }}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    color: '#1967D2',
-                    fontWeight: 600,
-                    borderRadius: '6px',
-                    border: 'none'
-                  }}
+                  style={{ fontWeight: 900, color: '#002855' }}
                 >
-                  {mostrarFormTematica ? 'Cerrar formulario' : '+ Crear tema'}
+                  {mostrarFormTematica
+                    ? 'CERRAR FORMULARIO DE TEMÁTICA'
+                    : '+ AGREGAR TEMÁTICA PARA ESTUDIANTES'}
                 </button>
               )}
             </div>
 
-            {/* Estructura estilo Classroom: Columna de Temas a la izquierda + Hilo de discusión */}
-            <div style={{ display: 'flex', gap: '1.1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            {/* Estructura Principal del Foro: Panel Bulma de Temáticas + Sala de Chat */}
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
               {sidebarForoAbierta && (
                 <aside
-                  className="gc-surface"
+                  className="panel is-link codethics-bulma-card codethics-surface-card"
                   style={{
-                    width: '295px',
+                    width: '320px',
                     flexShrink: 0,
-                    padding: '1rem'
+                    overflow: 'hidden',
+                    marginBottom: 0
                   }}
                 >
                   <div
+                    className="panel-heading"
                     style={{
+                      backgroundColor: '#002855',
+                      color: '#FFFFFF',
+                      fontSize: '0.82rem',
+                      fontWeight: 900,
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      marginBottom: '0.7rem'
+                      gap: '0.4rem'
                     }}
                   >
-                    <h3 style={{ fontSize: '0.92rem', fontWeight: 600, color: tema.textoPrincipal, margin: 0 }}>
-                      Temas
-                    </h3>
+                    <span>TEMÁTICAS DE DISCUSIÓN</span>
                     {esDocenteOAdmin && (
                       <button
                         type="button"
+                        className="button is-info is-small"
                         onClick={() => {
                           if (mostrarFormTematica) {
                             cancelarFormularioTematicaForo();
@@ -7084,485 +7167,496 @@ export default function App() {
                           }
                         }}
                         style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: tema.azulClassroom,
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
+                          height: '1.75rem',
+                          padding: '0 0.55rem',
+                          fontSize: '0.68rem',
+                          fontWeight: 900
                         }}
                       >
-                        {mostrarFormTematica ? 'Cancelar' : '+ Agregar'}
+                        {mostrarFormTematica ? 'CERRAR' : '+ NUEVA'}
                       </button>
                     )}
                   </div>
 
-                  {esDocenteOAdmin && mostrarFormTematica && (
-                    <form
-                      onSubmit={crearTematicaForoDocente}
-                      style={{
-                        backgroundColor: tema.tarjetaSecundaria,
-                        border: `1px solid ${tema.borde}`,
-                        padding: '0.85rem',
-                        borderRadius: '8px',
-                        marginBottom: '0.8rem'
-                      }}
-                    >
-                      <p style={{ margin: '0 0 0.45rem 0', fontSize: '0.78rem', fontWeight: 600, color: tema.azulClassroom }}>
-                        {idTematicaEditando ? 'Editar tema' : 'Nuevo tema para estudiantes'}
-                      </p>
-                      <div className="field" style={{ marginBottom: '0.45rem' }}>
-                        <input
-                          className="input is-small"
-                          type="text"
-                          value={tituloNuevaTematica}
-                          onChange={(e) => setTituloNuevaTematica(e.target.value)}
-                          placeholder="Nombre del tema (ej. SQLite y Joins)"
-                          required
-                        />
-                      </div>
-                      <div className="field" style={{ marginBottom: '0.55rem' }}>
-                        <textarea
-                          className="textarea is-small"
-                          rows={2}
-                          value={descNuevaTematica}
-                          onChange={(e) => setDescNuevaTematica(e.target.value)}
-                          placeholder="Descripción breve para la clase..."
-                        />
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.4rem' }}>
-                        <button
-                          type="submit"
-                          disabled={guardandoTematica}
-                          className={`button is-link is-small ${guardandoTematica ? 'is-loading' : ''}`}
-                          style={{ backgroundColor: '#1967D2', fontWeight: 600, flex: 1, borderRadius: '6px' }}
-                        >
-                          {idTematicaEditando ? 'Guardar' : 'Publicar'}
-                        </button>
-                        {idTematicaEditando && (
-                          <button
-                            type="button"
-                            className="button is-white is-small"
-                            onClick={cancelarFormularioTematicaForo}
-                          >
-                            Cancelar
-                          </button>
-                        )}
-                      </div>
-                    </form>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    {tematicasForo.map((t) => {
-                      const activa = tematicaForoActiva === t.id;
-                      const esPersonalizada = Number(t.orden) > 4;
-                      const confirmandoQuitarTematica = idTematicaConfirmarQuitar === t.id;
-                      return (
-                        <div
-                          key={t.id}
-                          style={{
-                            borderRadius: '8px',
-                            backgroundColor: activa ? tema.azulSuave : 'transparent',
-                            border: activa ? '1px solid rgba(25,103,210,0.35)' : '1px solid transparent',
-                            transition: 'background-color 0.15s ease'
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setTematicaForoActiva(t.id)}
+                  <div style={{ padding: '0.85rem' }}>
+                    {esDocenteOAdmin && mostrarFormTematica && (
+                      <form
+                        onSubmit={crearTematicaForoDocente}
+                        className="box"
+                        style={{
+                          backgroundColor: '#002855',
+                          color: '#FFFFFF',
+                          padding: '0.85rem',
+                          borderRadius: '8px',
+                          marginBottom: '0.75rem',
+                          border: '1px solid #90CAF9'
+                        }}
+                      >
+                        <p style={{ margin: '0 0 0.45rem 0', fontSize: '0.73rem', fontWeight: 900, color: '#90CAF9' }}>
+                          {idTematicaEditando
+                            ? '✏️ EDITAR TEMÁTICA DEL FORO'
+                            : '➕ NUEVA TEMÁTICA PARA ESTUDIANTES'}
+                        </p>
+                        <div className="field" style={{ marginBottom: '0.45rem' }}>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={tituloNuevaTematica}
+                            onChange={(e) => setTituloNuevaTematica(e.target.value)}
+                            placeholder="Título (ej. Consultas SQLite y Joins)..."
                             style={{
-                              width: '100%',
-                              textAlign: 'left',
-                              padding: '0.65rem 0.75rem',
-                              border: 'none',
-                              backgroundColor: 'transparent',
-                              color: activa ? tema.azulClassroom : tema.textoPrincipal,
-                              cursor: 'pointer'
+                              backgroundColor: '#FFFFFF',
+                              color: '#002855',
+                              fontWeight: 700
                             }}
+                            required
+                          />
+                        </div>
+                        <div className="field" style={{ marginBottom: '0.55rem' }}>
+                          <textarea
+                            className="textarea is-small"
+                            rows={2}
+                            value={descNuevaTematica}
+                            onChange={(e) => setDescNuevaTematica(e.target.value)}
+                            placeholder="Descripción orientadora para los estudiantes..."
+                            style={{
+                              backgroundColor: '#FFFFFF',
+                              color: '#002855',
+                              fontWeight: 600
+                            }}
+                          />
+                        </div>
+                        <div className="buttons are-small" style={{ marginBottom: 0 }}>
+                          <button
+                            type="submit"
+                            disabled={guardandoTematica}
+                            className={`button is-info ${guardandoTematica ? 'is-loading' : ''}`}
+                            style={{ fontWeight: 900, flex: 1 }}
                           >
-                            <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>
-                              {t.numero}. {t.titulo}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: tema.textoSecundario, marginTop: '0.18rem', lineHeight: 1.35 }}>
-                              {t.descripcion}
-                            </div>
+                            {idTematicaEditando
+                              ? 'GUARDAR TEMÁTICA'
+                              : 'PUBLICAR TEMÁTICA'}
                           </button>
-
-                          {esDocenteOAdmin && (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', padding: '0 0.65rem 0.5rem' }}>
-                              <button
-                                type="button"
-                                onClick={() => iniciarEdicionTematicaForo(t)}
-                                style={{
-                                  background: 'transparent',
-                                  border: 'none',
-                                  color: tema.textoSecundario,
-                                  fontSize: '0.73rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                Editar
-                              </button>
-                              {(esPersonalizada || esAdmin) &&
-                                (confirmandoQuitarTematica ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => eliminarTematicaForoDocente(t.id)}
-                                      style={{
-                                        background: 'transparent',
-                                        border: 'none',
-                                        color: '#D93025',
-                                        fontSize: '0.73rem',
-                                        fontWeight: 700,
-                                        cursor: 'pointer'
-                                      }}
-                                    >
-                                      Confirmar
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setIdTematicaConfirmarQuitar(null)}
-                                      style={{
-                                        background: 'transparent',
-                                        border: 'none',
-                                        color: tema.textoSecundario,
-                                        fontSize: '0.73rem',
-                                        cursor: 'pointer'
-                                      }}
-                                    >
-                                      Cancelar
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setIdTematicaConfirmarQuitar(t.id)}
-                                    style={{
-                                      background: 'transparent',
-                                      border: 'none',
-                                      color: '#D93025',
-                                      fontSize: '0.73rem',
-                                      fontWeight: 600,
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    Quitar
-                                  </button>
-                                ))}
-                            </div>
+                          {idTematicaEditando && (
+                            <button
+                              type="button"
+                              className="button is-light"
+                              onClick={cancelarFormularioTematicaForo}
+                              style={{ fontWeight: 800, color: '#002855' }}
+                            >
+                              CANCELAR
+                            </button>
                           )}
                         </div>
-                      );
-                    })}
+                      </form>
+                    )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      {tematicasForo.map((t) => {
+                        const activa = tematicaForoActiva === t.id;
+                        const esPersonalizada = Number(t.orden) > 4;
+                        const confirmandoQuitarTematica = idTematicaConfirmarQuitar === t.id;
+                        return (
+                          <div
+                            key={t.id}
+                            style={{
+                              borderRadius: '8px',
+                              border: activa ? '2px solid #1E88E5' : '1px solid #0056B3',
+                              backgroundColor: activa ? '#002855' : tema.tarjetaSecundaria,
+                              color: activa ? '#FFFFFF' : tema.textoPrincipal,
+                              overflow: 'hidden'
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setTematicaForoActiva(t.id)}
+                              style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '0.72rem 0.8rem',
+                                border: 'none',
+                                backgroundColor: 'transparent',
+                                color: 'inherit',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ fontWeight: 900, fontSize: '0.83rem' }}>
+                                {t.numero}. {t.titulo}
+                              </div>
+                              <div style={{ fontSize: '0.74rem', opacity: 0.92, marginTop: '0.2rem', lineHeight: 1.35 }}>
+                                {t.descripcion}
+                              </div>
+                            </button>
+
+                            {esDocenteOAdmin && (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'flex-end',
+                                  gap: '0.35rem',
+                                  padding: '0 0.65rem 0.55rem'
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarEdicionTematicaForo(t)}
+                                  className="button is-small is-light"
+                                  style={{
+                                    height: '1.55rem',
+                                    padding: '0 0.5rem',
+                                    fontSize: '0.67rem',
+                                    fontWeight: 800,
+                                    color: '#002855'
+                                  }}
+                                >
+                                  ✏️ EDITAR
+                                </button>
+                                {(esPersonalizada || esAdmin) &&
+                                  (confirmandoQuitarTematica ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => eliminarTematicaForoDocente(t.id)}
+                                        className="button is-small is-danger"
+                                        style={{
+                                          height: '1.55rem',
+                                          padding: '0 0.5rem',
+                                          fontSize: '0.67rem',
+                                          fontWeight: 900
+                                        }}
+                                      >
+                                        CONFIRMAR
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setIdTematicaConfirmarQuitar(null)}
+                                        className="button is-small is-dark"
+                                        style={{
+                                          height: '1.55rem',
+                                          padding: '0 0.5rem',
+                                          fontSize: '0.67rem',
+                                          fontWeight: 800
+                                        }}
+                                      >
+                                        NO
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setIdTematicaConfirmarQuitar(t.id)}
+                                      className="button is-small is-dark"
+                                      style={{
+                                        height: '1.55rem',
+                                        padding: '0 0.5rem',
+                                        fontSize: '0.67rem',
+                                        fontWeight: 800,
+                                        backgroundColor: '#001F42',
+                                        border: '1px solid #90CAF9'
+                                      }}
+                                    >
+                                      🗑️ QUITAR
+                                    </button>
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </aside>
               )}
 
-              {/* Contenedor de publicaciones del tema seleccionado */}
-              <div className="gc-surface" style={{ flex: 1, minWidth: '300px', padding: '1.25rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '1.2rem' }}>
-                  {(mensajesForo[tematicaForoActiva] || []).length === 0 && (
-                    <div
-                      style={{
-                        backgroundColor: tema.tarjetaSecundaria,
-                        border: `1px dashed ${tema.borde}`,
-                        borderRadius: '8px',
-                        padding: '1.25rem',
-                        textAlign: 'center',
-                        color: tema.textoSecundario,
-                        fontSize: '0.85rem'
-                      }}
-                    >
-                      Aún no hay comentarios en este tema. Comparte la primera consulta o fragmento abajo.
-                    </div>
-                  )}
+              {/* Contenedor Bulma Card de Mensajes estilo Chat */}
+              <div
+                className="card codethics-bulma-card codethics-surface-card"
+                style={{
+                  flex: 1,
+                  minWidth: '300px'
+                }}
+              >
+                <div className="card-content" style={{ padding: '1.2rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.2rem' }}>
+                    {(mensajesForo[tematicaForoActiva] || []).length === 0 && (
+                      <div
+                        style={{
+                          backgroundColor: tema.tarjetaSecundaria,
+                          border: `1px dashed ${tema.borde}`,
+                          borderRadius: '8px',
+                          padding: '1.1rem',
+                          textAlign: 'center',
+                          color: tema.textoSecundario,
+                          fontSize: '0.85rem',
+                          fontWeight: 700
+                        }}
+                      >
+                        Esta temática aún no tiene intervenciones. ¡Escribe el primer aporte o código Dart abajo!
+                      </div>
+                    )}
+                    {(mensajesForo[tematicaForoActiva] || []).map((msg) => (
+                      <div
+                        key={msg.id}
+                        style={{
+                          alignSelf: msg.esPropio ? 'flex-end' : 'flex-start',
+                          width: '92%',
+                          backgroundColor: msg.esPropio ? '#002855' : tema.tarjetaSecundaria,
+                          color: msg.esPropio ? '#FFFFFF' : tema.textoPrincipal,
+                          border: '1px solid #0056B3',
+                          borderRadius: '12px',
+                          padding: '1rem'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 800, marginBottom: '0.4rem' }}>
+                          <span>
+                            {msg.autor} {msg.esPropio ? '(TÚ)' : ''} — {msg.rol}
+                          </span>
+                          <span>{msg.hora}</span>
+                        </div>
 
-                  {(mensajesForo[tematicaForoActiva] || []).map((msg) => (
-                    <div
-                      key={msg.id}
-                      style={{
-                        backgroundColor: tema.tarjeta,
-                        border: `1px solid ${tema.borde}`,
-                        borderLeft: msg.esPropio ? '4px solid #1967D2' : `1px solid ${tema.borde}`,
-                        borderRadius: '8px',
-                        padding: '1rem 1.15rem'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                          <span
+                        <p style={{ fontSize: '0.88rem', margin: '0 0 0.6rem 0', lineHeight: 1.48 }}>
+                          {msg.mensaje}
+                        </p>
+
+                        {msg.codigo && (
+                          <pre
+                            className="codethics-code-block"
                             style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              backgroundColor: msg.esPropio ? '#1967D2' : '#5F6368',
-                              color: '#FFFFFF',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0
+                              padding: '0.75rem',
+                              fontSize: '0.76rem',
+                              overflowX: 'auto',
+                              margin: '0 0 0.65rem 0'
                             }}
                           >
-                            {String(msg.autor || 'U').trim().charAt(0).toUpperCase()}
-                          </span>
-                          <div>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: tema.textoPrincipal }}>
-                              {msg.autor} {msg.esPropio ? '(Tú)' : ''}
-                            </div>
-                            <div style={{ fontSize: '0.73rem', color: tema.textoSecundario }}>
-                              {msg.rol} · {msg.hora}
-                            </div>
+                            {msg.codigo}
+                          </pre>
+                        )}
+
+                        {msg.notaAdministrada && (
+                          <div
+                            style={{
+                              backgroundColor: '#E1EFFE',
+                              color: '#002855',
+                              borderLeft: '4px solid #0056B3',
+                              padding: '0.5rem 0.75rem',
+                              borderRadius: '6px',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              marginBottom: '0.65rem'
+                            }}
+                          >
+                            Información administrada por compañeros: {msg.notaAdministrada}
                           </div>
-                        </div>
-                      </div>
+                        )}
 
-                      <p style={{ fontSize: '0.88rem', color: tema.textoPrincipal, margin: '0 0 0.65rem 0', lineHeight: 1.5 }}>
-                        {msg.mensaje}
-                      </p>
-
-                      {msg.codigo && (
-                        <pre
-                          className="codethics-code-block"
-                          style={{
-                            padding: '0.75rem',
-                            fontSize: '0.76rem',
-                            overflowX: 'auto',
-                            margin: '0 0 0.65rem 0'
-                          }}
-                        >
-                          {msg.codigo}
-                        </pre>
-                      )}
-
-                      {msg.notaAdministrada && (
-                        <div
-                          style={{
-                            backgroundColor: tema.azulSuave,
-                            color: tema.azulClassroom,
-                            borderLeft: '3px solid #1967D2',
-                            padding: '0.5rem 0.75rem',
-                            borderRadius: '4px',
-                            fontSize: '0.78rem',
-                            fontWeight: 500,
-                            marginBottom: '0.65rem'
-                          }}
-                        >
-                          <strong>Nota colaborativa:</strong> {msg.notaAdministrada}
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="button is-small is-white"
-                          onClick={() => {
-                            setIdComentarioRespondiendo(idComentarioRespondiendo === msg.id ? null : msg.id);
-                            setTextoRespuesta('');
-                            setCodigoRespuesta('');
-                            setMostrarCodigoRespuesta(false);
-                          }}
-                          style={{ border: `1px solid ${tema.borde}`, color: tema.azulClassroom, fontWeight: 600 }}
-                        >
-                          Responder ({msg.respuestas.length})
-                        </button>
-                        <button
-                          type="button"
-                          className="button is-small is-white"
-                          onClick={() => {
-                            setIdComentarioAdministrando(idComentarioAdministrando === msg.id ? null : msg.id);
-                            setTextoAdministrarNota(msg.notaAdministrada || '');
-                          }}
-                          style={{ border: `1px solid ${tema.borde}`, color: tema.textoSecundario, fontWeight: 600 }}
-                        >
-                          Agregar nota verificada
-                        </button>
-                      </div>
-
-                      {idComentarioAdministrando === msg.id && (
-                        <div style={{ marginTop: '0.7rem', backgroundColor: tema.tarjetaSecundaria, padding: '0.75rem', borderRadius: '8px', border: `1px solid ${tema.borde}` }}>
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={textoAdministrarNota}
-                            onChange={(e) => setTextoAdministrarNota(e.target.value)}
-                            placeholder="Escribe una nota técnica verificada para este comentario..."
-                            style={{ marginBottom: '0.45rem' }}
-                          />
+                        <div className="buttons are-small" style={{ marginBottom: 0 }}>
                           <button
                             type="button"
-                            className="button is-link is-small"
-                            onClick={() => guardarNotaAdministrada(msg.id)}
-                            style={{ backgroundColor: '#1967D2', fontWeight: 600, borderRadius: '6px' }}
+                            className="button is-link"
+                            onClick={() => {
+                              setIdComentarioRespondiendo(idComentarioRespondiendo === msg.id ? null : msg.id);
+                              setTextoRespuesta('');
+                              setCodigoRespuesta('');
+                              setMostrarCodigoRespuesta(false);
+                            }}
+                            style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}
                           >
-                            Guardar nota
+                            RESPONDER ({msg.respuestas.length})
+                          </button>
+                          <button
+                            type="button"
+                            className="button is-light"
+                            onClick={() => {
+                              setIdComentarioAdministrando(idComentarioAdministrando === msg.id ? null : msg.id);
+                              setTextoAdministrarNota(msg.notaAdministrada || '');
+                            }}
+                            style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
+                          >
+                            ADMINISTRAR INFORMACIÓN
                           </button>
                         </div>
-                      )}
 
-                      {idComentarioRespondiendo === msg.id && (
-                        <div style={{ marginTop: '0.7rem', backgroundColor: tema.tarjetaSecundaria, padding: '0.75rem', borderRadius: '8px', border: `1px solid ${tema.borde}` }}>
-                          <textarea
-                            className="textarea is-small"
-                            rows={2}
-                            value={textoRespuesta}
-                            onChange={(e) => setTextoRespuesta(e.target.value)}
-                            placeholder="Añade un comentario de clase..."
-                            style={{ marginBottom: '0.45rem' }}
-                          />
-                          <div style={{ marginBottom: '0.45rem' }}>
+                        {idComentarioAdministrando === msg.id && (
+                          <div style={{ marginTop: '0.7rem', backgroundColor: '#FFFFFF', color: '#002855', padding: '0.75rem', borderRadius: '8px' }}>
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={textoAdministrarNota}
+                              onChange={(e) => setTextoAdministrarNota(e.target.value)}
+                              placeholder="Agrega o actualiza una nota técnica verificada para este comentario..."
+                              style={{ backgroundColor: '#FFFFFF', color: '#002855', borderColor: '#0056B3', marginBottom: '0.45rem' }}
+                            />
                             <button
                               type="button"
-                              className="button is-white is-small"
-                              onClick={() => setMostrarCodigoRespuesta(!mostrarCodigoRespuesta)}
-                              style={{ border: `1px solid ${tema.borde}`, fontWeight: 600 }}
+                              className="button is-link is-small"
+                              onClick={() => guardarNotaAdministrada(msg.id)}
+                              style={{ backgroundColor: '#002855', fontWeight: 800 }}
                             >
-                              {mostrarCodigoRespuesta ? 'Ocultar código' : '+ Adjuntar código Dart (opcional)'}
+                              GUARDAR INFORMACIÓN
                             </button>
                           </div>
-                          {mostrarCodigoRespuesta && (
+                        )}
+
+                        {idComentarioRespondiendo === msg.id && (
+                          <div style={{ marginTop: '0.7rem', backgroundColor: '#FFFFFF', color: '#002855', padding: '0.75rem', borderRadius: '8px' }}>
                             <textarea
-                              rows={3}
-                              value={codigoRespuesta}
-                              onChange={(e) => setCodigoRespuesta(e.target.value)}
-                              placeholder="// Fragmento Dart / Flutter..."
-                              className="codethics-code-block"
-                              style={{
-                                width: '100%',
-                                fontSize: '0.76rem',
-                                padding: '0.55rem',
-                                marginBottom: '0.45rem'
-                              }}
+                              className="textarea is-small"
+                              rows={2}
+                              value={textoRespuesta}
+                              onChange={(e) => setTextoRespuesta(e.target.value)}
+                              placeholder="Escribe tu respuesta para este compañero..."
+                              style={{ backgroundColor: '#FFFFFF', color: '#002855', borderColor: '#0056B3', marginBottom: '0.45rem' }}
                             />
-                          )}
-                          <button
-                            type="button"
-                            className="button is-link is-small"
-                            onClick={() => enviarRespuestaForo(msg.id)}
-                            style={{ backgroundColor: '#1967D2', fontWeight: 600, borderRadius: '6px' }}
-                          >
-                            Publicar respuesta
-                          </button>
-                        </div>
-                      )}
-
-                      {msg.respuestas.length > 0 && (
-                        <div style={{ marginTop: '0.75rem', paddingLeft: '0.9rem', borderLeft: `2px solid ${tema.borde}` }}>
-                          {msg.respuestas.map((r) => (
-                            <div
-                              key={r.id}
-                              style={{
-                                backgroundColor: tema.tarjetaSecundaria,
-                                padding: '0.6rem 0.75rem',
-                                borderRadius: '6px',
-                                marginBottom: '0.45rem'
-                              }}
-                            >
-                              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: tema.textoPrincipal }}>
-                                {r.autor} <span style={{ color: tema.textoSecundario, fontWeight: 400 }}>· {r.hora}</span>
-                              </div>
-                              <p style={{ fontSize: '0.82rem', color: tema.textoPrincipal, margin: '0.2rem 0 0 0' }}>{r.texto}</p>
-                              {r.codigo && (
-                                <pre
-                                  className="codethics-code-block"
-                                  style={{
-                                    padding: '0.5rem',
-                                    fontSize: '0.74rem',
-                                    overflowX: 'auto',
-                                    margin: '0.35rem 0 0 0'
-                                  }}
-                                >
-                                  {r.codigo}
-                                </pre>
-                              )}
+                            <div style={{ marginBottom: '0.45rem' }}>
+                              <button
+                                type="button"
+                                className="button is-light is-small"
+                                onClick={() => setMostrarCodigoRespuesta(!mostrarCodigoRespuesta)}
+                                style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
+                              >
+                                {mostrarCodigoRespuesta
+                                  ? 'OCULTAR FRAGMENTO DE CÓDIGO'
+                                  : '+ AGREGAR FRAGMENTO DE CÓDIGO DE UTILIDAD (OPCIONAL)'}
+                              </button>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                            {mostrarCodigoRespuesta && (
+                              <textarea
+                                rows={3}
+                                value={codigoRespuesta}
+                                onChange={(e) => setCodigoRespuesta(e.target.value)}
+                                placeholder="// Código Dart/Flutter de utilidad para complementar la respuesta..."
+                                className="codethics-code-block"
+                                style={{
+                                  width: '100%',
+                                  fontSize: '0.76rem',
+                                  padding: '0.55rem',
+                                  marginBottom: '0.45rem'
+                                }}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              className="button is-link is-small"
+                              onClick={() => enviarRespuestaForo(msg.id)}
+                              style={{ backgroundColor: '#0056B3', fontWeight: 800 }}
+                            >
+                              PUBLICAR RESPUESTA
+                            </button>
+                          </div>
+                        )}
 
-                {/* Barra Inferior estilo Classroom ("Añade un comentario de clase...") */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    publicarMensajeForo(
-                      textoChatInferior,
-                      mostrarCodigoInferior ? codigoChatInferior : '',
-                      () => {
-                        setTextoChatInferior('');
-                        setCodigoChatInferior('');
-                        setMostrarCodigoInferior(false);
-                      }
-                    );
-                  }}
-                  style={{ borderTop: `1px solid ${tema.borde}`, paddingTop: '0.95rem' }}
-                >
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: mostrarCodigoInferior ? '0.55rem' : 0 }}>
-                    <input
-                      className="input"
-                      type="text"
-                      value={textoChatInferior}
-                      onChange={(e) => setTextoChatInferior(e.target.value)}
-                      placeholder="Añade un comentario de clase..."
-                      style={{
-                        flex: 1,
-                        minWidth: '220px',
-                        backgroundColor: tema.tarjetaSecundaria,
-                        color: tema.textoPrincipal,
-                        borderColor: tema.borde,
-                        borderRadius: '999px',
-                        paddingLeft: '1rem'
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="button is-white"
-                      onClick={() => setMostrarCodigoInferior(!mostrarCodigoInferior)}
-                      style={{
-                        border: `1px solid ${tema.borde}`,
-                        color: tema.textoPrincipal,
-                        fontWeight: 600,
-                        fontSize: '0.8rem',
-                        borderRadius: '999px'
-                      }}
-                    >
-                      {mostrarCodigoInferior ? 'Ocultar código' : '+ Código'}
-                    </button>
-                    <button
-                      type="submit"
-                      className="button is-link"
-                      style={{
-                        backgroundColor: '#1967D2',
-                        color: '#FFFFFF',
-                        fontWeight: 600,
-                        fontSize: '0.82rem',
-                        borderRadius: '999px',
-                        padding: '0 1.25rem'
-                      }}
-                    >
-                      Publicar
-                    </button>
+                        {msg.respuestas.length > 0 && (
+                          <div style={{ marginTop: '0.75rem', paddingLeft: '0.85rem', borderLeft: '3px solid #90CAF9' }}>
+                            {msg.respuestas.map((r) => (
+                              <div
+                                key={r.id}
+                                style={{
+                                  backgroundColor: '#FFFFFF',
+                                  color: '#002855',
+                                  padding: '0.65rem',
+                                  borderRadius: '8px',
+                                  marginBottom: '0.45rem'
+                                }}
+                              >
+                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0056B3' }}>
+                                  {r.autor} — {r.hora}
+                                </div>
+                                <p style={{ fontSize: '0.82rem', margin: '0.2rem 0' }}>{r.texto}</p>
+                                {r.codigo && (
+                                  <pre
+                                    className="codethics-code-block"
+                                    style={{
+                                      padding: '0.5rem',
+                                      fontSize: '0.74rem',
+                                      overflowX: 'auto',
+                                      margin: '0.3rem 0 0 0'
+                                    }}
+                                  >
+                                    {r.codigo}
+                                  </pre>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  {mostrarCodigoInferior && (
-                    <textarea
-                      rows={3}
-                      value={codigoChatInferior}
-                      onChange={(e) => setCodigoChatInferior(e.target.value)}
-                      placeholder="// Fragmento de código Dart / Flutter opcional..."
-                      className="codethics-code-block"
-                      style={{
-                        width: '100%',
-                        fontSize: '0.78rem',
-                        padding: '0.6rem'
-                      }}
-                    />
-                  )}
-                </form>
+
+                  {/* Barra Inferior Bulma de Chat Rápido */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      publicarMensajeForo(
+                        textoChatInferior,
+                        mostrarCodigoInferior ? codigoChatInferior : '',
+                        () => {
+                          setTextoChatInferior('');
+                          setCodigoChatInferior('');
+                          setMostrarCodigoInferior(false);
+                        }
+                      );
+                    }}
+                    style={{ borderTop: `1px solid ${tema.borde}`, paddingTop: '0.95rem' }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: mostrarCodigoInferior ? '0.55rem' : 0 }}>
+                      <input
+                        className="input"
+                        type="text"
+                        value={textoChatInferior}
+                        onChange={(e) => setTextoChatInferior(e.target.value)}
+                        placeholder="Escribe un mensaje en el chat de esta temática y presiona Enter o Enviar..."
+                        style={{
+                          flex: 1,
+                          minWidth: '220px',
+                          backgroundColor: '#FFFFFF',
+                          color: '#002855',
+                          borderColor: '#0056B3',
+                          fontWeight: 600
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="button is-light"
+                        onClick={() => setMostrarCodigoInferior(!mostrarCodigoInferior)}
+                        style={{
+                          border: '1px solid #0056B3',
+                          color: '#002855',
+                          fontWeight: 800,
+                          fontSize: '0.78rem'
+                        }}
+                      >
+                        {mostrarCodigoInferior ? 'OCULTAR CÓDIGO' : '+ CÓDIGO OPCIONAL'}
+                      </button>
+                      <button
+                        type="submit"
+                        className="button is-link"
+                        style={{
+                          backgroundColor: '#002855',
+                          color: '#FFFFFF',
+                          fontWeight: 800,
+                          fontSize: '0.8rem'
+                        }}
+                      >
+                        ENVIAR AL CHAT
+                      </button>
+                    </div>
+                    {mostrarCodigoInferior && (
+                      <textarea
+                        rows={3}
+                        value={codigoChatInferior}
+                        onChange={(e) => setCodigoChatInferior(e.target.value)}
+                        placeholder="// Fragmento de código Dart/Flutter opcional..."
+                        className="codethics-code-block"
+                        style={{
+                          width: '100%',
+                          fontSize: '0.78rem',
+                          padding: '0.6rem'
+                        }}
+                      />
+                    )}
+                  </form>
+                </div>
               </div>
             </div>
           </div>
@@ -7587,21 +7681,21 @@ export default function App() {
         </div>
       </main>
 
-      {/* PIE DE PÁGINA MINIMALISTA CON EASTER EGG EN 2026 */}
+      {/* PIE DE PÁGINA CON EASTER EGG EN 2026 */}
       <footer
         style={{
-          backgroundColor: tema.fondoBarra,
-          color: tema.textoSecundario,
-          padding: '0.85rem 1rem',
+          backgroundColor: '#001F42',
+          color: '#E1EFFE',
+          padding: '0.95rem',
           textAlign: 'center',
-          fontSize: '0.78rem',
-          borderTop: `1px solid ${tema.borde}`
+          fontSize: '0.8rem',
+          borderTop: '2px solid #0056B3'
         }}
       >
-        Codethics · Programa con IA y criterio propio · Universidad de Margarita (UNIMAR) · Ingeniería de Sistemas ·{' '}
+        Codethics — Programa con IA y criterio propio — Universidad de Margarita (UNIMAR) — Ingeniería de Sistemas —{' '}
         <span
           onClick={manejarClicEasterEgg2026}
-          style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}
+          style={{ cursor: 'pointer', fontWeight: 800, userSelect: 'none' }}
         >
           2026
         </span>
