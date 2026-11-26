@@ -157,11 +157,64 @@
 
         .codethics-option-btn {
             transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+            white-space: normal !important;
+            height: auto !important;
+            max-width: 100% !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
         }
         .codethics-option-btn:not(:disabled):hover {
             transform: translateX(2px);
             border-color: #1E88E5 !important;
             box-shadow: 0 4px 12px rgba(0, 40, 85, 0.08);
+        }
+
+        /* Reglas responsivas anti-desbordamiento para titulares, etiquetas Bulma y botones con enlaces largos */
+        .columns, .column, .card, .card-content, .box, article {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .card h1, .card h2, .card h3, .card h4, .card p, .card a,
+        .box h1, .box h2, .box h3, .box h4, .box p, .box a {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .tags.has-addons {
+            flex-wrap: wrap !important;
+            max-width: 100% !important;
+        }
+
+        .codethics-tag-wrap,
+        .card .tag:not(.codethics-tag-fijo),
+        .box .tag:not(.codethics-tag-fijo) {
+            white-space: normal !important;
+            height: auto !important;
+            min-height: 1.9em;
+            line-height: 1.38 !important;
+            padding: 0.32rem 0.68rem !important;
+            max-width: 100% !important;
+            display: inline-block !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+            text-align: left;
+        }
+
+        .codethics-btn-wrap,
+        .codethics-banner-modulo .button {
+            white-space: normal !important;
+            height: auto !important;
+            min-height: 2.25rem;
+            line-height: 1.38 !important;
+            padding: 0.48rem 0.85rem !important;
+            max-width: 100% !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
         }
     </style>
 </head>

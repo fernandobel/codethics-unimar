@@ -106,7 +106,7 @@ function BotonAyudaIA({ texto, id }) {
   return (
     <div
       ref={contRef}
-      style={{ position: 'absolute', top: '8px', right: '8px', zIndex: abierto ? 85 : 6 }}
+      style={{ position: 'absolute', top: '12px', right: '12px', zIndex: abierto ? 85 : 6 }}
     >
       <button
         id={id}
@@ -6130,25 +6130,26 @@ export default function App() {
                     ejemploActual.preguntaGuia
                   ].join(' ')}
                 />
-                <p style={{ color: '#0056B3', fontSize: '0.75rem', fontWeight: 800, margin: 0, paddingRight: '2.2rem' }}>
+                <p style={{ color: '#0056B3', fontSize: '0.75rem', fontWeight: 800, margin: 0, paddingRight: '2.6rem' }}>
                   {ejemploActual.unidad}
                 </p>
-                <h2 style={{ color: tema.textoPrincipal, fontSize: '1.26rem', fontWeight: 900, margin: '0.2rem 0 0.45rem 0' }}>
+                <h2 style={{ color: tema.textoPrincipal, fontSize: '1.24rem', fontWeight: 900, margin: '0.2rem 0 0.5rem 0', paddingRight: '2.4rem', lineHeight: 1.32 }}>
                   {ejemploActual.titulo}
                 </h2>
                 {ejemploActual.urlVerificacion && (
-                  <div style={{ marginBottom: '0.6rem' }}>
+                  <div style={{ marginBottom: '0.65rem', maxWidth: '100%' }}>
                     <a
                       href={ejemploActual.urlVerificacion}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="tag is-dark"
+                      className="tag is-dark codethics-tag-wrap"
                       style={{
                         backgroundColor: '#002855',
                         color: '#90CAF9',
                         fontWeight: 800,
                         textDecoration: 'none',
-                        border: '1px solid #1E88E5'
+                        border: '1px solid #1E88E5',
+                        borderRadius: '6px'
                       }}
                     >
                       VERIFICADO EN DOCS OFICIALES: {ejemploActual.fuenteOficial || 'Flutter / Dart Docs'} ↗
@@ -6667,31 +6668,34 @@ export default function App() {
                     .includes(filtroNoticia.toLowerCase())
                 )
                 .map((art, idx) => (
-                  <div key={art.id} className="column is-6-desktop" style={{ display: 'flex' }}>
+                  <div key={art.id} className="column is-6-desktop" style={{ display: 'flex', minWidth: 0 }}>
                     <article
                       className="card codethics-bulma-card codethics-bulma-card-hover codethics-surface-card"
                       style={{
                         width: '100%',
+                        minWidth: 0,
+                        maxWidth: '100%',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between'
                       }}
                     >
-                      <div className="card-content" style={{ padding: '1.2rem 1.3rem 0.9rem' }}>
+                      <div className="card-content" style={{ padding: '1.2rem 1.3rem 0.9rem', minWidth: 0 }}>
                         <span
-                          className="tag is-dark"
+                          className="tag is-dark codethics-tag-wrap"
                           style={{
                             backgroundColor: '#002855',
                             color: '#90CAF9',
                             fontWeight: 800,
                             fontSize: '0.69rem',
-                            marginBottom: '0.55rem'
+                            marginBottom: '0.6rem',
+                            borderRadius: '6px'
                           }}
                         >
                           ARTÍCULO #{idx + 1} DE 10 — {art.categoria.toUpperCase()}
                         </span>
 
-                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.03rem', fontWeight: 900, margin: '0 0 0.45rem 0' }}>
+                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.03rem', fontWeight: 900, margin: '0 0 0.45rem 0', lineHeight: 1.36 }}>
                           {art.titulo}
                         </h3>
                         <p style={{ color: tema.textoSecundario, fontSize: '0.84rem', margin: 0, lineHeight: 1.48 }}>
@@ -6699,7 +6703,7 @@ export default function App() {
                         </p>
                       </div>
 
-                      <div style={{ padding: '0 1.3rem 1.2rem' }}>
+                      <div style={{ padding: '0 1.3rem 1.2rem', minWidth: 0 }}>
                         <div
                           style={{
                             backgroundColor: tema.tarjetaSecundaria,
@@ -6714,17 +6718,18 @@ export default function App() {
                           Consejo práctico Flutter: {art.recomendacion}
                         </div>
                         {art.urlFuente && (
-                          <div style={{ marginTop: '0.65rem', textAlign: 'right' }}>
+                          <div style={{ marginTop: '0.65rem', width: '100%' }}>
                             <a
                               href={art.urlFuente}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="button is-small is-link"
+                              className="button is-small is-link codethics-btn-wrap"
                               style={{
+                                width: '100%',
                                 backgroundColor: '#002855',
                                 color: '#FFFFFF',
                                 fontWeight: 800,
-                                borderRadius: '6px'
+                                borderRadius: '8px'
                               }}
                             >
                               VERIFICAR FUENTE OFICIAL ({art.origen || 'Enlace directo'}) ↗
@@ -6802,12 +6807,12 @@ export default function App() {
                 const opElegida = q.opciones.find((o) => o.id === elegidaConfirmada);
                 const elegidaBorrador = seleccionBorradorQuests[q.id] || null;
                 return (
-                  <div key={q.id} className="column is-6-desktop" style={{ display: 'flex' }}>
+                  <div key={q.id} className="column is-6-desktop" style={{ display: 'flex', minWidth: 0 }}>
                     <div
                       className="card codethics-bulma-card codethics-surface-card"
-                      style={{ position: 'relative', width: '100%' }}
+                      style={{ position: 'relative', width: '100%', minWidth: 0, maxWidth: '100%' }}
                     >
-                      <div className="card-content" style={{ padding: '1.3rem 1.35rem' }}>
+                      <div className="card-content" style={{ padding: '1.3rem 1.35rem', minWidth: 0 }}>
                         <BotonAyudaIA
                           texto={[
                             q.nivel,
@@ -6821,36 +6826,44 @@ export default function App() {
                         <div
                           style={{
                             display: 'flex',
-                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
                             alignItems: 'center',
-                            gap: '0.5rem',
-                            paddingRight: '2.2rem',
-                            marginBottom: '0.35rem'
+                            gap: '0.45rem',
+                            paddingRight: '2.6rem',
+                            marginBottom: '0.45rem',
+                            minWidth: 0
                           }}
                         >
-                          <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#00224B' }}>
-                            {q.nivel}
-                          </span>
-                          <span className="tag is-success" style={{ fontWeight: 900 }}>
+                          <span
+                            className="tag is-success codethics-tag-fijo"
+                            style={{ fontWeight: 900, flexShrink: 0 }}
+                          >
                             +{q.puntos} PTS
                           </span>
+                          <span
+                            className="tag is-info is-light codethics-tag-wrap"
+                            style={{ fontWeight: 800, color: '#00224B', minWidth: 0 }}
+                          >
+                            {q.nivel}
+                          </span>
                         </div>
-                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.05rem', fontWeight: 900, margin: '0.25rem 0 0.4rem 0' }}>
+                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.05rem', fontWeight: 900, margin: '0.2rem 0 0.45rem 0', paddingRight: '1.5rem', lineHeight: 1.35 }}>
                           {q.titulo}
                         </h3>
                         {q.urlVerificacion && (
-                          <div style={{ marginBottom: '0.5rem' }}>
+                          <div style={{ marginBottom: '0.55rem', maxWidth: '100%' }}>
                             <a
                               href={q.urlVerificacion}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="tag is-dark"
+                              className="tag is-dark codethics-tag-wrap"
                               style={{
                                 backgroundColor: '#00224B',
                                 color: '#90CAF9',
                                 fontWeight: 800,
                                 textDecoration: 'none',
-                                border: '1px solid #1E88E5'
+                                border: '1px solid #1E88E5',
+                                borderRadius: '6px'
                               }}
                             >
                               REFERENCIA VERIFICADA: {q.fuenteOficial || 'Docs Oficiales Flutter/Dart'} ↗
