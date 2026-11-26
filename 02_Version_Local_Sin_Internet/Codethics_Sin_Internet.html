@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Codethics (Modo Local Sin Internet) | Programa con IA y criterio propio - UNIMAR</title>
+    <title>Codethics (Modo Local Sin Internet) | Programación III - UNIMAR</title>
     <link rel="icon" type="image/png" href="./assets/favicon-codethics.png" />
 
     <!-- Librerías 100% Locales (Cero dependencia de Internet) -->
@@ -16,11 +16,13 @@
         :root {
             --bulma-family-primary: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
             --bulma-family-code: Consolas, 'Courier New', monospace;
-            --codethics-navy: #002855;
-            --codethics-royal: #004494;
-            --codethics-blue: #0056B3;
-            --codethics-sky: #1E88E5;
-            --codethics-ice: #90CAF9;
+            --gc-blue: #1967D2;
+            --gc-blue-hover: #1557B0;
+            --gc-blue-soft: #E8F0FE;
+            --gc-border: #DADCE0;
+            --gc-text: #202124;
+            --gc-muted: #5F6368;
+            --gc-bg: #F8F9FA;
         }
 
         *, *::before, *::after {
@@ -34,54 +36,40 @@
             padding: 0;
             min-height: 100vh;
             font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
         }
 
         strong, b, em, small {
             color: inherit;
         }
 
-        /* Animaciones coreografiadas por JSON al cambiar de apartado */
-        @keyframes codethicsEntradaDerecha {
+        /* Animaciones coreografiadas por JSON (Estilo Google Classroom) */
+        @keyframes gcDeslizarDerecha {
             0% {
                 opacity: 0;
-                transform: translateY(14px) scale(0.992);
+                transform: translate3d(var(--gc-offset-x, 22px), var(--gc-offset-y, 8px), 0);
             }
             100% {
                 opacity: 1;
-                transform: translateY(0) scale(1);
+                transform: translate3d(0, 0, 0);
             }
         }
 
-        @keyframes codethicsEntradaZoomSuave {
+        @keyframes gcDeslizarIzquierda {
             0% {
                 opacity: 0;
-                transform: scale(0.985) translateY(10px);
+                transform: translate3d(calc(var(--gc-offset-x, 22px) * -1), var(--gc-offset-y, 8px), 0);
             }
             100% {
                 opacity: 1;
-                transform: scale(1) translateY(0);
+                transform: translate3d(0, 0, 0);
             }
         }
 
-        @keyframes codethicsBarraProgreso {
-            0% {
-                width: 0%;
-                opacity: 1;
-            }
-            75% {
-                width: 100%;
-                opacity: 1;
-            }
-            100% {
-                width: 100%;
-                opacity: 0;
-            }
-        }
-
-        @keyframes codethicsToastEntrada {
+        @keyframes gcCascadaTarjeta {
             0% {
                 opacity: 0;
-                transform: translateY(-8px);
+                transform: translateY(10px);
             }
             100% {
                 opacity: 1;
@@ -89,49 +77,61 @@
             }
         }
 
-        .codethics-anim-slide {
-            animation: codethicsEntradaDerecha 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+        @keyframes gcBarraSuperiorClassroom {
+            0% {
+                transform: scaleX(0);
+                transform-origin: left center;
+                opacity: 1;
+            }
+            70% {
+                transform: scaleX(1);
+                transform-origin: left center;
+                opacity: 1;
+            }
+            100% {
+                transform: scaleX(1);
+                transform-origin: right center;
+                opacity: 0;
+            }
         }
 
-        .codethics-anim-zoom {
-            animation: codethicsEntradaZoomSuave 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+        .gc-anim-derecha {
+            animation: gcDeslizarDerecha var(--gc-duracion, 340ms) var(--gc-curva, cubic-bezier(0.2, 0, 0, 1)) both;
         }
 
-        .codethics-barra-transicion {
+        .gc-anim-izquierda {
+            animation: gcDeslizarIzquierda var(--gc-duracion, 340ms) var(--gc-curva, cubic-bezier(0.2, 0, 0, 1)) both;
+        }
+
+        .gc-vista-escalonada > * {
+            animation: gcCascadaTarjeta 360ms cubic-bezier(0.2, 0, 0, 1) both;
+        }
+        .gc-vista-escalonada > *:nth-child(1) { animation-delay: 0ms; }
+        .gc-vista-escalonada > *:nth-child(2) { animation-delay: 45ms; }
+        .gc-vista-escalonada > *:nth-child(3) { animation-delay: 90ms; }
+        .gc-vista-escalonada > *:nth-child(4) { animation-delay: 130ms; }
+
+        .gc-barra-transicion-top {
             height: 3px;
-            background: linear-gradient(90deg, #90CAF9 0%, #1E88E5 50%, #00E5FF 100%);
-            animation: codethicsBarraProgreso 0.55s ease-out forwards;
-            box-shadow: 0 0 12px rgba(30, 136, 229, 0.8);
+            width: 100%;
+            background: var(--gc-color-barra, #1967D2);
+            animation: gcBarraSuperiorClassroom 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
         }
 
-        .codethics-bulma-card {
-            border-radius: 14px !important;
-            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        .gc-card {
+            border-radius: 8px !important;
+            transition: box-shadow 0.18s ease, border-color 0.18s ease;
         }
 
-        .codethics-bulma-card-hover:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 14px 30px rgba(0, 40, 85, 0.16) !important;
-        }
-
-        .codethics-hero-header {
-            background: linear-gradient(125deg, #001F42 0%, #002E63 55%, #004494 100%);
-            border-bottom: 3px solid #1E88E5;
-            box-shadow: 0 6px 22px rgba(0, 20, 50, 0.22);
-        }
-
-        .codethics-subnav {
-            background: rgba(0, 46, 99, 0.96);
-            backdrop-filter: blur(10px);
-            border-bottom: 2px solid rgba(144, 202, 249, 0.35);
-            box-shadow: 0 6px 18px rgba(0, 20, 50, 0.16);
+        .gc-card-interactive:hover {
+            box-shadow: 0 1px 3px rgba(60, 64, 67, 0.2), 0 4px 8px rgba(60, 64, 67, 0.1) !important;
         }
 
         .codethics-code-block {
             font-family: Consolas, 'Courier New', monospace !important;
-            background: linear-gradient(180deg, #001833 0%, #001226 100%) !important;
-            color: #FFFFFF !important;
-            border: 1px solid rgba(144, 202, 249, 0.28);
+            background: #1E293B !important;
+            color: #F8FAFC !important;
+            border: 1px solid #334155;
             border-radius: 8px;
         }
     </style>
@@ -142,7 +142,7 @@
 
     <!-- 1. Datos Semilla Reales Precargados -->
     <script src="./base_de_datos_local/datos_iniciales_codethics.js"></script>
-    <!-- 2. Motor de Base de Datos Local en localStorage (Reemplaza llamadas de red sin internet) -->
+    <!-- 2. Motor de Base de Datos Local en localStorage -->
     <script src="./base_de_datos_local/motor_supabase_offline.js"></script>
     <!-- 3. Aplicación Completa Codethics Precompilada -->
     <script src="./app/codethics_bundle_offline.js"></script>
