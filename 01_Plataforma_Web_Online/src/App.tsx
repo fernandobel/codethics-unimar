@@ -1183,42 +1183,87 @@ function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }: { size?: number; co
   );
 }
 
+function calcularPuntosEjemplosMap(mapa: Record<string, any> | null | undefined): number {
+  if (!mapa || typeof mapa !== 'object') return 0;
+  return Object.values(mapa).reduce((acc: number, val: any) => {
+    if (typeof val === 'number' && val > 0) return acc + val;
+    if (val) return acc + 50;
+    return acc;
+  }, 0);
+}
+
 // Normalizadores de filas provenientes de compaprende_ejemplos y compaprende_quests
 function normalizarEjemploDesdeBD(fila: any, idx = 0) {
   const base = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? { ...fila.contenido, ...fila } : { ...fila };
+  const c = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? fila.contenido : {};
+
+  const modoCodigo = (base.modoCodigo || c.modoCodigo || 'comparador') as 'comparador' | 'unico' | 'ninguno';
+  const tipoPregunta = (base.tipoPregunta || c.tipoPregunta || 'simple') as 'simple' | 'compleja' | 'ninguna';
+  const incluirBloques = base.incluirBloques !== undefined ? Boolean(base.incluirBloques) : c.incluirBloques !== undefined ? Boolean(c.incluirBloques) : true;
+  const incluirCorrida = base.incluirCorrida !== undefined ? Boolean(base.incluirCorrida) : c.incluirCorrida !== undefined ? Boolean(c.incluirCorrida) : true;
+  const puntos = Math.max(10, Number(base.puntos ?? c.puntos ?? 50) || 50);
+
   const opciones = Array.isArray(base.opcionesGuia) && base.opcionesGuia.length >= 2
     ? base.opcionesGuia
+    : Array.isArray(c.opcionesGuia) && c.opcionesGuia.length >= 2
+    ? c.opcionesGuia
     : [
         { id: 'a', texto: 'Aplicar la práctica recomendada de Flutter.', esCorrecta: true, retroalimentacion: 'Respuesta correcta.' },
         { id: 'b', texto: 'Omitir las validaciones del componente.', esCorrecta: false, retroalimentacion: 'Respuesta incorrecta.' }
       ];
+
+  const criteriosRaw = base.criteriosCompleja ?? c.criteriosCompleja ?? [];
+  const criteriosCompleja = Array.isArray(criteriosRaw)
+    ? criteriosRaw.map((s: any) => String(s || '').trim()).filter(Boolean)
+    : String(criteriosRaw || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
   const bloques = Array.isArray(base.bloquesDesordenados) && base.bloquesDesordenados.length > 0
     ? base.bloquesDesordenados
+    : Array.isArray(c.bloquesDesordenados) && c.bloquesDesordenados.length > 0
+    ? c.bloquesDesordenados
     : [
-        { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Definir la estructura principal del widget.' },
-        { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Aplicar las propiedades y validaciones seguras.' },
-        { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Retornar el componente optimizado en build().' }
+        { id: 'b1', etiqueta: 'BLOQUE 1', fragmento: 'Definir la estructura principal del widget.' },
+        { id: 'b2', etiqueta: 'BLOQUE 2', fragmento: 'Aplicar las propiedades y validaciones seguras.' },
+        { id: 'b3', etiqueta: 'BLOQUE 3', fragmento: 'Retornar el componente optimizado en build().' }
       ];
-  const orden = Array.isArray(base.ordenCorrecto) && base.ordenCorrecto.length > 0 ? base.ordenCorrecto : ['b1', 'b2', 'b3'];
+  const orden = Array.isArray(base.ordenCorrecto) && base.ordenCorrecto.length > 0
+    ? base.ordenCorrecto
+    : Array.isArray(c.ordenCorrecto) && c.ordenCorrecto.length > 0
+    ? c.ordenCorrecto
+    : ['b1', 'b2', 'b3'];
   const corrida = Array.isArray(base.corridaEnFrio) && base.corridaEnFrio.length > 0
     ? base.corridaEnFrio
+    : Array.isArray(c.corridaEnFrio) && c.corridaEnFrio.length > 0
+    ? c.corridaEnFrio
     : [
         { paso: '1', entrada: 'Inicio', estado: 'Memoria lista', salida: 'Widget instanciado.' },
         { paso: '2', entrada: 'Validación', estado: 'Parámetros seguros', salida: 'Sin errores de estado.' },
         { paso: '3', entrada: 'Renderizado', estado: '60 FPS', salida: 'Vista mostrada correctamente.' }
       ];
+
   return {
     id: String(base.id || `ej-${idx + 1}`),
     orden: Number(base.orden ?? idx + 1),
-    nivel: String(base.nivel || (base.contenido && base.contenido.nivel) || 'Básico'),
-    tiempoEstimado: String(base.tiempoEstimado || (base.contenido && base.contenido.tiempoEstimado) || '15 min'),
+    puntos,
+    modoCodigo,
+    tipoPregunta,
+    incluirBloques,
+    incluirCorrida,
+    nivel: String(base.nivel || c.nivel || 'Básico'),
+    tiempoEstimado: String(base.tiempoEstimado || c.tiempoEstimado || '15 min'),
     unidad: String(base.unidad || 'Flutter & Bases de Datos'),
     titulo: String(base.titulo || `Ejemplo práctico #${idx + 1}`),
     contexto: String(base.contexto || ''),
-    codigoRiesgosoIA: String(base.codigoRiesgosoIA || (base.contenido && base.contenido.codigoRiesgosoIA) || ''),
-    codigoEticoAuditado: String(base.codigoEticoAuditado || (base.contenido && base.contenido.codigoEticoAuditado) || ''),
-    preguntaGuia: String(base.preguntaGuia || (base.contenido && base.contenido.preguntaGuia) || '¿Cuál es la solución correcta?'),
+    codigoRiesgosoIA: String(base.codigoRiesgosoIA || c.codigoRiesgosoIA || ''),
+    codigoEticoAuditado: String(base.codigoEticoAuditado || c.codigoEticoAuditado || ''),
+    preguntaGuia: String(base.preguntaGuia || c.preguntaGuia || '¿Cuál es la solución correcta?'),
     opcionesGuia: opciones,
+    preguntaCompleja: String(base.preguntaCompleja || c.preguntaCompleja || base.preguntaGuia || 'Desarrolla tu solución o explica técnicamente cómo resolver este caso:'),
+    criteriosCompleja,
+    solucionModeloCompleja: String(base.solucionModeloCompleja || c.solucionModeloCompleja || base.codigoEticoAuditado || ''),
     bloquesDesordenados: bloques,
     ordenCorrecto: orden,
     corridaEnFrio: corrida
@@ -1999,7 +2044,7 @@ export default function App() {
   // Ejemplos gestionados por el Docente (sincronizados con compaprende_ejemplos)
   const [ejemplosActivos, setEjemplosActivos] = useState<any[]>(EJEMPLOS_BASE_DOCENTE);
   const [indiceEjemplo, setIndiceEjemplo] = useState(0);
-  const [ejemplosResueltosIds, setEjemplosResueltosIds] = useState<Record<string, boolean>>(() => {
+  const [ejemplosResueltosIds, setEjemplosResueltosIds] = useState<Record<string, any>>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
       const u = sesion ? JSON.parse(sesion) : null;
@@ -2010,41 +2055,51 @@ export default function App() {
   });
   const [seleccionBorradorGuia, setSeleccionBorradorGuia] = useState<string | null>(null);
   const [guiasConfirmadasPorEjemplo, setGuiasConfirmadasPorEjemplo] = useState<Record<string, any>>({});
+  const [textosRespuestaCompleja, setTextosRespuestaCompleja] = useState<Record<string, string>>({});
+  const [evaluacionesComplejasPorEjemplo, setEvaluacionesComplejasPorEjemplo] = useState<Record<string, any>>({});
+  const [bloquesAprobadosPorEjemplo, setBloquesAprobadosPorEjemplo] = useState<Record<string, boolean>>({});
   const [bloquesSeleccionados, setBloquesSeleccionados] = useState<any[]>([]);
   const [mensajeValidacionBloques, setMensajeValidacionBloques] = useState<string | null>(null);
   const [pasoCorridaActual, setPasoCorridaActual] = useState(0);
 
-  // Editor Docente de Ejemplos
+  // Editor Docente Modular de Ejemplos (el profesor decide la estructura exacta)
   const [mostrarFormEjemploDocente, setMostrarFormEjemploDocente] = useState(false);
   const [idEjemploEditando, setIdEjemploEditando] = useState<string | null>(null);
   const [idEjemploConfirmarEliminar, setIdEjemploConfirmarEliminar] = useState<string | null>(null);
   const [guardandoEjemploDocente, setGuardandoEjemploDocente] = useState(false);
+  const [avisoErrorFormEjemplo, setAvisoErrorFormEjemplo] = useState('');
   const [formEjemplo, setFormEjemplo] = useState({
     unidad: 'Flutter Básico · Layouts',
     nivel: 'Básico',
     tiempoEstimado: '15 min',
+    puntos: 50,
     titulo: '',
     contexto: '',
+    modoCodigo: 'comparador' as 'comparador' | 'unico' | 'ninguno',
     codigoIncorrecto: '',
     codigoCorrecto: '',
+    tipoPregunta: 'simple' as 'simple' | 'compleja' | 'ninguna',
     preguntaGuia: '',
-    opcionCorrecta: '',
-    retroCorrecta: '¡Correcto! Aplicaste el patrón adecuado en Flutter.',
-    opcionIncorrecta: '',
-    retroIncorrecta: 'Revisa las restricciones y el ciclo de vida del widget.',
-    bloque1: '',
-    bloque2: '',
-    bloque3: '',
-    bloqueDistractor: '',
-    paso1Entrada: 'Inicio de vista',
-    paso1Estado: 'Variables inicializadas',
-    paso1Salida: 'Árbol de widgets preparado',
-    paso2Entrada: 'Validación lógica',
-    paso2Estado: 'Restricciones aplicadas',
-    paso2Salida: 'Estado seguro en memoria',
-    paso3Entrada: 'Renderizado final',
-    paso3Estado: '60 FPS estables',
-    paso3Salida: 'Componente mostrado sin errores'
+    opcionesSimples: [
+      { id: 'a', texto: '' },
+      { id: 'b', texto: '' },
+      { id: 'c', texto: '' }
+    ],
+    idOpcionSimpleCorrecta: 'a',
+    retroSimpleCorrecta: '¡Correcto! Aplicaste el criterio adecuado.',
+    retroSimpleIncorrecta: 'Incorrecto. Revisa nuevamente la explicación y la estructura del código.',
+    preguntaCompleja: '',
+    criteriosComplejaTexto: '',
+    solucionModeloCompleja: '',
+    incluirBloques: true,
+    bloquesOrdenados: ['', '', ''],
+    bloquesDistractores: [''],
+    incluirCorrida: false,
+    pasosCorrida: [
+      { entrada: 'Inicio de vista', estado: 'Variables inicializadas', salida: 'Árbol de widgets preparado' },
+      { entrada: 'Validación lógica', estado: 'Restricciones aplicadas', salida: 'Estado seguro en memoria' },
+      { entrada: 'Renderizado final', estado: '60 FPS estables', salida: 'Componente mostrado sin errores' }
+    ]
   });
 
   // Quests gestionadas por el Docente (sincronizadas con compaprende_quests)
@@ -2066,7 +2121,7 @@ export default function App() {
       const u = sesion ? JSON.parse(sesion) : null;
       if (!u) return 0;
       const ejObj = u.ejemplos_resueltos && typeof u.ejemplos_resueltos === 'object' ? u.ejemplos_resueltos : {};
-      const ptsEj = Object.keys(ejObj).length * 50;
+      const ptsEj = calcularPuntosEjemplosMap(ejObj);
       return Math.max(0, (Number(u.puntos) || 0) - ptsEj);
     } catch {
       return 0;
@@ -2396,7 +2451,7 @@ export default function App() {
           const conRacha = await sincronizarRachaUsuarioEnBD(usuarioVerificado);
           const qGuardadas = conRacha.quests_resueltas && typeof conRacha.quests_resueltas === 'object' ? conRacha.quests_resueltas : {};
           const ejGuardados = conRacha.ejemplos_resueltos && typeof conRacha.ejemplos_resueltos === 'object' ? conRacha.ejemplos_resueltos : {};
-          const ptsEj = Object.keys(ejGuardados).length * 50;
+          const ptsEj = calcularPuntosEjemplosMap(ejGuardados);
           const ptsQ = Math.max(0, (Number(conRacha.puntos) || 0) - ptsEj);
           setRespuestasQuests(qGuardadas);
           setEjemplosResueltosIds(ejGuardados);
@@ -2587,79 +2642,128 @@ export default function App() {
   };
 
   // ==========================================================================
-  // GESTIÓN DOCENTE DE EJEMPLOS (CREAR, EDITAR Y ELIMINAR PARA TODOS LOS ESTUDIANTES)
+  // GESTIÓN DOCENTE MODULAR DE EJEMPLOS (SIMPLE, COMPLEJA Y BLOQUES DE CÓDIGO)
+  // El profesor elige libremente cómo estructurar cada ejemplo.
   // ==========================================================================
+  const registrarCompletadoEjemploSiAplica = (
+    ej: any,
+    estadoPreguntaAprobada: boolean,
+    estadoBloquesAprobados: boolean
+  ) => {
+    if (!ej || ejemplosResueltosIds[ej.id]) return false;
+    const exigePregunta = ej.tipoPregunta === 'simple' || ej.tipoPregunta === 'compleja';
+    const exigeBloques = Boolean(ej.incluirBloques);
+    if (exigePregunta && !estadoPreguntaAprobada) return false;
+    if (exigeBloques && !estadoBloquesAprobados) return false;
+    if (!exigePregunta && !exigeBloques) return false;
+
+    const ptsGanados = Math.max(10, Number(ej.puntos) || 50);
+    const nuevosEjMap = { ...ejemplosResueltosIds, [ej.id]: ptsGanados };
+    setEjemplosResueltosIds(nuevosEjMap);
+    const nuevosPuntos = puntosHistoricosQuests + calcularPuntosEjemplosMap(nuevosEjMap);
+    const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${Object.keys(nuevosEjMap).length} Ejemplos`;
+    guardarProgresoUsuarioEnSupabase(nuevosPuntos, nuevosAportes, respuestasQuests, nuevosEjMap);
+    return true;
+  };
+
   const abrirNuevoFormularioEjemploDocente = () => {
     setIdEjemploEditando(null);
+    setAvisoErrorFormEjemplo('');
     setFormEjemplo({
       unidad: 'Flutter Básico · Layouts',
       nivel: 'Básico',
       tiempoEstimado: '15 min',
+      puntos: 50,
       titulo: '',
       contexto: '',
+      modoCodigo: 'comparador',
       codigoIncorrecto: '',
       codigoCorrecto: '',
+      tipoPregunta: 'simple',
       preguntaGuia: '',
-      opcionCorrecta: '',
-      retroCorrecta: '¡Correcto! Aplicaste la estructura adecuada.',
-      opcionIncorrecta: '',
-      retroIncorrecta: 'Incorrecto. Revisa el código optimizado a la derecha.',
-      bloque1: '',
-      bloque2: '',
-      bloque3: '',
-      bloqueDistractor: '',
-      paso1Entrada: 'Inicio de vista',
-      paso1Estado: 'Variables inicializadas',
-      paso1Salida: 'Árbol de widgets preparado',
-      paso2Entrada: 'Validación lógica',
-      paso2Estado: 'Restricciones aplicadas',
-      paso2Salida: 'Estado seguro en memoria',
-      paso3Entrada: 'Renderizado final',
-      paso3Estado: '60 FPS estables',
-      paso3Salida: 'Componente mostrado sin errores'
+      opcionesSimples: [
+        { id: 'a', texto: '' },
+        { id: 'b', texto: '' },
+        { id: 'c', texto: '' }
+      ],
+      idOpcionSimpleCorrecta: 'a',
+      retroSimpleCorrecta: '¡Correcto! Aplicaste la estructura adecuada.',
+      retroSimpleIncorrecta: 'Incorrecto. Revisa el código de referencia y vuelve a analizarlo.',
+      preguntaCompleja: '',
+      criteriosComplejaTexto: '',
+      solucionModeloCompleja: '',
+      incluirBloques: true,
+      bloquesOrdenados: ['', '', ''],
+      bloquesDistractores: [''],
+      incluirCorrida: false,
+      pasosCorrida: [
+        { entrada: 'Inicio de vista', estado: 'Variables inicializadas', salida: 'Árbol de widgets preparado' },
+        { entrada: 'Validación lógica', estado: 'Restricciones aplicadas', salida: 'Estado seguro en memoria' },
+        { entrada: 'Renderizado final', estado: '60 FPS estables', salida: 'Componente mostrado sin errores' }
+      ]
     });
     setMostrarFormEjemploDocente(true);
   };
 
   const iniciarEdicionEjemploDocente = (ej: any) => {
     if (!esDocenteOAdmin || !ej) return;
-    const opCorr = ej.opcionesGuia?.find((o: any) => o.esCorrecta) || ej.opcionesGuia?.[0] || {};
-    const opInc = ej.opcionesGuia?.find((o: any) => !o.esCorrecta) || ej.opcionesGuia?.[1] || {};
-    const b1 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b1')?.fragmento || ej.bloquesDesordenados?.[0]?.fragmento || '';
-    const b2 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b2')?.fragmento || ej.bloquesDesordenados?.[1]?.fragmento || '';
-    const b3 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b3')?.fragmento || ej.bloquesDesordenados?.[2]?.fragmento || '';
-    const bTrampa = ej.bloquesDesordenados?.find((b: any) => b.id === 'b_trampa')?.fragmento || '';
-    const c1 = ej.corridaEnFrio?.[0] || { entrada: '', estado: '', salida: '' };
-    const c2 = ej.corridaEnFrio?.[1] || { entrada: '', estado: '', salida: '' };
-    const c3 = ej.corridaEnFrio?.[2] || { entrada: '', estado: '', salida: '' };
+    setAvisoErrorFormEjemplo('');
+    const letras = ['a', 'b', 'c', 'd'];
+    const opcionesExistentes = Array.isArray(ej.opcionesGuia) && ej.opcionesGuia.length >= 2
+      ? ej.opcionesGuia.slice(0, 4).map((o: any, idx: number) => ({
+          id: letras[idx] || String(o.id),
+          texto: String(o.texto || '')
+        }))
+      : [
+          { id: 'a', texto: '' },
+          { id: 'b', texto: '' }
+        ];
+    const idxCorrecta = Array.isArray(ej.opcionesGuia)
+      ? Math.max(0, ej.opcionesGuia.findIndex((o: any) => o.esCorrecta))
+      : 0;
+    const opCorr = ej.opcionesGuia?.[idxCorrecta] || {};
+    const opInc = ej.opcionesGuia?.find((o: any) => !o.esCorrecta) || {};
+
+    const ordenIds: string[] = Array.isArray(ej.ordenCorrecto) ? ej.ordenCorrecto : ['b1', 'b2', 'b3'];
+    const bloquesReales = ordenIds
+      .map((idB) => ej.bloquesDesordenados?.find((b: any) => b.id === idB)?.fragmento || '')
+      .filter((s) => s !== undefined);
+    const distractores = (ej.bloquesDesordenados || [])
+      .filter((b: any) => !ordenIds.includes(b.id))
+      .map((b: any) => String(b.fragmento || '').replace(/^\[(INCORRECTO|RIESGO_IA|DISTRACTOR)\]\s*/i, ''));
 
     setIdEjemploEditando(ej.id);
     setFormEjemplo({
       unidad: ej.unidad || 'Flutter Básico',
       nivel: ej.nivel || 'Básico',
       tiempoEstimado: ej.tiempoEstimado || '15 min',
+      puntos: Number(ej.puntos) || 50,
       titulo: ej.titulo || '',
       contexto: ej.contexto || '',
+      modoCodigo: ej.modoCodigo || 'comparador',
       codigoIncorrecto: ej.codigoRiesgosoIA || '',
       codigoCorrecto: ej.codigoEticoAuditado || '',
+      tipoPregunta: ej.tipoPregunta || 'simple',
       preguntaGuia: ej.preguntaGuia || '',
-      opcionCorrecta: opCorr.texto || '',
-      retroCorrecta: opCorr.retroalimentacion || 'Respuesta correcta.',
-      opcionIncorrecta: opInc.texto || '',
-      retroIncorrecta: opInc.retroalimentacion || 'Respuesta incorrecta.',
-      bloque1: b1,
-      bloque2: b2,
-      bloque3: b3,
-      bloqueDistractor: bTrampa.replace(/^\[(INCORRECTO|RIESGO_IA)\]\s*/i, ''),
-      paso1Entrada: c1.entrada || '',
-      paso1Estado: c1.estado || '',
-      paso1Salida: c1.salida || '',
-      paso2Entrada: c2.entrada || '',
-      paso2Estado: c2.estado || '',
-      paso2Salida: c2.salida || '',
-      paso3Entrada: c3.entrada || '',
-      paso3Estado: c3.estado || '',
-      paso3Salida: c3.salida || ''
+      opcionesSimples: opcionesExistentes,
+      idOpcionSimpleCorrecta: letras[idxCorrecta] || 'a',
+      retroSimpleCorrecta: opCorr.retroalimentacion || '¡Respuesta correcta!',
+      retroSimpleIncorrecta: opInc.retroalimentacion || 'Respuesta incorrecta.',
+      preguntaCompleja: ej.preguntaCompleja || '',
+      criteriosComplejaTexto: Array.isArray(ej.criteriosCompleja) ? ej.criteriosCompleja.join(', ') : '',
+      solucionModeloCompleja: ej.solucionModeloCompleja || ej.codigoEticoAuditado || '',
+      incluirBloques: ej.incluirBloques !== undefined ? Boolean(ej.incluirBloques) : true,
+      bloquesOrdenados: bloquesReales.length >= 2 ? bloquesReales : ['', ''],
+      bloquesDistractores: distractores.length > 0 ? distractores : [''],
+      incluirCorrida: ej.incluirCorrida !== undefined ? Boolean(ej.incluirCorrida) : true,
+      pasosCorrida:
+        Array.isArray(ej.corridaEnFrio) && ej.corridaEnFrio.length > 0
+          ? ej.corridaEnFrio.map((p: any) => ({
+              entrada: p.entrada || '',
+              estado: p.estado || '',
+              salida: p.salida || ''
+            }))
+          : [{ entrada: 'Paso 1', estado: 'Inicial', salida: 'OK' }]
     });
     setMostrarFormEjemploDocente(true);
   };
@@ -2667,57 +2771,121 @@ export default function App() {
   const guardarEjemploDocente = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!esDocenteOAdmin) return;
-    if (!formEjemplo.titulo.trim() || !formEjemplo.codigoCorrecto.trim() || !formEjemplo.preguntaGuia.trim()) {
+    setAvisoErrorFormEjemplo('');
+
+    if (!formEjemplo.titulo.trim()) {
+      setAvisoErrorFormEjemplo('Ingresa un título para el ejemplo.');
       return;
     }
+    if (formEjemplo.tipoPregunta === 'ninguna' && !formEjemplo.incluirBloques) {
+      setAvisoErrorFormEjemplo('Activa al menos una actividad evaluable: Respuesta Simple, Respuesta Compleja o Bloques de código para ordenar.');
+      return;
+    }
+    if (formEjemplo.tipoPregunta === 'simple') {
+      const opcionesConTexto = formEjemplo.opcionesSimples.filter((o) => o.texto.trim());
+      if (!formEjemplo.preguntaGuia.trim() || opcionesConTexto.length < 2) {
+        setAvisoErrorFormEjemplo('En Respuesta Simple debes escribir la pregunta y al menos 2 opciones.');
+        return;
+      }
+    }
+    if (formEjemplo.tipoPregunta === 'compleja' && !formEjemplo.preguntaCompleja.trim()) {
+      setAvisoErrorFormEjemplo('En Respuesta Compleja debes escribir la consigna o reto a desarrollar.');
+      return;
+    }
+    const bloquesLimpios = formEjemplo.bloquesOrdenados.map((b) => b.trim()).filter(Boolean);
+    if (formEjemplo.incluirBloques && bloquesLimpios.length < 2) {
+      setAvisoErrorFormEjemplo('Agrega al menos 2 bloques de código para que los estudiantes puedan ordenarlos.');
+      return;
+    }
+
     setGuardandoEjemploDocente(true);
     try {
       const idFinal = idEjemploEditando || `ej-doc-${Date.now()}`;
       const ordenFinal = idEjemploEditando
         ? ejemplosActivos.find((x) => x.id === idEjemploEditando)?.orden ?? ejemplosActivos.length + 1
         : ejemplosActivos.reduce((max, x) => Math.max(max, Number(x.orden) || 0), 0) + 1;
+      const puntosFinal = Math.max(10, Number(formEjemplo.puntos) || 50);
 
-      const bloquesLista = [
-        { id: 'b2', etiqueta: 'BLOQUE B', fragmento: formEjemplo.bloque2.trim() || 'Configurar las propiedades y validaciones del widget.' },
-        ...(formEjemplo.bloqueDistractor.trim()
-          ? [{ id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: `[INCORRECTO] ${formEjemplo.bloqueDistractor.trim()}` }]
-          : []),
-        { id: 'b1', etiqueta: 'BLOQUE A', fragmento: formEjemplo.bloque1.trim() || 'Inicializar el contenedor o estructura principal.' },
-        { id: 'b3', etiqueta: 'BLOQUE C', fragmento: formEjemplo.bloque3.trim() || 'Retornar el widget validado en el método build().' }
-      ];
+      // Construir opciones simples si aplica
+      const letras = ['a', 'b', 'c', 'd'];
+      const opcionesFiltradas = formEjemplo.opcionesSimples.filter((o) => o.texto.trim());
+      const opcionesGuiaFinal = opcionesFiltradas.map((op, idx) => {
+        const esCorr = op.id === formEjemplo.idOpcionSimpleCorrecta;
+        return {
+          id: letras[idx] || op.id,
+          texto: op.texto.trim(),
+          esCorrecta: esCorr,
+          retroalimentacion: esCorr
+            ? formEjemplo.retroSimpleCorrecta.trim() || '¡Respuesta correcta!'
+            : formEjemplo.retroSimpleIncorrecta.trim() || 'Respuesta incorrecta.'
+        };
+      });
+      if (opcionesGuiaFinal.length > 0 && !opcionesGuiaFinal.some((o) => o.esCorrecta)) {
+        opcionesGuiaFinal[0].esCorrecta = true;
+      }
+
+      // Construir bloques de código y mezclarlos de forma determinista para el estudiante
+      const ordenCorrectoFinal = bloquesLimpios.map((_, idx) => `b${idx + 1}`);
+      const bloquesConEtiqueta = bloquesLimpios.map((frag, idx) => ({
+        id: `b${idx + 1}`,
+        etiqueta: `CÓDIGO`,
+        fragmento: frag
+      }));
+      const distractoresLimpios = formEjemplo.bloquesDistractores
+        .map((d) => d.trim())
+        .filter(Boolean)
+        .map((frag, idx) => ({
+          id: `b_trampa_${idx + 1}`,
+          etiqueta: 'DISTRACTOR',
+          fragmento: frag.startsWith('[INCORRECTO]') ? frag : `[INCORRECTO] ${frag}`
+        }));
+
+      const todosParaMezclar = [...bloquesConEtiqueta, ...distractoresLimpios];
+      // Desordenar determinísticamente para que nunca salgan ya ordenados 1..N
+      const bloquesDesordenadosFinal = todosParaMezclar
+        .map((item, idx) => ({
+          item,
+          peso: ((idx * 7 + item.fragmento.length * 13 + 3) % 97)
+        }))
+        .sort((a, b) => a.peso - b.peso)
+        .map((x, idx) => ({
+          ...x.item,
+          etiqueta: x.item.id.startsWith('b_trampa') ? 'DISTRACTOR' : `PIEZA ${idx + 1}`
+        }));
+
+      const criteriosLista = formEjemplo.criteriosComplejaTexto
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
 
       const contenidoEjemplo = {
         id: idFinal,
         orden: ordenFinal,
+        puntos: puntosFinal,
+        modoCodigo: formEjemplo.modoCodigo,
+        tipoPregunta: formEjemplo.tipoPregunta,
+        incluirBloques: formEjemplo.incluirBloques,
+        incluirCorrida: formEjemplo.incluirCorrida,
         nivel: formEjemplo.nivel,
         tiempoEstimado: formEjemplo.tiempoEstimado || '15 min',
         unidad: formEjemplo.unidad.trim() || 'Flutter & Bases de Datos',
         titulo: formEjemplo.titulo.trim(),
         contexto: formEjemplo.contexto.trim(),
-        codigoRiesgosoIA: formEjemplo.codigoIncorrecto.trim(),
-        codigoEticoAuditado: formEjemplo.codigoCorrecto.trim(),
+        codigoRiesgosoIA: formEjemplo.modoCodigo === 'comparador' ? formEjemplo.codigoIncorrecto.trim() : '',
+        codigoEticoAuditado: formEjemplo.modoCodigo !== 'ninguno' ? formEjemplo.codigoCorrecto.trim() : '',
         preguntaGuia: formEjemplo.preguntaGuia.trim(),
-        opcionesGuia: [
-          {
-            id: 'a',
-            texto: formEjemplo.opcionCorrecta.trim() || 'Aplicar la solución optimizada.',
-            esCorrecta: true,
-            retroalimentacion: formEjemplo.retroCorrecta.trim() || '¡Respuesta correcta!'
-          },
-          {
-            id: 'b',
-            texto: formEjemplo.opcionIncorrecta.trim() || 'Mantener el código sin validaciones.',
-            esCorrecta: false,
-            retroalimentacion: formEjemplo.retroIncorrecta.trim() || 'Respuesta incorrecta.'
-          }
-        ],
-        bloquesDesordenados: bloquesLista,
-        ordenCorrecto: ['b1', 'b2', 'b3'],
-        corridaEnFrio: [
-          { paso: '1', entrada: formEjemplo.paso1Entrada || 'Paso 1', estado: formEjemplo.paso1Estado || 'Inicial', salida: formEjemplo.paso1Salida || 'OK' },
-          { paso: '2', entrada: formEjemplo.paso2Entrada || 'Paso 2', estado: formEjemplo.paso2Estado || 'Validado', salida: formEjemplo.paso2Salida || 'OK' },
-          { paso: '3', entrada: formEjemplo.paso3Entrada || 'Paso 3', estado: formEjemplo.paso3Estado || 'Estable', salida: formEjemplo.paso3Salida || 'OK' }
-        ]
+        opcionesGuia: opcionesGuiaFinal,
+        preguntaCompleja: formEjemplo.preguntaCompleja.trim(),
+        criteriosCompleja: criteriosLista,
+        solucionModeloCompleja: formEjemplo.solucionModeloCompleja.trim(),
+        bloquesDesordenados: bloquesDesordenadosFinal,
+        ordenCorrecto: ordenCorrectoFinal,
+        corridaEnFrio: formEjemplo.pasosCorrida.map((p, idx) => ({
+          paso: String(idx + 1),
+          entrada: p.entrada || `Paso ${idx + 1}`,
+          estado: p.estado || 'En proceso',
+          salida: p.salida || 'Completado'
+        }))
       };
 
       const payloadBD = {
@@ -3088,7 +3256,7 @@ export default function App() {
       const usuarioConRacha = await sincronizarRachaUsuarioEnBD(usuarioDB);
       const qGuardadas = usuarioConRacha.quests_resueltas && typeof usuarioConRacha.quests_resueltas === 'object' ? usuarioConRacha.quests_resueltas : {};
       const ejGuardados = usuarioConRacha.ejemplos_resueltos && typeof usuarioConRacha.ejemplos_resueltos === 'object' ? usuarioConRacha.ejemplos_resueltos : {};
-      const ptsEj = Object.keys(ejGuardados).length * 50;
+      const ptsEj = calcularPuntosEjemplosMap(ejGuardados);
       const ptsQ = Math.max(0, (Number(usuarioConRacha.puntos) || 0) - ptsEj);
 
       setRespuestasQuests(qGuardadas);
@@ -3395,7 +3563,7 @@ export default function App() {
   // ==========================================================================
   // CÁLCULO DE PUNTOS, NIVEL, RACHA Y LEADERBOARD CON CÉDULAS PROTEGIDAS
   // ==========================================================================
-  const puntosEjemplos = Object.keys(ejemplosResueltosIds).length * 50;
+  const puntosEjemplos = calcularPuntosEjemplosMap(ejemplosResueltosIds);
   const puntosQuests = puntosHistoricosQuests + puntosEjemplos;
 
   const cantidadQuestsCorrectasVisibles = Object.entries(respuestasQuests).filter(([idQ, resp]) => {
@@ -5295,7 +5463,7 @@ export default function App() {
                                         borderRadius: '6px'
                                       }}
                                     >
-                                      {resuelto ? '✓ +50 pts' : ej.nivel || 'Básico'}
+                                      {resuelto ? `✓ +${ej.puntos || 50} pts` : ej.nivel || 'Básico'}
                                     </span>
                                   </div>
 
@@ -5838,7 +6006,8 @@ export default function App() {
               )}
 
               {/* ==============================================================
-                  APARTADO 2: EJEMPLOS (GESTIONADOS POR EL PROFESOR · +50 PTS)
+                  APARTADO 2: EJEMPLOS MODULARES ESTRUCTURADOS POR EL PROFESOR
+                  (Respuesta Simple, Respuesta Compleja y/o Bloques de Código)
                   ============================================================== */}
               {seccionActiva === 'ejemplos' && (
                 <div id="tour-seccion-ejemplos" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -5865,13 +6034,15 @@ export default function App() {
                           borderRadius: '999px'
                         }}
                       >
-                        DEL CONCEPTO AL CÓDIGO · +50 PTS POR EJEMPLO
+                        DEL CONCEPTO AL CÓDIGO · ESTRUCTURA PERSONALIZADA POR EL DOCENTE
                       </span>
                       <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#ffffff', margin: '8px 0 4px 0' }}>
-                        Ejemplos Prácticos de la Cátedra (Flutter y Bases de Datos)
+                        Ejemplos Prácticos de la Cátedra
                       </h2>
                       <p style={{ color: '#cbc8e8', fontSize: '13px', margin: 0 }}>
-                        Compara soluciones, responde la pregunta orientadora, ordena los bloques lógicos y revisa la corrida en frío.
+                        {esDocenteOAdmin
+                          ? 'Estructura libremente cada ejemplo eligiendo Respuesta Simple, Respuesta Compleja y/o Bloques de código para ordenar.'
+                          : 'Resuelve las actividades configuradas por tu profesor en cada ejemplo para sumar puntos.'}
                       </p>
                     </div>
 
@@ -5894,7 +6065,7 @@ export default function App() {
                             cursor: 'pointer'
                           }}
                         >
-                          {mostrarFormEjemploDocente && !idEjemploEditando ? 'Cerrar editor' : '+ Nuevo ejemplo'}
+                          {mostrarFormEjemploDocente && !idEjemploEditando ? 'Cerrar constructor' : '+ Crear y estructurar ejemplo'}
                         </button>
                         {ejemploActual && (
                           <>
@@ -5956,13 +6127,24 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Formulario Docente para Crear / Editar Ejemplo */}
+                  {/* ==========================================================
+                      CONSTRUCTOR MODULAR DOCENTE DE EJEMPLOS
+                      ========================================================== */}
                   {esDocenteOAdmin && mostrarFormEjemploDocente && (
-                    <form onSubmit={guardarEjemploDocente} className="nexo-card" style={{ padding: '22px 24px', border: '1.5px solid #5146e5' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>
-                          {idEjemploEditando ? '✏️ Editar Ejemplo de Clase' : '➕ Publicar Nuevo Ejemplo Práctico'}
-                        </h3>
+                    <form
+                      onSubmit={guardarEjemploDocente}
+                      className="nexo-card"
+                      style={{ padding: '24px 26px', border: '1.5px solid #5146e5' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+                        <div>
+                          <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#5146e5', letterSpacing: '0.4px' }}>
+                            CONSTRUCTOR PEDAGÓGICO DOCENTE
+                          </span>
+                          <h3 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                            {idEjemploEditando ? '✏️ Editar estructura y contenido del ejemplo' : '➕ Diseñar nuevo ejemplo a medida'}
+                          </h3>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -5973,8 +6155,9 @@ export default function App() {
                             background: 'transparent',
                             border: '1px solid var(--nx-border)',
                             borderRadius: '8px',
-                            padding: '5px 12px',
+                            padding: '6px 13px',
                             fontSize: '12px',
+                            fontWeight: 600,
                             cursor: 'pointer',
                             color: 'var(--nx-muted)'
                           }}
@@ -5983,7 +6166,163 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="nexo-grid-3" style={{ marginBottom: '12px', gap: '12px' }}>
+                      {avisoErrorFormEjemplo && (
+                        <div
+                          style={{
+                            backgroundColor: '#fef2f2',
+                            color: '#991b1b',
+                            border: '1px solid #fecaca',
+                            borderRadius: '10px',
+                            padding: '10px 14px',
+                            fontSize: '12.5px',
+                            fontWeight: 600,
+                            marginBottom: '14px'
+                          }}
+                        >
+                          {avisoErrorFormEjemplo}
+                        </div>
+                      )}
+
+                      {/* PASO A DEL DOCENTE: ELEGIR LA ESTRUCTURA DEL EJEMPLO */}
+                      <div
+                        style={{
+                          backgroundColor: 'var(--nx-invite-bg)',
+                          border: '1px solid #d9d6ff',
+                          borderRadius: '14px',
+                          padding: '16px 18px',
+                          marginBottom: '18px'
+                        }}
+                      >
+                        <p style={{ fontSize: '13px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
+                          1. Elige cómo quieres estructurar este ejemplo
+                        </p>
+
+                        {/* Selección del tipo de respuesta */}
+                        <label style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--nx-muted)', display: 'block', marginBottom: '6px' }}>
+                          Modalidad de pregunta para el estudiante:
+                        </label>
+                        <div className="nexo-grid-3" style={{ gap: '10px', marginBottom: '14px' }}>
+                          {[
+                            {
+                              id: 'simple',
+                              titulo: 'Respuesta Simple',
+                              desc: 'Selección múltiple (A/B/C/D) con confirmación anti-trampa.'
+                            },
+                            {
+                              id: 'compleja',
+                              titulo: 'Respuesta Compleja',
+                              desc: 'Desarrollo abierto de código o explicación evaluada por criterios.'
+                            },
+                            {
+                              id: 'ninguna',
+                              titulo: 'Sin pregunta previa',
+                              desc: 'Evaluar directamente con los bloques de código para ordenar.'
+                            }
+                          ].map((modo) => {
+                            const sel = formEjemplo.tipoPregunta === modo.id;
+                            return (
+                              <button
+                                key={modo.id}
+                                type="button"
+                                onClick={() =>
+                                  setFormEjemplo({
+                                    ...formEjemplo,
+                                    tipoPregunta: modo.id as 'simple' | 'compleja' | 'ninguna',
+                                    incluirBloques: modo.id === 'ninguna' ? true : formEjemplo.incluirBloques
+                                  })
+                                }
+                                style={{
+                                  textAlign: 'left',
+                                  padding: '11px 13px',
+                                  borderRadius: '10px',
+                                  border: sel ? '2px solid #5146e5' : '1px solid var(--nx-border)',
+                                  backgroundColor: sel ? 'var(--nx-surface)' : 'rgba(255,255,255,0.6)',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: sel ? '#5146e5' : 'var(--nx-ink)', marginBottom: '3px' }}>
+                                  {sel ? '● ' : '○ '}
+                                  {modo.titulo}
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: 'var(--nx-muted)', lineHeight: 1.35 }}>
+                                  {modo.desc}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Interruptores de Bloques de código, Código de apoyo y Corrida en frío */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+                          <label
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '8px 12px',
+                              borderRadius: '9px',
+                              backgroundColor: 'var(--nx-surface)',
+                              border: formEjemplo.incluirBloques ? '1.5px solid #5146e5' : '1px solid var(--nx-border)',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              color: 'var(--nx-ink)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={formEjemplo.incluirBloques}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, incluirBloques: e.target.checked })}
+                            />
+                            <span>🧩 Incluir Bloques de código para ordenar</span>
+                          </label>
+
+                          <label
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '8px 12px',
+                              borderRadius: '9px',
+                              backgroundColor: 'var(--nx-surface)',
+                              border: formEjemplo.incluirCorrida ? '1.5px solid #5146e5' : '1px solid var(--nx-border)',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              color: 'var(--nx-ink)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={formEjemplo.incluirCorrida}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, incluirCorrida: e.target.checked })}
+                            />
+                            <span>📊 Incluir tabla de Corrida en frío</span>
+                          </label>
+
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--nx-muted)' }}>Código de referencia:</span>
+                            <select
+                              className="input is-small"
+                              style={{ width: 'auto', height: '34px', fontWeight: 600 }}
+                              value={formEjemplo.modoCodigo}
+                              onChange={(e) =>
+                                setFormEjemplo({
+                                  ...formEjemplo,
+                                  modoCodigo: e.target.value as 'comparador' | 'unico' | 'ninguno'
+                                })
+                              }
+                            >
+                              <option value="comparador">Comparar Incorrecto vs. Correcto</option>
+                              <option value="unico">Mostrar un solo código base</option>
+                              <option value="ninguno">Sin código previo (solo actividad)</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* DATOS GENERALES DEL EJEMPLO */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '12px' }}>
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Unidad / Tema</label>
                           <input
@@ -6017,6 +6356,18 @@ export default function App() {
                             placeholder="Ej. 15 min"
                           />
                         </div>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Puntos al completar</label>
+                          <input
+                            className="input is-small"
+                            type="number"
+                            min={10}
+                            step={10}
+                            value={formEjemplo.puntos}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, puntos: Number(e.target.value) || 50 })}
+                            required
+                          />
+                        </div>
                       </div>
 
                       <div style={{ marginBottom: '10px' }}>
@@ -6026,121 +6377,505 @@ export default function App() {
                           type="text"
                           value={formEjemplo.titulo}
                           onChange={(e) => setFormEjemplo({ ...formEjemplo, titulo: e.target.value })}
-                          placeholder="Ej. Uso de Expanded para evitar desbordamientos en Row"
+                          placeholder="Ej. Uso de Expanded o consulta parametrizada con whereArgs"
                           required
                         />
                       </div>
 
-                      <div style={{ marginBottom: '12px' }}>
-                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Explicación / Contexto</label>
+                      <div style={{ marginBottom: '14px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Explicación / Contexto teórico</label>
                         <textarea
                           className="textarea is-small"
                           rows={2}
                           value={formEjemplo.contexto}
                           onChange={(e) => setFormEjemplo({ ...formEjemplo, contexto: e.target.value })}
-                          placeholder="Explica el problema técnico y por qué ocurre..."
+                          placeholder="Describe el caso práctico o instrucciones generales para el estudiante..."
                           required
                         />
                       </div>
 
-                      <div className="nexo-grid-2" style={{ marginBottom: '12px', gap: '12px' }}>
-                        <div>
-                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código con error común</label>
-                          <textarea
-                            rows={4}
-                            value={formEjemplo.codigoIncorrecto}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoIncorrecto: e.target.value })}
-                            className="codethics-code-block"
-                            style={{ width: '100%', fontSize: '12px', padding: '8px' }}
-                            placeholder="// Código sin optimizar o con fallo..."
-                            required
-                          />
+                      {/* BLOQUES DE CÓDIGO DE REFERENCIA (SEGÚN MODO ELEGIDO) */}
+                      {formEjemplo.modoCodigo === 'comparador' && (
+                        <div className="nexo-grid-2" style={{ marginBottom: '14px', gap: '12px' }}>
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código con error común</label>
+                            <textarea
+                              rows={4}
+                              value={formEjemplo.codigoIncorrecto}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoIncorrecto: e.target.value })}
+                              className="codethics-code-block"
+                              style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                              placeholder="// Código con fallo o mala práctica..."
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código corregido y optimizado</label>
+                            <textarea
+                              rows={4}
+                              value={formEjemplo.codigoCorrecto}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoCorrecto: e.target.value })}
+                              className="codethics-code-block"
+                              style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                              placeholder="// Solución correcta de referencia..."
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código corregido y optimizado</label>
+                      )}
+
+                      {formEjemplo.modoCodigo === 'unico' && (
+                        <div style={{ marginBottom: '14px' }}>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código base del ejemplo</label>
                           <textarea
                             rows={4}
                             value={formEjemplo.codigoCorrecto}
                             onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoCorrecto: e.target.value })}
                             className="codethics-code-block"
                             style={{ width: '100%', fontSize: '12px', padding: '8px' }}
-                            placeholder="// Solución correcta de la cátedra..."
-                            required
+                            placeholder="// Fragmento de código que el estudiante analizará..."
                           />
                         </div>
-                      </div>
+                      )}
 
-                      <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '12px' }}>
-                        <p style={{ fontSize: '12px', fontWeight: 700, margin: '0 0 8px 0', color: '#5146e5' }}>
-                          Paso 1 — Pregunta orientadora (con botón obligatorio «RESPONDER»)
-                        </p>
-                        <input
-                          className="input is-small"
-                          type="text"
-                          value={formEjemplo.preguntaGuia}
-                          onChange={(e) => setFormEjemplo({ ...formEjemplo, preguntaGuia: e.target.value })}
-                          placeholder="Pregunta para verificar comprensión..."
-                          style={{ marginBottom: '8px' }}
-                          required
-                        />
-                        <div className="nexo-grid-2" style={{ gap: '10px' }}>
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={formEjemplo.opcionCorrecta}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, opcionCorrecta: e.target.value })}
-                            placeholder="Opción A (Correcta)"
-                            required
-                          />
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={formEjemplo.opcionIncorrecta}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, opcionIncorrecta: e.target.value })}
-                            placeholder="Opción B (Incorrecta)"
-                            required
-                          />
-                        </div>
-                      </div>
+                      {/* CONFIGURACIÓN DE RESPUESTA SIMPLE (SI EL DOCENTE LA ELIGIÓ) */}
+                      {formEjemplo.tipoPregunta === 'simple' && (
+                        <div style={{ backgroundColor: 'var(--nx-surface-subtle)', border: '1px solid var(--nx-divider)', padding: '15px', borderRadius: '12px', marginBottom: '14px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5' }}>
+                              Configuración de Respuesta Simple (Selección múltiple)
+                            </span>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              {formEjemplo.opcionesSimples.length < 4 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const letras = ['a', 'b', 'c', 'd'];
+                                    const nuevaLetra = letras[formEjemplo.opcionesSimples.length] || 'd';
+                                    setFormEjemplo({
+                                      ...formEjemplo,
+                                      opcionesSimples: [...formEjemplo.opcionesSimples, { id: nuevaLetra, texto: '' }]
+                                    });
+                                  }}
+                                  style={{
+                                    backgroundColor: '#f0eeff',
+                                    color: '#5146e5',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '4px 9px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  + Agregar opción
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
-                      <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '14px' }}>
-                        <p style={{ fontSize: '12px', fontWeight: 700, margin: '0 0 8px 0', color: '#5146e5' }}>
-                          Paso 2 — Bloques lógicos en orden (+50 pts al estudiante)
-                        </p>
-                        <div className="nexo-grid-2" style={{ gap: '8px' }}>
                           <input
                             className="input is-small"
                             type="text"
-                            value={formEjemplo.bloque1}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque1: e.target.value })}
-                            placeholder="1er bloque correcto (Bloque A)"
-                            required
+                            value={formEjemplo.preguntaGuia}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, preguntaGuia: e.target.value })}
+                            placeholder="Escribe aquí la pregunta de selección simple..."
+                            style={{ marginBottom: '10px' }}
                           />
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={formEjemplo.bloque2}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque2: e.target.value })}
-                            placeholder="2do bloque correcto (Bloque B)"
-                            required
-                          />
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={formEjemplo.bloque3}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque3: e.target.value })}
-                            placeholder="3er bloque correcto (Bloque C)"
-                            required
-                          />
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={formEjemplo.bloqueDistractor}
-                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloqueDistractor: e.target.value })}
-                            placeholder="Bloque distractor (que debe descartarse)"
-                          />
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                            {formEjemplo.opcionesSimples.map((op, idx) => (
+                              <div key={op.id} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <label
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    color: formEjemplo.idOpcionSimpleCorrecta === op.id ? '#465f23' : 'var(--nx-muted)',
+                                    minWidth: '92px',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="radio_opcion_simple_correcta"
+                                    checked={formEjemplo.idOpcionSimpleCorrecta === op.id}
+                                    onChange={() => setFormEjemplo({ ...formEjemplo, idOpcionSimpleCorrecta: op.id })}
+                                  />
+                                  Opción {op.id.toUpperCase()}
+                                </label>
+                                <input
+                                  className="input is-small"
+                                  type="text"
+                                  value={op.texto}
+                                  onChange={(e) => {
+                                    const nuevas = formEjemplo.opcionesSimples.map((item, i) =>
+                                      i === idx ? { ...item, texto: e.target.value } : item
+                                    );
+                                    setFormEjemplo({ ...formEjemplo, opcionesSimples: nuevas });
+                                  }}
+                                  placeholder={`Texto de la opción ${op.id.toUpperCase()}${formEjemplo.idOpcionSimpleCorrecta === op.id ? ' (Correcta)' : ''}`}
+                                />
+                                {formEjemplo.opcionesSimples.length > 2 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const letras = ['a', 'b', 'c', 'd'];
+                                      const filtradas = formEjemplo.opcionesSimples
+                                        .filter((_, i) => i !== idx)
+                                        .map((item, i) => ({ ...item, id: letras[i] }));
+                                      setFormEjemplo({
+                                        ...formEjemplo,
+                                        opcionesSimples: filtradas,
+                                        idOpcionSimpleCorrecta: filtradas.some((f) => f.id === formEjemplo.idOpcionSimpleCorrecta)
+                                          ? formEjemplo.idOpcionSimpleCorrecta
+                                          : 'a'
+                                      });
+                                    }}
+                                    style={{
+                                      backgroundColor: '#fee2e2',
+                                      color: '#991b1b',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '4px 8px',
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="nexo-grid-2" style={{ gap: '10px' }}>
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={formEjemplo.retroSimpleCorrecta}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, retroSimpleCorrecta: e.target.value })}
+                              placeholder="Retroalimentación cuando acierta..."
+                            />
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={formEjemplo.retroSimpleIncorrecta}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, retroSimpleIncorrecta: e.target.value })}
+                              placeholder="Retroalimentación cuando falla..."
+                            />
+                          </div>
                         </div>
-                      </div>
+                      )}
+
+                      {/* CONFIGURACIÓN DE RESPUESTA COMPLEJA (SI EL DOCENTE LA ELIGIÓ) */}
+                      {formEjemplo.tipoPregunta === 'compleja' && (
+                        <div style={{ backgroundColor: 'var(--nx-surface-subtle)', border: '1px solid var(--nx-divider)', padding: '15px', borderRadius: '12px', marginBottom: '14px' }}>
+                          <p style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5', margin: '0 0 8px 0' }}>
+                            Configuración de Respuesta Compleja (Desarrollo de código o justificación técnica)
+                          </p>
+                          <div style={{ marginBottom: '8px' }}>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                              Consigna o problema abierto que el estudiante debe redactar o programar:
+                            </label>
+                            <textarea
+                              className="textarea is-small"
+                              rows={2}
+                              value={formEjemplo.preguntaCompleja}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, preguntaCompleja: e.target.value })}
+                              placeholder="Ej. Escribe la consulta segura con db.query usando where y whereArgs para filtrar por correo, y explica por qué evita inyección SQL."
+                            />
+                          </div>
+                          <div style={{ marginBottom: '8px' }}>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                              Palabras clave o fragmentos esperados en su respuesta (separados por coma):
+                            </label>
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={formEjemplo.criteriosComplejaTexto}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, criteriosComplejaTexto: e.target.value })}
+                              placeholder="Ej. db.query, where, ?, whereArgs"
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                              Solución modelo del profesor (se muestra tras responder para autoevaluación):
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={formEjemplo.solucionModeloCompleja}
+                              onChange={(e) => setFormEjemplo({ ...formEjemplo, solucionModeloCompleja: e.target.value })}
+                              className="codethics-code-block"
+                              style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                              placeholder="// Escribe aquí la respuesta o código modelo que verá el estudiante al enviar..."
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* CONFIGURACIÓN DE BLOQUES DE CÓDIGO PARA ORDENAR (SI EL DOCENTE LO ACTIVÓ) */}
+                      {formEjemplo.incluirBloques && (
+                        <div style={{ backgroundColor: 'var(--nx-surface-subtle)', border: '1px solid var(--nx-divider)', padding: '15px', borderRadius: '12px', marginBottom: '14px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                            <div>
+                              <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5' }}>
+                                🧩 Bloques de código para ordenar (escríbelos en su orden correcto; el sistema los mezclará)
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              {formEjemplo.bloquesOrdenados.length < 8 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFormEjemplo({
+                                      ...formEjemplo,
+                                      bloquesOrdenados: [...formEjemplo.bloquesOrdenados, '']
+                                    })
+                                  }
+                                  style={{
+                                    backgroundColor: '#f0eeff',
+                                    color: '#5146e5',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '4px 9px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  + Agregar bloque al orden
+                                </button>
+                              )}
+                              {formEjemplo.bloquesDistractores.length < 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFormEjemplo({
+                                      ...formEjemplo,
+                                      bloquesDistractores: [...formEjemplo.bloquesDistractores, '']
+                                    })
+                                  }
+                                  style={{
+                                    backgroundColor: '#fef3c7',
+                                    color: '#92400e',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '4px 9px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  + Bloque distractor
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '10px' }}>
+                            {formEjemplo.bloquesOrdenados.map((blq, idx) => (
+                              <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <span
+                                  style={{
+                                    backgroundColor: '#5146e5',
+                                    color: '#ffffff',
+                                    fontSize: '11px',
+                                    fontWeight: 700,
+                                    padding: '4px 8px',
+                                    borderRadius: '6px',
+                                    minWidth: '68px',
+                                    textAlign: 'center'
+                                  }}
+                                >
+                                  Orden #{idx + 1}
+                                </span>
+                                <input
+                                  className="input is-small"
+                                  type="text"
+                                  value={blq}
+                                  onChange={(e) => {
+                                    const copia = [...formEjemplo.bloquesOrdenados];
+                                    copia[idx] = e.target.value;
+                                    setFormEjemplo({ ...formEjemplo, bloquesOrdenados: copia });
+                                  }}
+                                  style={{ fontFamily: '"JetBrains Mono", Consolas, monospace', fontSize: '12px' }}
+                                  placeholder={`Línea o bloque de código #${idx + 1}...`}
+                                />
+                                {formEjemplo.bloquesOrdenados.length > 2 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFormEjemplo({
+                                        ...formEjemplo,
+                                        bloquesOrdenados: formEjemplo.bloquesOrdenados.filter((_, i) => i !== idx)
+                                      })
+                                    }
+                                    style={{
+                                      backgroundColor: '#fee2e2',
+                                      color: '#991b1b',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '4px 8px',
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          {formEjemplo.bloquesDistractores.map((dist, idx) => (
+                            <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                              <span
+                                style={{
+                                  backgroundColor: '#fef3c7',
+                                  color: '#92400e',
+                                  fontSize: '10.5px',
+                                  fontWeight: 700,
+                                  padding: '4px 8px',
+                                  borderRadius: '6px',
+                                  minWidth: '68px',
+                                  textAlign: 'center'
+                                }}
+                              >
+                                Trampa
+                              </span>
+                              <input
+                                className="input is-small"
+                                type="text"
+                                value={dist}
+                                onChange={(e) => {
+                                  const copia = [...formEjemplo.bloquesDistractores];
+                                  copia[idx] = e.target.value;
+                                  setFormEjemplo({ ...formEjemplo, bloquesDistractores: copia });
+                                }}
+                                style={{ fontFamily: '"JetBrains Mono", Consolas, monospace', fontSize: '12px' }}
+                                placeholder="Opcional: línea incorrecta que el estudiante debe descartar..."
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormEjemplo({
+                                    ...formEjemplo,
+                                    bloquesDistractores: formEjemplo.bloquesDistractores.filter((_, i) => i !== idx)
+                                  })
+                                }
+                                style={{
+                                  backgroundColor: '#fee2e2',
+                                  color: '#991b1b',
+                                  border: 'none',
+                                  borderRadius: '6px',
+                                  padding: '4px 8px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* CONFIGURACIÓN DE CORRIDA EN FRÍO OPCIONAL */}
+                      {formEjemplo.incluirCorrida && (
+                        <div style={{ backgroundColor: 'var(--nx-surface-subtle)', border: '1px solid var(--nx-divider)', padding: '15px', borderRadius: '12px', marginBottom: '16px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5' }}>
+                              📊 Tabla de Corrida en frío paso a paso
+                            </span>
+                            {formEjemplo.pasosCorrida.length < 6 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormEjemplo({
+                                    ...formEjemplo,
+                                    pasosCorrida: [...formEjemplo.pasosCorrida, { entrada: '', estado: '', salida: '' }]
+                                  })
+                                }
+                                style={{
+                                  backgroundColor: '#f0eeff',
+                                  color: '#5146e5',
+                                  border: 'none',
+                                  borderRadius: '6px',
+                                  padding: '4px 9px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                + Agregar paso
+                              </button>
+                            )}
+                          </div>
+                          {formEjemplo.pasosCorrida.map((paso, idx) => (
+                            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '8px', marginBottom: '6px' }}>
+                              <input
+                                className="input is-small"
+                                type="text"
+                                value={paso.entrada}
+                                onChange={(e) => {
+                                  const copia = [...formEjemplo.pasosCorrida];
+                                  copia[idx] = { ...copia[idx], entrada: e.target.value };
+                                  setFormEjemplo({ ...formEjemplo, pasosCorrida: copia });
+                                }}
+                                placeholder={`Paso ${idx + 1}: Entrada`}
+                              />
+                              <input
+                                className="input is-small"
+                                type="text"
+                                value={paso.estado}
+                                onChange={(e) => {
+                                  const copia = [...formEjemplo.pasosCorrida];
+                                  copia[idx] = { ...copia[idx], estado: e.target.value };
+                                  setFormEjemplo({ ...formEjemplo, pasosCorrida: copia });
+                                }}
+                                placeholder="Estado en memoria"
+                              />
+                              <input
+                                className="input is-small"
+                                type="text"
+                                value={paso.salida}
+                                onChange={(e) => {
+                                  const copia = [...formEjemplo.pasosCorrida];
+                                  copia[idx] = { ...copia[idx], salida: e.target.value };
+                                  setFormEjemplo({ ...formEjemplo, pasosCorrida: copia });
+                                }}
+                                placeholder="Resultado"
+                              />
+                              {formEjemplo.pasosCorrida.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFormEjemplo({
+                                      ...formEjemplo,
+                                      pasosCorrida: formEjemplo.pasosCorrida.filter((_, i) => i !== idx)
+                                    })
+                                  }
+                                  style={{
+                                    backgroundColor: '#fee2e2',
+                                    color: '#991b1b',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '0 8px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       <button
                         type="submit"
@@ -6150,13 +6885,17 @@ export default function App() {
                           color: '#ffffff',
                           border: 'none',
                           borderRadius: '9px',
-                          padding: '10px 18px',
+                          padding: '10px 20px',
                           fontSize: '13px',
                           fontWeight: 600,
                           cursor: 'pointer'
                         }}
                       >
-                        {guardandoEjemploDocente ? 'Guardando ejemplo...' : idEjemploEditando ? 'Actualizar ejemplo para todos' : 'Publicar ejemplo para los estudiantes'}
+                        {guardandoEjemploDocente
+                          ? 'Guardando ejemplo...'
+                          : idEjemploEditando
+                          ? 'Guardar estructura y cambios del ejemplo'
+                          : 'Publicar ejemplo estructurado para los estudiantes'}
                       </button>
                     </form>
                   )}
@@ -6166,6 +6905,7 @@ export default function App() {
                     {ejemplosActivos.map((ej, idx) => {
                       const activo = indiceEjemplo === idx;
                       const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
+                      const ptsEjCard = ej.puntos || 50;
                       return (
                         <button
                           key={ej.id}
@@ -6188,105 +6928,167 @@ export default function App() {
                             cursor: 'pointer'
                           }}
                         >
-                          Ejemplo {String(idx + 1).padStart(2, '0')} {resuelto ? '✓ (+50 pts)' : ''}
+                          Ejemplo {String(idx + 1).padStart(2, '0')} {resuelto ? `✓ (+${ptsEjCard} pts)` : ''}
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Tarjeta Principal del Ejemplo Seleccionado */}
-                  {ejemploActual && (
-                    <div className="nexo-card" style={{ position: 'relative', padding: '24px 26px' }}>
-                      <BotonGlosarioSintaxis
-                        id="tour-boton-ayuda"
-                        texto={[
-                          ejemploActual.unidad,
-                          ejemploActual.titulo,
-                          ejemploActual.codigoRiesgosoIA,
-                          ejemploActual.codigoEticoAuditado
-                        ].join(' ')}
-                      />
+                  {/* ==========================================================
+                      VISTA ADAPTATIVA DEL EJEMPLO SEGÚN LA ESTRUCTURA DEL DOCENTE
+                      ========================================================== */}
+                  {ejemploActual && (() => {
+                    const modoCod = ejemploActual.modoCodigo || 'comparador';
+                    const tipoPreg = ejemploActual.tipoPregunta || 'simple';
+                    const usaBloques = ejemploActual.incluirBloques !== undefined ? Boolean(ejemploActual.incluirBloques) : true;
+                    const usaCorrida = ejemploActual.incluirCorrida !== undefined ? Boolean(ejemploActual.incluirCorrida) : true;
+                    const puntosDeEsteEjemplo = Math.max(10, Number(ejemploActual.puntos) || 50);
+                    const yaCompletadoTotal = Boolean(ejemplosResueltosIds[ejemploActual.id]);
 
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '6px', paddingRight: '34px' }}>
-                        <span
-                          style={{
-                            backgroundColor: '#f0eeff',
-                            color: '#5146e5',
-                            fontSize: '10.5px',
-                            fontWeight: 600,
-                            padding: '3px 9px',
-                            borderRadius: '6px'
-                          }}
-                        >
-                          {ejemploActual.unidad}
-                        </span>
-                        <span
-                          style={{
-                            backgroundColor: 'var(--nx-surface-pill)',
-                            color: 'var(--nx-muted)',
-                            fontSize: '10.5px',
-                            fontWeight: 600,
-                            padding: '3px 9px',
-                            borderRadius: '6px'
-                          }}
-                        >
-                          {ejemploActual.nivel || 'Básico'}
-                        </span>
-                      </div>
+                    const guiaSimpleConfirmada = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
+                    const evalComplejaActual = evaluacionesComplejasPorEjemplo[ejemploActual.id] || null;
+                    const preguntaActualAprobada =
+                      tipoPreg === 'ninguna'
+                        ? true
+                        : tipoPreg === 'simple'
+                        ? Boolean(guiaSimpleConfirmada?.esCorrecta)
+                        : Boolean(evalComplejaActual?.aprobada);
+                    const bloquesActualesAprobados = Boolean(bloquesAprobadosPorEjemplo[ejemploActual.id] || yaCompletadoTotal);
 
-                      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 8px 0', paddingRight: '30px' }}>
-                        {ejemploActual.titulo}
-                      </h2>
-                      <p style={{ fontSize: '13.5px', color: 'var(--nx-muted)', lineHeight: 1.55, margin: '0 0 18px 0' }}>
-                        {ejemploActual.contexto}
-                      </p>
+                    return (
+                      <div className="nexo-card" style={{ position: 'relative', padding: '24px 26px' }}>
+                        <BotonGlosarioSintaxis
+                          id="tour-boton-ayuda"
+                          texto={[
+                            ejemploActual.unidad,
+                            ejemploActual.titulo,
+                            ejemploActual.codigoRiesgosoIA,
+                            ejemploActual.codigoEticoAuditado,
+                            ejemploActual.preguntaCompleja
+                          ].join(' ')}
+                        />
 
-                      {/* Comparador lado a lado */}
-                      <div className="nexo-grid-2" style={{ marginBottom: '20px' }}>
-                        <div className="nexo-editor-window">
-                          <div className="nexo-editor-topbar" style={{ justifyContent: 'space-between' }}>
-                            <span style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 600 }}>
-                              ⚠️ Código con error común
+                        {/* Etiquetas de metadatos y estructura elegida por el profesor */}
+                        <div style={{ display: 'flex', gap: '7px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', paddingRight: '34px' }}>
+                          <span
+                            style={{
+                              backgroundColor: '#eaf5c8',
+                              color: '#465f23',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '3px 9px',
+                              borderRadius: '6px'
+                            }}
+                          >
+                            {yaCompletadoTotal ? `✓ Completado (+${puntosDeEsteEjemplo} pts)` : `+${puntosDeEsteEjemplo} pts`}
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: '#f0eeff',
+                              color: '#5146e5',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              padding: '3px 9px',
+                              borderRadius: '6px'
+                            }}
+                          >
+                            {ejemploActual.unidad}
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: 'var(--nx-surface-pill)',
+                              color: 'var(--nx-muted)',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              padding: '3px 9px',
+                              borderRadius: '6px'
+                            }}
+                          >
+                            {ejemploActual.nivel || 'Básico'}
+                          </span>
+                          {tipoPreg === 'simple' && (
+                            <span style={{ backgroundColor: '#eaf4fe', color: '#2a6da7', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
+                              Respuesta simple
                             </span>
-                          </div>
-                          <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
-                            {ejemploActual.codigoRiesgosoIA}
-                          </pre>
+                          )}
+                          {tipoPreg === 'compleja' && (
+                            <span style={{ backgroundColor: '#f1edff', color: '#6b4db2', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
+                              Respuesta compleja
+                            </span>
+                          )}
+                          {usaBloques && (
+                            <span style={{ backgroundColor: '#e5f4f2', color: '#177a6b', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
+                              Bloques de código
+                            </span>
+                          )}
                         </div>
 
-                        <div className="nexo-editor-window">
-                          <div className="nexo-editor-topbar" style={{ justifyContent: 'space-between' }}>
-                            <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
-                              ✓ Código corregido y optimizado
-                            </span>
-                          </div>
-                          <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
-                            {ejemploActual.codigoEticoAuditado}
-                          </pre>
-                        </div>
-                      </div>
+                        <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 8px 0', paddingRight: '30px' }}>
+                          {ejemploActual.titulo}
+                        </h2>
+                        <p style={{ fontSize: '13.5px', color: 'var(--nx-muted)', lineHeight: 1.55, margin: '0 0 18px 0' }}>
+                          {ejemploActual.contexto}
+                        </p>
 
-                      {/* Paso 1: Pregunta Orientadora con botón obligatorio RESPONDER */}
-                      {(() => {
-                        const confirmada = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
-                        const yaRespondio = Boolean(confirmada);
-                        return (
+                        {/* SECCIÓN DE CÓDIGO DE REFERENCIA (COMPARADOR O ÚNICO) */}
+                        {modoCod === 'comparador' && (ejemploActual.codigoRiesgosoIA || ejemploActual.codigoEticoAuditado) && (
+                          <div className="nexo-grid-2" style={{ marginBottom: '20px' }}>
+                            <div className="nexo-editor-window">
+                              <div className="nexo-editor-topbar">
+                                <span style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 600 }}>
+                                  ⚠️ Código con error común
+                                </span>
+                              </div>
+                              <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                                {ejemploActual.codigoRiesgosoIA}
+                              </pre>
+                            </div>
+
+                            <div className="nexo-editor-window">
+                              <div className="nexo-editor-topbar">
+                                <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
+                                  ✓ Código corregido y optimizado
+                                </span>
+                              </div>
+                              <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                                {ejemploActual.codigoEticoAuditado}
+                              </pre>
+                            </div>
+                          </div>
+                        )}
+
+                        {modoCod === 'unico' && ejemploActual.codigoEticoAuditado && (
+                          <div className="nexo-editor-window" style={{ marginBottom: '20px' }}>
+                            <div className="nexo-editor-topbar">
+                              <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
+                                Código de referencia del ejemplo
+                              </span>
+                            </div>
+                            <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                              {ejemploActual.codigoEticoAuditado}
+                            </pre>
+                          </div>
+                        )}
+
+                        {/* MODALIDAD 1: RESPUESTA SIMPLE (SELECCIÓN MÚLTIPLE CON BOTÓN OBLIGATORIO RESPONDER) */}
+                        {tipoPreg === 'simple' && (
                           <div
                             style={{
                               backgroundColor: 'var(--nx-surface-subtle)',
                               border: '1px solid var(--nx-divider)',
                               borderRadius: '12px',
                               padding: '16px 18px',
-                              marginBottom: '16px'
+                              marginBottom: usaBloques || usaCorrida ? '16px' : 0
                             }}
                           >
                             <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
-                              Paso 1 — {ejemploActual.preguntaGuia}
+                              Actividad de Respuesta Simple — {ejemploActual.preguntaGuia}
                             </p>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                               {ejemploActual.opcionesGuia.map((op: any) => {
+                                const yaRespondio = Boolean(guiaSimpleConfirmada);
                                 const marcada = !yaRespondio && seleccionBorradorGuia === op.id;
-                                const enviada = yaRespondio && confirmada.id === op.id;
+                                const enviada = yaRespondio && guiaSimpleConfirmada.id === op.id;
                                 let bg = 'var(--nx-surface)';
                                 let color = 'var(--nx-ink)';
                                 let border = '1px solid var(--nx-border)';
@@ -6326,7 +7128,7 @@ export default function App() {
                               })}
                             </div>
 
-                            {!yaRespondio ? (
+                            {!guiaSimpleConfirmada ? (
                               <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                 <button
                                   type="button"
@@ -6338,6 +7140,9 @@ export default function App() {
                                       ...guiasConfirmadasPorEjemplo,
                                       [ejemploActual.id]: obj
                                     });
+                                    if (obj.esCorrecta) {
+                                      registrarCompletadoEjemploSiAplica(ejemploActual, true, bloquesActualesAprobados);
+                                    }
                                   }}
                                   style={{
                                     backgroundColor: seleccionBorradorGuia ? '#5146e5' : '#a5a8be',
@@ -6362,246 +7167,447 @@ export default function App() {
                                   marginTop: '10px',
                                   padding: '10px 12px',
                                   borderRadius: '8px',
-                                  backgroundColor: confirmada.esCorrecta ? '#eaf5c8' : '#fef3c7',
-                                  color: confirmada.esCorrecta ? '#233511' : '#92400e',
+                                  backgroundColor: guiaSimpleConfirmada.esCorrecta ? '#eaf5c8' : '#fef3c7',
+                                  color: guiaSimpleConfirmada.esCorrecta ? '#233511' : '#92400e',
+                                  fontSize: '12.5px',
+                                  fontWeight: 600,
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  flexWrap: 'wrap'
+                                }}
+                              >
+                                <span>
+                                  {guiaSimpleConfirmada.retroalimentacion}
+                                  {!usaBloques && guiaSimpleConfirmada.esCorrecta
+                                    ? ` (+${puntosDeEsteEjemplo} pts acreditados)`
+                                    : ''}
+                                </span>
+                                {!guiaSimpleConfirmada.esCorrecta && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const copia = { ...guiasConfirmadasPorEjemplo };
+                                      delete copia[ejemploActual.id];
+                                      setGuiasConfirmadasPorEjemplo(copia);
+                                      setSeleccionBorradorGuia(null);
+                                    }}
+                                    style={{
+                                      backgroundColor: '#ffffff',
+                                      color: '#92400e',
+                                      border: '1px solid #f59e0b',
+                                      borderRadius: '6px',
+                                      padding: '4px 10px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Intentar de nuevo
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* MODALIDAD 2: RESPUESTA COMPLEJA (DESARROLLO DE CÓDIGO / EXPLICACIÓN TÉCNICA) */}
+                        {tipoPreg === 'compleja' && (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px solid var(--nx-divider)',
+                              borderRadius: '12px',
+                              padding: '16px 18px',
+                              marginBottom: usaBloques || usaCorrida ? '16px' : 0
+                            }}
+                          >
+                            <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 6px 0' }}>
+                              Actividad de Respuesta Compleja — {ejemploActual.preguntaCompleja}
+                            </p>
+                            {Array.isArray(ejemploActual.criteriosCompleja) && ejemploActual.criteriosCompleja.length > 0 && (
+                              <p style={{ fontSize: '11.5px', color: 'var(--nx-muted)', margin: '0 0 8px 0' }}>
+                                Asegúrate de incluir o emplear los conceptos clave requeridos ({ejemploActual.criteriosCompleja.length} criterio(s) técnicos).
+                              </p>
+                            )}
+
+                            <textarea
+                              rows={4}
+                              disabled={Boolean(evalComplejaActual?.aprobada)}
+                              value={textosRespuestaCompleja[ejemploActual.id] || ''}
+                              onChange={(e) =>
+                                setTextosRespuestaCompleja({
+                                  ...textosRespuestaCompleja,
+                                  [ejemploActual.id]: e.target.value
+                                })
+                              }
+                              className="codethics-code-block"
+                              style={{ width: '100%', fontSize: '12.5px', padding: '10px 12px', marginBottom: '10px' }}
+                              placeholder="// Escribe aquí tu código o desarrollo técnico completo y luego pulsa RESPONDER..."
+                            />
+
+                            {!evalComplejaActual?.aprobada && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  disabled={!(textosRespuestaCompleja[ejemploActual.id] || '').trim()}
+                                  onClick={() => {
+                                    const textoAlumno = String(textosRespuestaCompleja[ejemploActual.id] || '').trim();
+                                    const criterios: string[] = Array.isArray(ejemploActual.criteriosCompleja)
+                                      ? ejemploActual.criteriosCompleja
+                                      : [];
+                                    const cumplidos = criterios.filter((c) =>
+                                      textoAlumno.toLowerCase().includes(c.toLowerCase())
+                                    );
+                                    const faltantes = criterios.filter(
+                                      (c) => !textoAlumno.toLowerCase().includes(c.toLowerCase())
+                                    );
+                                    const aprobada =
+                                      criterios.length === 0
+                                        ? textoAlumno.length >= 15
+                                        : cumplidos.length === criterios.length;
+
+                                    const resultadoEval = {
+                                      aprobada,
+                                      cumplidos,
+                                      faltantes,
+                                      mensaje: aprobada
+                                        ? `✓ ¡Respuesta compleja aprobada! Cumpliste todos los criterios técnicos del docente${
+                                            !usaBloques ? ` (+${puntosDeEsteEjemplo} pts)` : ''
+                                          }.`
+                                        : criterios.length === 0
+                                        ? 'Desarrolla un poco más tu respuesta técnica (mínimo 15 caracteres).'
+                                        : `Tu respuesta aún no incluye todos los elementos esperados (${cumplidos.length}/${criterios.length}). Revisa: ${faltantes.join(', ')}.`
+                                    };
+                                    setEvaluacionesComplejasPorEjemplo({
+                                      ...evaluacionesComplejasPorEjemplo,
+                                      [ejemploActual.id]: resultadoEval
+                                    });
+                                    if (aprobada) {
+                                      registrarCompletadoEjemploSiAplica(ejemploActual, true, bloquesActualesAprobados);
+                                    }
+                                  }}
+                                  style={{
+                                    backgroundColor: (textosRespuestaCompleja[ejemploActual.id] || '').trim()
+                                      ? '#5146e5'
+                                      : '#a5a8be',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '8px 18px',
+                                    fontSize: '12.5px',
+                                    fontWeight: 600,
+                                    cursor: (textosRespuestaCompleja[ejemploActual.id] || '').trim()
+                                      ? 'pointer'
+                                      : 'not-allowed'
+                                  }}
+                                >
+                                  RESPONDER
+                                </button>
+                                <span style={{ fontSize: '12px', color: 'var(--nx-muted)' }}>
+                                  Redacta tu solución y pulsa «RESPONDER» para evaluarla.
+                                </span>
+                              </div>
+                            )}
+
+                            {evalComplejaActual && (
+                              <div style={{ marginTop: '10px' }}>
+                                <div
+                                  style={{
+                                    padding: '10px 12px',
+                                    borderRadius: '8px',
+                                    backgroundColor: evalComplejaActual.aprobada ? '#eaf5c8' : '#fef3c7',
+                                    color: evalComplejaActual.aprobada ? '#233511' : '#92400e',
+                                    fontSize: '12.5px',
+                                    fontWeight: 600,
+                                    marginBottom: evalComplejaActual.aprobada && ejemploActual.solucionModeloCompleja ? '10px' : 0
+                                  }}
+                                >
+                                  {evalComplejaActual.mensaje}
+                                </div>
+
+                                {evalComplejaActual.aprobada && ejemploActual.solucionModeloCompleja && (
+                                  <div className="nexo-editor-window">
+                                    <div className="nexo-editor-topbar">
+                                      <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
+                                        Solución modelo del profesor
+                                      </span>
+                                    </div>
+                                    <pre style={{ margin: 0, padding: '12px 14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                                      {ejemploActual.solucionModeloCompleja}
+                                    </pre>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* MODALIDAD 3: BLOQUES DE CÓDIGO PARA ORDENAR (SI EL DOCENTE LO ACTIVÓ) */}
+                        {usaBloques && (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px solid var(--nx-divider)',
+                              borderRadius: '12px',
+                              padding: '16px 18px',
+                              marginBottom: usaCorrida ? '16px' : 0
+                            }}
+                          >
+                            <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                              🧩 Ordena los bloques de código ({ejemploActual.ordenCorrecto.length} bloques requeridos)
+                            </p>
+                            <p style={{ fontSize: '12px', color: 'var(--nx-muted)', margin: '0 0 10px 0' }}>
+                              Haz clic en cada bloque en el orden correcto para ensamblar el código (puedes hacer clic sobre una línea ensamblada para quitarla).
+                            </p>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '12px' }}>
+                              {ejemploActual.bloquesDesordenados.map((b: any) => {
+                                const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
+                                return (
+                                  <button
+                                    key={b.id}
+                                    type="button"
+                                    disabled={yaAgregado}
+                                    onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '9px 13px',
+                                      borderRadius: '8px',
+                                      border: '1px solid var(--nx-border)',
+                                      backgroundColor: yaAgregado ? '#f0eeff' : 'var(--nx-surface)',
+                                      color: yaAgregado ? '#5146e5' : 'var(--nx-ink)',
+                                      fontFamily: '"JetBrains Mono", Consolas, monospace',
+                                      fontWeight: 600,
+                                      fontSize: '12px',
+                                      cursor: yaAgregado ? 'not-allowed' : 'pointer',
+                                      opacity: yaAgregado ? 0.65 : 1
+                                    }}
+                                  >
+                                    {b.fragmento}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="codethics-code-block" style={{ padding: '12px 14px', marginBottom: '10px' }}>
+                              <p style={{ fontSize: '11px', color: '#caef76', fontWeight: 600, margin: '0 0 6px 0' }}>
+                                CÓDIGO ENSAMBLADO ({bloquesSeleccionados.length} / {ejemploActual.ordenCorrecto.length}):
+                              </p>
+                              {bloquesSeleccionados.length === 0 ? (
+                                <p style={{ fontSize: '12px', margin: 0, color: '#cbc8e8' }}>
+                                  Selecciona arriba los bloques de código en el orden adecuado...
+                                </p>
+                              ) : (
+                                bloquesSeleccionados.map((b, i) => (
+                                  <div
+                                    key={b.id}
+                                    onClick={() =>
+                                      setBloquesSeleccionados(bloquesSeleccionados.filter((item) => item.id !== b.id))
+                                    }
+                                    title="Haz clic para quitar esta línea"
+                                    style={{
+                                      fontSize: '12px',
+                                      marginBottom: '4px',
+                                      color: '#ffffff',
+                                      cursor: 'pointer',
+                                      padding: '3px 6px',
+                                      borderRadius: '5px',
+                                      backgroundColor: 'rgba(255,255,255,0.05)'
+                                    }}
+                                  >
+                                    <span style={{ color: '#9da5c0', marginRight: '8px' }}>
+                                      {String(i + 1).padStart(2, '0')}
+                                    </span>
+                                    {b.fragmento}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const ids = bloquesSeleccionados.map((b) => b.id);
+                                  const esIgual =
+                                    ids.length === ejemploActual.ordenCorrecto.length &&
+                                    ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
+
+                                  if (esIgual) {
+                                    setBloquesAprobadosPorEjemplo({
+                                      ...bloquesAprobadosPorEjemplo,
+                                      [ejemploActual.id]: true
+                                    });
+                                    const otorgo = registrarCompletadoEjemploSiAplica(
+                                      ejemploActual,
+                                      preguntaActualAprobada,
+                                      true
+                                    );
+                                    setMensajeValidacionBloques(
+                                      otorgo || yaCompletadoTotal
+                                        ? `✓ ¡Orden de bloques correcto (+${puntosDeEsteEjemplo} pts completados en este ejemplo)!`
+                                        : '✓ ¡Orden de bloques correcto! Completa también la pregunta superior para acreditar los puntos del ejemplo.'
+                                    );
+                                  } else {
+                                    setMensajeValidacionBloques(
+                                      '⚠️ El orden de los bloques aún no es exacto o incluiste un bloque distractor. Haz clic en una línea para quitarla o reinicia.'
+                                    );
+                                  }
+                                }}
+                                style={{
+                                  backgroundColor: '#5146e5',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  padding: '8px 16px',
+                                  fontSize: '12.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Validar orden de bloques
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setBloquesSeleccionados([]);
+                                  setMensajeValidacionBloques(null);
+                                }}
+                                style={{
+                                  backgroundColor: 'var(--nx-surface)',
+                                  color: 'var(--nx-ink)',
+                                  border: '1px solid var(--nx-border)',
+                                  borderRadius: '8px',
+                                  padding: '8px 14px',
+                                  fontSize: '12.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Reiniciar bloques
+                              </button>
+                            </div>
+
+                            {mensajeValidacionBloques && (
+                              <div
+                                style={{
+                                  marginTop: '10px',
+                                  padding: '10px 12px',
+                                  borderRadius: '8px',
+                                  backgroundColor: mensajeValidacionBloques.startsWith('✓') ? '#eaf5c8' : '#fef3c7',
+                                  color: mensajeValidacionBloques.startsWith('✓') ? '#233511' : '#92400e',
                                   fontSize: '12.5px',
                                   fontWeight: 600
                                 }}
                               >
-                                {confirmada.retroalimentacion}
+                                {mensajeValidacionBloques}
                               </div>
                             )}
                           </div>
-                        );
-                      })()}
+                        )}
 
-                      {/* Paso 2: Constructor por Bloques (+50 pts) */}
-                      <div
-                        style={{
-                          backgroundColor: 'var(--nx-surface-subtle)',
-                          border: '1px solid var(--nx-divider)',
-                          borderRadius: '12px',
-                          padding: '16px 18px',
-                          marginBottom: '16px'
-                        }}
-                      >
-                        <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
-                          Paso 2 — Ordena los bloques lógicos (descarta el bloque distractor para ganar +50 pts)
-                        </p>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '12px' }}>
-                          {ejemploActual.bloquesDesordenados.map((b: any) => {
-                            const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
-                            return (
-                              <button
-                                key={b.id}
-                                type="button"
-                                disabled={yaAgregado}
-                                onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
-                                style={{
-                                  textAlign: 'left',
-                                  padding: '9px 13px',
-                                  borderRadius: '8px',
-                                  border: '1px solid var(--nx-border)',
-                                  backgroundColor: yaAgregado ? '#f0eeff' : 'var(--nx-surface)',
-                                  color: yaAgregado ? '#5146e5' : 'var(--nx-ink)',
-                                  fontWeight: 600,
-                                  fontSize: '12.5px',
-                                  cursor: yaAgregado ? 'not-allowed' : 'pointer'
-                                }}
-                              >
-                                [{b.etiqueta}] {b.fragmento}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="codethics-code-block" style={{ padding: '12px 14px', marginBottom: '10px' }}>
-                          <p style={{ fontSize: '11px', color: '#caef76', fontWeight: 600, margin: '0 0 6px 0' }}>
-                            SECUENCIA ENSAMBLADA ({bloquesSeleccionados.length} BLOQUES):
-                          </p>
-                          {bloquesSeleccionados.length === 0 ? (
-                            <p style={{ fontSize: '12px', margin: 0, color: '#cbc8e8' }}>
-                              Haz clic en los bloques en el orden correcto.
-                            </p>
-                          ) : (
-                            bloquesSeleccionados.map((b, i) => (
-                              <div key={b.id} style={{ fontSize: '12px', marginBottom: '4px', color: '#ffffff' }}>
-                                {i + 1}. {b.fragmento}
-                              </div>
-                            ))
-                          )}
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const ids = bloquesSeleccionados.map((b) => b.id);
-                              const esIgual =
-                                ids.length === ejemploActual.ordenCorrecto.length &&
-                                ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
-                              if (esIgual) {
-                                const nuevosEjMap = { ...ejemplosResueltosIds, [ejemploActual.id]: true };
-                                setEjemplosResueltosIds(nuevosEjMap);
-                                const nuevosPuntos = puntosHistoricosQuests + Object.keys(nuevosEjMap).length * 50;
-                                const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${Object.keys(nuevosEjMap).length} Ejemplos`;
-                                guardarProgresoUsuarioEnSupabase(nuevosPuntos, nuevosAportes, respuestasQuests, nuevosEjMap);
-                              }
-                              setMensajeValidacionBloques(
-                                esIgual
-                                  ? '✓ ¡Secuencia validada (+50 pts guardados en tu perfil)!'
-                                  : 'El orden aún no coincide o incluiste el bloque distractor. Reinicia e inténtalo de nuevo.'
-                              );
-                            }}
-                            style={{
-                              backgroundColor: '#5146e5',
-                              color: '#ffffff',
-                              border: 'none',
-                              borderRadius: '8px',
-                              padding: '8px 16px',
-                              fontSize: '12.5px',
-                              fontWeight: 600,
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Validar secuencia
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBloquesSeleccionados([]);
-                              setMensajeValidacionBloques(null);
-                            }}
-                            style={{
-                              backgroundColor: 'var(--nx-surface)',
-                              color: 'var(--nx-ink)',
-                              border: '1px solid var(--nx-border)',
-                              borderRadius: '8px',
-                              padding: '8px 14px',
-                              fontSize: '12.5px',
-                              fontWeight: 600,
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Reiniciar
-                          </button>
-                        </div>
-
-                        {mensajeValidacionBloques && (
+                        {/* TABLA DE CORRIDA EN FRÍO (SI EL DOCENTE LA INCLUYÓ) */}
+                        {usaCorrida && Array.isArray(ejemploActual.corridaEnFrio) && ejemploActual.corridaEnFrio.length > 0 && (
                           <div
                             style={{
-                              marginTop: '10px',
-                              padding: '10px 12px',
-                              borderRadius: '8px',
-                              backgroundColor: '#f0eeff',
-                              color: '#201b55',
-                              fontSize: '12.5px',
-                              fontWeight: 600
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px solid var(--nx-divider)',
+                              borderRadius: '12px',
+                              padding: '16px 18px'
                             }}
                           >
-                            {mensajeValidacionBloques}
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: '8px',
+                                marginBottom: '10px'
+                              }}
+                            >
+                              <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: 0 }}>
+                                📊 Corrida en frío paso a paso
+                              </p>
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  disabled={pasoCorridaActual === 0}
+                                  onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
+                                  style={{
+                                    backgroundColor: '#201b55',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '7px',
+                                    padding: '5px 11px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 600,
+                                    cursor: pasoCorridaActual === 0 ? 'not-allowed' : 'pointer',
+                                    opacity: pasoCorridaActual === 0 ? 0.5 : 1
+                                  }}
+                                >
+                                  ← Anterior
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
+                                  onClick={() =>
+                                    setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
+                                  }
+                                  style={{
+                                    backgroundColor: '#5146e5',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '7px',
+                                    padding: '5px 11px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 600,
+                                    cursor: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 'not-allowed' : 'pointer',
+                                    opacity: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 0.5 : 1
+                                  }}
+                                >
+                                  Siguiente →
+                                </button>
+                              </div>
+                            </div>
+
+                            <div style={{ overflowX: 'auto' }}>
+                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                                <thead>
+                                  <tr style={{ backgroundColor: '#201b55', color: '#ffffff' }}>
+                                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Paso</th>
+                                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Entrada</th>
+                                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Estado en memoria</th>
+                                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Resultado</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {ejemploActual.corridaEnFrio.map((fila: any, idx: number) => (
+                                    <tr
+                                      key={fila.paso}
+                                      style={{
+                                        backgroundColor: idx === pasoCorridaActual ? '#5146e5' : '#151332',
+                                        color: '#ffffff',
+                                        fontWeight: idx === pasoCorridaActual ? 700 : 500,
+                                        borderBottom: '1px solid #2c2753'
+                                      }}
+                                    >
+                                      <td style={{ padding: '8px 10px' }}>#{fila.paso}</td>
+                                      <td style={{ padding: '8px 10px' }}>{fila.entrada}</td>
+                                      <td style={{ padding: '8px 10px' }}>{fila.estado}</td>
+                                      <td style={{ padding: '8px 10px' }}>{fila.salida}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
                           </div>
                         )}
                       </div>
-
-                      {/* Paso 3: Corrida en Frío */}
-                      <div
-                        style={{
-                          backgroundColor: 'var(--nx-surface-subtle)',
-                          border: '1px solid var(--nx-divider)',
-                          borderRadius: '12px',
-                          padding: '16px 18px'
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: '8px',
-                            marginBottom: '10px'
-                          }}
-                        >
-                          <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: 0 }}>
-                            Paso 3 — Corrida en frío paso a paso
-                          </p>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button
-                              type="button"
-                              disabled={pasoCorridaActual === 0}
-                              onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
-                              style={{
-                                backgroundColor: '#201b55',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '7px',
-                                padding: '5px 11px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                cursor: pasoCorridaActual === 0 ? 'not-allowed' : 'pointer',
-                                opacity: pasoCorridaActual === 0 ? 0.5 : 1
-                              }}
-                            >
-                              ← Anterior
-                            </button>
-                            <button
-                              type="button"
-                              disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
-                              onClick={() =>
-                                setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
-                              }
-                              style={{
-                                backgroundColor: '#5146e5',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '7px',
-                                padding: '5px 11px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                cursor: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 'not-allowed' : 'pointer',
-                                opacity: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 0.5 : 1
-                              }}
-                            >
-                              Siguiente →
-                            </button>
-                          </div>
-                        </div>
-
-                        <div style={{ overflowX: 'auto' }}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                            <thead>
-                              <tr style={{ backgroundColor: '#201b55', color: '#ffffff' }}>
-                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Paso</th>
-                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Entrada</th>
-                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Estado en memoria</th>
-                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Resultado</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {ejemploActual.corridaEnFrio.map((fila: any, idx: number) => (
-                                <tr
-                                  key={fila.paso}
-                                  style={{
-                                    backgroundColor: idx === pasoCorridaActual ? '#5146e5' : '#151332',
-                                    color: '#ffffff',
-                                    fontWeight: idx === pasoCorridaActual ? 700 : 500,
-                                    borderBottom: '1px solid #2c2753'
-                                  }}
-                                >
-                                  <td style={{ padding: '8px 10px' }}>#{fila.paso}</td>
-                                  <td style={{ padding: '8px 10px' }}>{fila.entrada}</td>
-                                  <td style={{ padding: '8px 10px' }}>{fila.estado}</td>
-                                  <td style={{ padding: '8px 10px' }}>{fila.salida}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               )}
 
@@ -7101,7 +8107,7 @@ export default function App() {
                                     const opQ = itemQ?.opciones?.find((o: any) => o.id === resp);
                                     return Boolean(opQ?.correcta);
                                   }).length;
-                                  const totalPuntos = nuevosPuntosQ + Object.keys(ejemplosResueltosIds).length * 50;
+                                  const totalPuntos = nuevosPuntosQ + calcularPuntosEjemplosMap(ejemplosResueltosIds);
                                   const nuevosAportes = `${cantCorrectas} Quests + ${Object.keys(ejemplosResueltosIds).length} Ejemplos`;
                                   guardarProgresoUsuarioEnSupabase(
                                     totalPuntos,
