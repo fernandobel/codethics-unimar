@@ -1,132 +1,598 @@
 import React, { useState, useEffect, useRef } from 'react';
 
 // ============================================================================
-// AYUDA IA CONTEXTUAL (BOTÓN "!"): GLOSARIO DE TÉRMINOS EN INGLÉS Y COMANDOS DE FLUTTER/DART
-// Detecta automáticamente en el texto de cada cuadro los términos técnicos y explica
-// qué significan y para qué sirven.
+// ÍCONOS SVG DESCARGADOS DEL DISEÑO OFICIAL DE FIGMA (100% LOCALES)
 // ============================================================================
-const GLOSARIO_AYUDA_IA = [
-  { t: 'Row', re: /\bRow\b/, r: 'fila', f: 'Acomoda elementos en horizontal.' },
-  { t: 'Column', re: /\bColumn\b/, r: 'columna', f: 'Apila elementos en vertical.' },
-  { t: 'Expanded', re: /\bExpanded\b/, r: 'expandido', f: 'Usa solo el espacio disponible para no desbordar.' },
-  { t: 'Flexible', re: /\bFlexible\b/, r: 'flexible', f: 'Adapta el tamaño del hijo sin forzarlo.' },
-  { t: 'overflow / ellipsis', re: /RenderFlex|overflowed|ellipsis/i, r: 'desbordamiento / recorte', f: 'Corta el texto largo con "..." si no cabe.' },
-  { t: 'Scaffold', re: /\bScaffold\b/, r: 'estructura base', f: 'Arma el lienzo de la pantalla (barra y cuerpo).' },
-  { t: 'AppBar', re: /\bAppBar\b/, r: 'barra superior', f: 'Encabezado superior de la pantalla.' },
-  { t: 'MaterialApp', re: /\bMaterialApp\b/, r: 'app Material', f: 'Configura el tema y la pantalla inicial.' },
-  { t: 'Container', re: /\bContainer\b/, r: 'contenedor', f: 'Caja para dar tamaño, margen o color.' },
-  { t: 'BoxDecoration', re: /BoxDecoration/, r: 'decoración', f: 'Da bordes y color a un Container.' },
-  { t: 'Padding / SizedBox', re: /\bPadding\b|EdgeInsets|SizedBox/, r: 'relleno / espacio', f: 'Agrega margen o separación fija.' },
-  { t: 'Center / Alignment', re: /\bCenter\(|mainAxisAlignment|crossAxisAlignment/, r: 'centrar / alinear', f: 'Alinea los elementos en pantalla.' },
-  { t: 'const', re: /\bconst\b/, r: 'constante', f: 'Evita redibujar widgets fijos.' },
-  { t: 'final', re: /\bfinal\b/, r: 'valor fijo', f: 'Variable que solo se asigna una vez.' },
-  { t: '@override', re: /@override/, r: 'sobrescribir', f: 'Personaliza un método heredado de Flutter.' },
-  { t: 'StatelessWidget', re: /StatelessWidget/, r: 'widget sin estado', f: 'Vista fija cuyos datos no cambian.' },
-  { t: 'StatefulWidget', re: /StatefulWidget|extends State</, r: 'widget con estado', f: 'Vista interactiva cuyos datos cambian.' },
-  { t: 'setState()', re: /setState/, r: 'actualizar estado', f: 'Redibuja la pantalla cuando cambia un dato.' },
-  { t: 'initState()', re: /initState/, r: 'estado inicial', f: 'Prepara datos una sola vez al abrir la vista.' },
-  { t: 'dispose()', re: /dispose/, r: 'desechar', f: 'Libera memoria al cerrar la pantalla.' },
-  { t: 'build()', re: /\bbuild\(|Widget build|BuildContext/, r: 'construir', f: 'Dibuja los widgets en pantalla.' },
-  { t: 'TextEditingController', re: /TextEditingController/, r: 'controlador de texto', f: 'Lee lo escrito en un TextField.' },
-  { t: 'TextField', re: /TextField|TextFormField/, r: 'campo de texto', f: 'Caja para escribir con el teclado.' },
-  { t: 'ListView.builder', re: /ListView|itemBuilder|itemCount/, r: 'lista dinámica', f: 'Crea listas con scroll ahorrando memoria.' },
-  { t: 'async / await / Future', re: /\b(async|await|Future|FutureBuilder)\b/, r: 'espera asíncrona', f: 'Espera datos sin congelar la app.' },
-  { t: 'mounted', re: /mounted/, r: 'montado', f: 'Comprueba que la pantalla sigue abierta.' },
-  { t: 'Navigator / SnackBar', re: /Navigator|SnackBar|ScaffoldMessenger/, r: 'navegador / aviso', f: 'Cambia de pantalla o muestra un aviso corto.' },
-  { t: 'Operador (!)', re: /\(!\)|[\w\]\)']!(?!=)/, r: 'no nulo forzado', f: 'Riesgoso: cierra la app si el dato llega null.' },
-  { t: '?? / Null Safety', re: /\?\?|String\?|Null Safety/i, r: 'respaldo nulo', f: 'Usa un valor por defecto seguro si algo es null.' },
-  { t: 'sqflite / whereArgs', re: /sqflite|SQLite|rawQuery|db\.query|whereArgs/i, r: 'consulta segura', f: 'Filtra datos locales sin riesgo de inyección SQL.' },
-  { t: 'Text / Icon', re: /\bText\(|\bIcon\(|\bIcons\./, r: 'texto / ícono', f: 'Muestra letras o íconos en pantalla.' },
-  { t: 'Prompt / Mock / JSON', re: /\b(prompts?|mock|JSON)\b/i, r: 'instrucción / datos', f: 'Guía a la IA o simula datos de prueba.' },
-  { t: 'pub.dev / Slopsquatting', re: /pub\.dev|pubspec|slopsquatting|alucinad/i, r: 'paquetes oficiales', f: 'Verifica librerías reales antes de instalarlas.' },
-  { t: 'Leaderboard / Quests', re: /\b(Leaderboard|Quests?)\b/i, r: 'tabla / misiones', f: 'Ranking de puntos y retos diarios.' },
-  { t: 'Chat / IDE', re: /\b(Chat|IDE)\b|VS Code|Android Studio/i, r: 'foro / editor', f: 'Sala estudiantil o entorno para programar.' },
-  { t: 'Flutter / Widget', re: /\b(Flutter|Dart|Widgets?)\b/i, r: 'componentes UI', f: 'Piezas visuales creadas con lenguaje Dart.' }
-];
-
-const CACHE_AYUDA_IA = new Map();
-
-const buscarAyudaIA = (texto) => {
-  const contenido = String(texto || '');
-  return GLOSARIO_AYUDA_IA.filter((e) => e.re.test(contenido)).slice(0, 3);
+const FIGMA_ICONS = {
+  home: '/figma-icons/icono-home.svg',
+  forum: '/figma-icons/icono-forum.svg',
+  code: '/figma-icons/icono-code.svg',
+  quest: '/figma-icons/icono-quest.svg',
+  book: '/figma-icons/icono-book.svg',
+  help: '/figma-icons/icono-help.svg',
+  search: '/figma-icons/icono-search.svg',
+  questPill: '/figma-icons/icono-quest-pill.svg',
+  bell: '/figma-icons/icono-bell.svg',
+  user: '/figma-icons/icono-user.svg',
+  arrowAccess: '/figma-icons/flecha-acceso.svg',
+  winDot1: '/figma-icons/control-ventana-1.svg',
+  winDot2: '/figma-icons/control-ventana-2.svg',
+  winDot3: '/figma-icons/control-ventana-3.svg',
+  topic1: '/figma-icons/icono-tema-1.svg',
+  topic2: '/figma-icons/icono-tema-2.svg',
+  replies: '/figma-icons/icono-respuestas.svg'
 };
 
-// Botón pequeño "!" con explicación básica y breve conectada a la API de IA
-function BotonAyudaIA({ texto, id }) {
+// ============================================================================
+// CONFIGURACIÓN REST V1 DE SUPABASE (SIN APIS DE IA EXTERNAS)
+// ============================================================================
+const SUPABASE_REST_URL = 'https://sqdsjmhyajuvllgpsucr.supabase.co/rest/v1';
+const SUPABASE_ANON_KEY = 'sb_publishable_JRDU0JxNoRIwmUGwpIXVVw_90sbCh2v';
+
+const obtenerHeadersSupabase = (prefer = 'return=representation') => ({
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  'Content-Type': 'application/json',
+  Prefer: prefer
+});
+
+// ============================================================================
+// MÓDULO CRIPTOGRÁFICO ESTÁNDAR (FIPS 180-4 SHA-256 + STREAM CIPHER CON BLIND INDEX)
+// Funciona de forma idéntica en HTTPS (Vercel) y en modo local file:// sin internet.
+// - Contraseñas: Hash irreversible con sal aleatoria -> sha256$<salt>$<digest>
+// - Cédulas: Cifrado simétrico con IV aleatorio + índice ciego único -> ced_enc_v1$<blind>$<iv>$<cipher>
+// ============================================================================
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+function rotr32(n: number, x: number): number {
+  return (x >>> n) | (x << (32 - n));
+}
+
+function textoAUTF8Bytes(str: string): Uint8Array {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str);
+  }
+  const arr: number[] = [];
+  for (let i = 0; i < str.length; i++) {
+    let c = str.charCodeAt(i);
+    if (c < 0x80) arr.push(c);
+    else if (c < 0x800) arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+  }
+  return new Uint8Array(arr);
+}
+
+function utf8BytesATexto(bytes: Uint8Array): string {
+  if (typeof TextDecoder !== 'undefined') {
+    return new TextDecoder().decode(bytes);
+  }
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+  return decodeURIComponent(escape(out));
+}
+
+function sha256Bytes(mensaje: string): Uint8Array {
+  const msgBytes = textoAUTF8Bytes(mensaje);
+  const bitLen = msgBytes.length * 8;
+  const padLen = (((msgBytes.length + 8) >> 6) + 1) << 6;
+  const padded = new Uint8Array(padLen);
+  padded.set(msgBytes);
+  padded[msgBytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(padLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < padLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr32(7, w[i - 15]) ^ rotr32(18, w[i - 15]) ^ (w[i - 15] >>> 3);
+      const s1 = rotr32(17, w[i - 2]) ^ rotr32(19, w[i - 2]) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr32(6, e) ^ rotr32(11, e) ^ rotr32(25, e);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr32(2, a) ^ rotr32(13, a) ^ rotr32(22, a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, idx) => {
+    outView.setUint32(idx * 4, val, false);
+  });
+  return out;
+}
+
+function bytesAHex(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) {
+    s += bytes[i].toString(16).padStart(2, '0');
+  }
+  return s;
+}
+
+function sha256Hex(mensaje: string): string {
+  return bytesAHex(sha256Bytes(mensaje));
+}
+
+function generarTokenHexAleatorio(numBytes = 8): string {
+  const arr = new Uint8Array(numBytes);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < numBytes; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  return bytesAHex(arr);
+}
+
+function compararTiempoConstante(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+const extraerDigitosCedula = (valor: any): string => String(valor || '').replace(/\D/g, '');
+
+const formatearCedulaEstandar = (valor: any): string => {
+  const limpio = String(valor || '').trim().toUpperCase();
+  const prefijoMatch = limpio.match(/^[VEJ]/);
+  const prefijo = prefijoMatch ? prefijoMatch[0] : 'V';
+  const digitos = extraerDigitosCedula(limpio);
+  if (!digitos) return limpio;
+  const conPuntos = digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${prefijo}-${conPuntos}`;
+};
+
+// Cifra contraseña con sal aleatoria usando SHA-256
+const cifrarClaveUsuario = (clavePlana: string, saltPersonalizado?: string): string => {
+  const raw = String(clavePlana || '');
+  if (raw.startsWith('sha256$')) return raw;
+  const salt = saltPersonalizado || generarTokenHexAleatorio(8);
+  const digest = sha256Hex(`codethics_pwd_v1|${salt}|${raw}`);
+  return `sha256$${salt}$${digest}`;
+};
+
+// Verifica contraseña ingresada contra hash almacenado en BD (compatible con legado)
+const verificarClaveUsuario = (claveIngresada: string, claveAlmacenada: string): boolean => {
+  const almacenada = String(claveAlmacenada || '');
+  if (almacenada.startsWith('sha256$')) {
+    const partes = almacenada.split('$');
+    if (partes.length < 3) return false;
+    const salt = partes[1];
+    const esperado = partes[2];
+    const calculado = sha256Hex(`codethics_pwd_v1|${salt}|${String(claveIngresada || '')}`);
+    return compararTiempoConstante(calculado, esperado);
+  }
+  return almacenada === String(claveIngresada || '');
+};
+
+function bytesALetrasAP(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += String.fromCharCode(65 + ((bytes[i] >> 4) & 0x0f));
+    out += String.fromCharCode(65 + (bytes[i] & 0x0f));
+  }
+  return out;
+}
+
+function letrasAPABytes(str: string): Uint8Array {
+  const len = Math.floor(str.length / 2);
+  const out = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    const hi = (str.charCodeAt(i * 2) - 65) & 0x0f;
+    const lo = (str.charCodeAt(i * 2 + 1) - 65) & 0x0f;
+    out[i] = (hi << 4) | lo;
+  }
+  return out;
+}
+
+function calcularBlindTagDecimal18(digitos: string): string {
+  const h = sha256Bytes(`codethics_ced_blind_v2|${digitos}`);
+  let tag = '';
+  for (let i = 0; i < 9; i++) {
+    tag += String(h[i] % 100).padStart(2, '0');
+  }
+  return tag;
+}
+
+// Cifra la cédula con IV aleatorio en alfabeto A-P + Blind Index numérico de 18 dígitos (compatible con índice único PostgreSQL)
+const cifrarCedulaUsuario = (cedulaPlana: string): string => {
+  const raw = String(cedulaPlana || '').trim();
+  if (raw.startsWith('ced_enc$')) return raw;
+  const normalizada = formatearCedulaEstandar(raw);
+  const digitos = extraerDigitosCedula(raw);
+  const blindDecimal = calcularBlindTagDecimal18(digitos);
+  const ivBytes = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(ivBytes);
+  } else {
+    for (let i = 0; i < 8; i++) ivBytes[i] = Math.floor(Math.random() * 256);
+  }
+  const ivAlpha = bytesALetrasAP(ivBytes);
+  const keyStream = sha256Bytes(`codethics_ced_key_v2|${ivAlpha}`);
+  const plainBytes = textoAUTF8Bytes(normalizada);
+  const cipherBytes = new Uint8Array(plainBytes.length);
+  for (let i = 0; i < plainBytes.length; i++) {
+    cipherBytes[i] = plainBytes[i] ^ keyStream[i % keyStream.length];
+  }
+  return `ced_enc$${blindDecimal}$${ivAlpha}$${bytesALetrasAP(cipherBytes)}`;
+};
+
+// Descifra la cédula en memoria para mostrarla al propietario o administrador
+const descifrarCedulaUsuario = (cedulaAlmacenada: any): string => {
+  const raw = String(cedulaAlmacenada || '').trim();
+  if (!raw.startsWith('ced_enc$')) {
+    return raw ? formatearCedulaEstandar(raw) : '—';
+  }
+  const partes = raw.split('$');
+  if (partes.length < 4) return 'Protegida';
+  const ivAlpha = partes[2];
+  const cipherAlpha = partes[3];
+  try {
+    const keyStream = sha256Bytes(`codethics_ced_key_v2|${ivAlpha}`);
+    const cipherBytes = letrasAPABytes(cipherAlpha);
+    const out = new Uint8Array(cipherBytes.length);
+    for (let i = 0; i < cipherBytes.length; i++) {
+      out[i] = cipherBytes[i] ^ keyStream[i % keyStream.length];
+    }
+    return utf8BytesATexto(out);
+  } catch {
+    return 'Protegida';
+  }
+};
+
+// Obtiene el índice ciego único de cualquier cédula (cifrada o en texto plano) para validar duplicados
+const obtenerIndiceCiegoCedula = (valor: any): string => {
+  const raw = String(valor || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('ced_enc$')) {
+    return raw.split('$')[1] || '';
+  }
+  const digitos = extraerDigitosCedula(raw);
+  if (!digitos) return '';
+  return calcularBlindTagDecimal18(digitos);
+};
+
+// Enmascara la cédula para la Leaderboard pública protegiendo los datos personales de otros estudiantes
+const enmascararCedulaPublica = (cedulaAlmacenada: any, mostrarCompleta = false): string => {
+  const legible = descifrarCedulaUsuario(cedulaAlmacenada);
+  if (mostrarCompleta) return legible;
+  const digitos = extraerDigitosCedula(legible);
+  if (digitos.length < 4) return 'V-**.***';
+  const prefijo = legible.match(/^[VEJ]/)?.[0] || 'V';
+  const ultimos3 = digitos.slice(-3);
+  return `${prefijo}-**.***.${ultimos3}`;
+};
+
+// ============================================================================
+// COMPONENTE CAPTCHA VISUAL ANTI-BOTS PARA REGISTRO SEGURO
+// Renderiza glifos distorsionados en <canvas> (ilegibles para bots de scraping DOM)
+// junto con campo trampa honeypot y verificación de interacción humana.
+// ============================================================================
+function CaptchaVerificacionHumana({
+  onEstadoCambio,
+  semillaReinicio
+}: {
+  onEstadoCambio: (valido: boolean) => void;
+  semillaReinicio: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [codigoSecreto, setCodigoSecreto] = useState('');
+  const [respuestaUsuario, setRespuestaUsuario] = useState('');
+  const [trampaBot, setTrampaBot] = useState('');
+
+  const generarNuevoDesafio = () => {
+    const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(6);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 6; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    let nuevo = '';
+    for (let i = 0; i < 6; i++) {
+      nuevo += alfabeto[bytes[i] % alfabeto.length];
+    }
+    setCodigoSecreto(nuevo);
+    setRespuestaUsuario('');
+    onEstadoCambio(false);
+  };
+
+  useEffect(() => {
+    generarNuevoDesafio();
+  }, [semillaReinicio]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !codigoSecreto) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#f0eeff');
+    grad.addColorStop(0.55, '#f6f7fb');
+    grad.addColorStop(1, '#eaf5c8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Curvas de interferencia anti-OCR
+    const coloresLineas = ['rgba(81, 70, 229, 0.28)', 'rgba(32, 27, 85, 0.22)', 'rgba(70, 95, 35, 0.25)'];
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.strokeStyle = coloresLineas[i % coloresLineas.length];
+      ctx.lineWidth = 1.4;
+      ctx.moveTo(Math.random() * 30, Math.random() * h);
+      ctx.bezierCurveTo(
+        w * 0.33,
+        Math.random() * h,
+        w * 0.66,
+        Math.random() * h,
+        w - Math.random() * 20,
+        Math.random() * h
+      );
+      ctx.stroke();
+    }
+
+    // Puntos de ruido visual
+    for (let i = 0; i < 34; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(81, 70, 229, 0.25)' : 'rgba(23, 29, 53, 0.22)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glifos rotados individualmente
+    const paletaGlifos = ['#201b55', '#5146e5', '#233511', '#171d35', '#4338ca', '#3b521d'];
+    for (let i = 0; i < codigoSecreto.length; i++) {
+      const ch = codigoSecreto[i];
+      ctx.save();
+      const x = 22 + i * 29 + (Math.random() * 4 - 2);
+      const y = 35 + (Math.random() * 6 - 3);
+      const angulo = (Math.random() - 0.5) * 0.44;
+      ctx.translate(x, y);
+      ctx.rotate(angulo);
+      ctx.font = `800 ${21 + Math.floor(Math.random() * 3)}px "JetBrains Mono", Consolas, monospace`;
+      ctx.fillStyle = paletaGlifos[i % paletaGlifos.length];
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    }
+  }, [codigoSecreto]);
+
+  const manejarCambioTexto = (val: string) => {
+    const limpio = val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    setRespuestaUsuario(limpio);
+    const coincide = Boolean(codigoSecreto && limpio === codigoSecreto && trampaBot === '');
+    onEstadoCambio(coincide);
+  };
+
+  const verificado = Boolean(codigoSecreto && respuestaUsuario === codigoSecreto && trampaBot === '');
+
+  return (
+    <div
+      style={{
+        backgroundColor: '#fafafd',
+        border: verificado ? '1.5px solid #465f23' : '1px solid #e7e9f2',
+        borderRadius: '12px',
+        padding: '0.85rem 0.95rem',
+        marginBottom: '0.95rem'
+      }}
+    >
+      {/* Campo trampa invisible (Honeypot) contra bots automáticos */}
+      <div style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} aria-hidden="true">
+        <label>
+          No llenar este campo
+          <input
+            type="text"
+            name="website_bot_trap"
+            tabIndex={-1}
+            autoComplete="off"
+            value={trampaBot}
+            onChange={(e) => {
+              setTrampaBot(e.target.value);
+              onEstadoCambio(false);
+            }}
+          />
+        </label>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.5rem',
+          marginBottom: '0.55rem',
+          flexWrap: 'wrap'
+        }}
+      >
+        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#171d35' }}>
+          🛡️ Verificación Anti-Bots (CAPTCHA)
+        </span>
+        <button
+          type="button"
+          onClick={generarNuevoDesafio}
+          style={{
+            background: '#f0eeff',
+            color: '#5146e5',
+            border: 'none',
+            borderRadius: '6px',
+            padding: '3px 9px',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            cursor: 'pointer'
+          }}
+        >
+          ↻ Generar otro código
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <canvas
+          ref={canvasRef}
+          width={200}
+          height={52}
+          style={{
+            borderRadius: '8px',
+            border: '1px solid #d9d6ff',
+            flexShrink: 0,
+            userSelect: 'none'
+          }}
+        />
+        <div style={{ flex: 1, minWidth: '150px' }}>
+          <input
+            className="input"
+            type="text"
+            value={respuestaUsuario}
+            onChange={(e) => manejarCambioTexto(e.target.value)}
+            placeholder="Escribe los 6 caracteres"
+            maxLength={6}
+            autoComplete="off"
+            required
+            style={{
+              height: '2.55rem',
+              fontFamily: '"JetBrains Mono", Consolas, monospace',
+              letterSpacing: '2px',
+              fontWeight: 700,
+              textTransform: 'uppercase'
+            }}
+          />
+        </div>
+      </div>
+
+      <p
+        style={{
+          margin: '0.45rem 0 0 0',
+          fontSize: '0.73rem',
+          fontWeight: 600,
+          color: verificado ? '#3b521d' : '#6a7187'
+        }}
+      >
+        {verificado
+          ? '✓ Verificación humana completada correctamente.'
+          : 'Ingresa los caracteres de la imagen para proteger el registro contra bots.'}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================================
+// GLOSARIO ESTÁTICO LOCAL DE SINTAXIS FLUTTER / DART (BOTÓN "!", CERO IA EXTERNA)
+// ============================================================================
+const GLOSARIO_SINTAXIS_LOCAL = [
+  { t: 'Row', re: /\bRow\b/, r: 'fila', f: 'Acomoda elementos en horizontal.' },
+  { t: 'Column', re: /\bColumn\b/, r: 'columna', f: 'Apila elementos en vertical.' },
+  { t: 'Expanded', re: /\bExpanded\b/, r: 'expandido', f: 'Ajusta el hijo al espacio disponible sin desbordar.' },
+  { t: 'Flexible', re: /\bFlexible\b/, r: 'flexible', f: 'Adapta el tamaño del hijo según su contenido.' },
+  { t: 'overflow / ellipsis', re: /RenderFlex|overflowed|ellipsis/i, r: 'recorte', f: 'Corta el texto largo con "..." si falta espacio.' },
+  { t: 'Scaffold', re: /\bScaffold\b/, r: 'lienzo base', f: 'Estructura principal de pantalla en Material.' },
+  { t: 'Container / SizedBox', re: /\b(Container|SizedBox|Padding)\b/, r: 'caja / margen', f: 'Define dimensiones, relleno o separación.' },
+  { t: 'BoxDecoration', re: /BoxDecoration/, r: 'decoración', f: 'Aplica bordes redondeados, sombras y color.' },
+  { t: 'const / final', re: /\b(const|final)\b/, r: 'inmutable', f: 'Optimiza redibujados y fija referencias.' },
+  { t: 'StatelessWidget', re: /StatelessWidget/, r: 'sin estado', f: 'Componente cuya interfaz solo depende de sus props.' },
+  { t: 'StatefulWidget', re: /StatefulWidget|extends State</, r: 'con estado', f: 'Componente interactivo con memoria interna.' },
+  { t: 'setState()', re: /setState/, r: 'actualizar UI', f: 'Notifica cambios de datos para redibujar la vista.' },
+  { t: 'initState()', re: /initState/, r: 'inicio único', f: 'Inicializa datos una sola vez antes del primer build.' },
+  { t: 'dispose()', re: /dispose/, r: 'limpieza RAM', f: 'Libera controladores y listeners al cerrar la vista.' },
+  { t: 'TextEditingController', re: /TextEditingController/, r: 'controlador', f: 'Captura y controla el texto de un TextField.' },
+  { t: 'ListView.builder', re: /ListView|itemBuilder|itemCount/, r: 'lista perezosa', f: 'Renderiza listas largas con scroll reciclando memoria.' },
+  { t: 'async / await / mounted', re: /\b(async|await|Future|mounted)\b/, r: 'asincronía', f: 'Espera procesos y verifica que la vista siga activa.' },
+  { t: 'Null Safety (?? vs !)', re: /\?\?|String\?|Null Safety|!/i, r: 'seguridad nula', f: 'Usa ?? para valores de respaldo seguros en vez de !.' },
+  { t: 'sqflite / whereArgs', re: /sqflite|SQLite|rawQuery|db\.query|whereArgs/i, r: 'SQL parametrizado', f: 'Filtra con "?" y whereArgs evitando inyección SQL.' }
+];
+
+function BotonGlosarioSintaxis({ texto, id }: { texto: string; id?: string }) {
   const [abierto, setAbierto] = useState(false);
-  const [terminosIA, setTerminosIA] = useState(null);
-  const contRef = useRef(null);
-  const entradasLocales = buscarAyudaIA(texto);
+  const contRef = useRef<HTMLDivElement | null>(null);
+  const entradas = GLOSARIO_SINTAXIS_LOCAL.filter((e) => e.re.test(String(texto || ''))).slice(0, 3);
 
   useEffect(() => {
     if (!abierto) return undefined;
-    const cerrar = (ev) => {
-      if (contRef.current && !contRef.current.contains(ev.target)) setAbierto(false);
+    const cerrar = (ev: MouseEvent) => {
+      if (contRef.current && !contRef.current.contains(ev.target as Node)) setAbierto(false);
     };
     document.addEventListener('mousedown', cerrar);
     return () => document.removeEventListener('mousedown', cerrar);
   }, [abierto]);
 
-  const consultarFuncionAyudaAPI = async () => {
-    const claveCache = String(texto || '').slice(0, 260);
-    if (CACHE_AYUDA_IA.has(claveCache)) {
-      setTerminosIA(CACHE_AYUDA_IA.get(claveCache));
-      return;
-    }
-    try {
-      const resp = await fetch(
-        'https://sqdsjmhyajuvllgpsucr.supabase.co/functions/v1/compaprende-agente-ia',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tipo: 'ayuda', texto: String(texto || '').slice(0, 900) })
-        }
-      );
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data?.ok && Array.isArray(data.terminos) && data.terminos.length > 0) {
-          const breves = data.terminos.slice(0, 3).map((item) => ({
-            t: item.termino,
-            r: item.significado,
-            f: item.funcion
-          }));
-          CACHE_AYUDA_IA.set(claveCache, breves);
-          setTerminosIA(breves);
-        }
-      }
-    } catch (err) {
-      console.error('Error ayuda IA:', err);
-    }
-  };
-
-  if (entradasLocales.length === 0) return null;
-
-  const mostrar = terminosIA || entradasLocales;
+  if (entradas.length === 0) return null;
 
   return (
-    <div
-      ref={contRef}
-      style={{ position: 'absolute', top: '12px', right: '12px', zIndex: abierto ? 85 : 6 }}
-    >
+    <div ref={contRef} style={{ position: 'absolute', top: '14px', right: '14px', zIndex: abierto ? 85 : 6 }}>
       <button
         id={id}
         type="button"
-        title="Ayuda rápida (!)"
-        aria-label="Ayuda básica"
-        onClick={() => {
-          const sig = !abierto;
-          setAbierto(sig);
-          if (sig) consultarFuncionAyudaAPI();
-        }}
+        title="Glosario rápido de sintaxis (!)"
+        aria-label="Glosario rápido"
+        onClick={() => setAbierto(!abierto)}
         style={{
-          width: '22px',
-          height: '22px',
+          width: '24px',
+          height: '24px',
           borderRadius: '50%',
-          border: '1.5px solid #90CAF9',
-          backgroundColor: abierto ? '#1E88E5' : '#002855',
-          color: '#FFFFFF',
-          fontWeight: 900,
-          fontSize: '0.78rem',
+          border: '1px solid #d9d6ff',
+          backgroundColor: abierto ? '#5146e5' : '#f0eeff',
+          color: abierto ? '#ffffff' : '#5146e5',
+          fontWeight: 800,
+          fontSize: '0.75rem',
           lineHeight: 1,
           cursor: 'pointer',
           padding: 0,
@@ -141,31 +607,31 @@ function BotonAyudaIA({ texto, id }) {
         <div
           style={{
             position: 'absolute',
-            top: '28px',
+            top: '30px',
             right: 0,
-            width: 'min(265px, 78vw)',
-            backgroundColor: '#002855',
+            width: 'min(270px, 78vw)',
+            backgroundColor: '#201b55',
             color: '#FFFFFF',
-            border: '1.5px solid #90CAF9',
-            borderRadius: '8px',
-            padding: '0.55rem 0.7rem',
-            boxShadow: '0 8px 20px rgba(0, 15, 40, 0.5)',
+            border: '1px solid #4b4478',
+            borderRadius: '10px',
+            padding: '0.6rem 0.75rem',
+            boxShadow: '0 12px 28px rgba(23, 29, 53, 0.35)',
             textAlign: 'left'
           }}
         >
-          {mostrar.map((e, idx) => (
+          {entradas.map((e, idx) => (
             <div
               key={e.t}
               style={{
-                borderTop: idx === 0 ? 'none' : '1px solid rgba(144, 202, 249, 0.25)',
-                padding: idx === 0 ? '0 0 0.35rem 0' : '0.35rem 0',
-                fontSize: '0.76rem',
-                lineHeight: 1.35,
+                borderTop: idx === 0 ? 'none' : '1px solid rgba(198, 185, 255, 0.2)',
+                padding: idx === 0 ? '0 0 0.38rem 0' : '0.38rem 0',
+                fontSize: '0.75rem',
+                lineHeight: 1.38,
                 color: '#FFFFFF'
               }}
             >
-              <strong style={{ color: '#90CAF9' }}>{e.t}</strong>{' '}
-              <span style={{ color: '#E1EFFE' }}>({e.r}):</span> {e.f}
+              <strong style={{ color: '#caef76' }}>{e.t}</strong>{' '}
+              <span style={{ color: '#d9d6ff' }}>({e.r}):</span> {e.f}
             </div>
           ))}
         </div>
@@ -175,26 +641,30 @@ function BotonAyudaIA({ texto, id }) {
 }
 
 // ============================================================================
-// DATOS: EJEMPLOS DE PROGRAMACIÓN III (FLUTTER BÁSICO E INTERMEDIO)
+// BANCOS BASE GESTIONADOS POR EL DOCENTE (EJEMPLOS Y QUESTS SIN IA)
+// El profesor puede agregar, editar y eliminar tanto Ejemplos como Quests en vivo.
 // ============================================================================
-const EJEMPLOS_PROGRAMACION_III = [
+const EJEMPLOS_BASE_DOCENTE = [
   {
     id: 'ej-01',
-    unidad: 'FLUTTER BÁSICO: FILAS, COLUMNAS Y EXPANDED',
-    titulo: '1. Evitar el desbordamiento visual (RenderFlex overflow) en un Row',
+    orden: 1,
+    nivel: 'Básico',
+    tiempoEstimado: '15 min',
+    unidad: 'Flutter Básico · Filas y Restricciones',
+    titulo: 'Evitar el desbordamiento visual (RenderFlex overflow) en un Row',
     contexto:
-      'En programación básica con Flutter, cuando le pides a una IA colocar un icono y un texto largo dentro de un Row, suele olvidar envolver el Text en un widget Expanded, provocando la franja amarilla y negra de error en pantalla.',
+      'Cuando se coloca un ícono junto a un texto dinámico largo dentro de un widget Row sin limitar su ancho, el texto sobrepasa el borde derecho de la pantalla.',
     codigoRiesgosoIA: `Row(
   children: [
     const Text('Materia: '),
-    // ERROR BÁSICO DE IA: Si el texto es largo, desborda la pantalla a la derecha
+    // Error común: el texto largo desborda la fila en pantallas móviles
     Text(nombreCompletoDeLaMateria),
   ],
 )`,
     codigoEticoAuditado: `Row(
   children: [
     const Text('Materia: '),
-    // SOLUCIÓN FLUTTER BÁSICO: Expanded adapta el texto al espacio disponible
+    // Solución correcta: Expanded adapta el texto al ancho restante
     Expanded(
       child: Text(
         nombreCompletoDeLaMateria,
@@ -203,24 +673,25 @@ const EJEMPLOS_PROGRAMACION_III = [
     ),
   ],
 )`,
-    preguntaGuia: '¿Qué widget básico de Flutter permite que un Text dentro de un Row tome únicamente el espacio restante sin desbordar la pantalla?',
+    preguntaGuia:
+      '¿Qué widget de Flutter permite que un Text dentro de un Row ocupe únicamente el espacio restante sin desbordar la pantalla?',
     opcionesGuia: [
       {
         id: 'a',
         texto: 'El widget Expanded (o Flexible), que ajusta el hijo al ancho disponible del Row.',
         esCorrecta: true,
-        retroalimentacion: 'Correcto. Expanded distribuye el espacio restante del Row y evita el error RenderFlex overflowed.'
+        retroalimentacion: 'Correcto. Expanded reparte el espacio restante del Row y evita el error RenderFlex overflowed.'
       },
       {
         id: 'b',
-        texto: 'Colocar tres widgets Row anidados sin límite de ancho.',
+        texto: 'Anidar tres widgets Row seguidos sin restricciones de ancho.',
         esCorrecta: false,
-        retroalimentacion: 'Incorrecto. Anidar Rows sin restricciones mantiene el mismo problema de desbordamiento.'
+        retroalimentacion: 'Incorrecto. Anidar Rows sin límite mantiene exactamente el mismo desbordamiento.'
       }
     ],
     bloquesDesordenados: [
       { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Crear el widget contenedor Row(children: [...]).' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Colocar el Text(nombreCompletoDeLaMateria) suelto sin límite de ancho.' },
+      { id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: '[INCORRECTO] Colocar Text(nombreCompletoDeLaMateria) suelto sin límite de ancho.' },
       { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Envolver el texto dinámico dentro de un widget Expanded.' },
       { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Configurar overflow: TextOverflow.ellipsis en el Text hijo.' }
     ],
@@ -233,40 +704,30 @@ const EJEMPLOS_PROGRAMACION_III = [
   },
   {
     id: 'ej-02',
-    unidad: 'FLUTTER BÁSICO: STATEFULWIDGET Y SETSTATE',
-    titulo: '2. Uso correcto de setState() e initState() sin bloquear build()',
+    orden: 2,
+    nivel: 'Básico',
+    tiempoEstimado: '20 min',
+    unidad: 'Ciclo de Vida · StatefulWidget',
+    titulo: 'Uso correcto de initState() y setState() sin bloquear build()',
     contexto:
-      'Al dar los primeros pasos con estados en Flutter, un error típico del código generado por IA es llamar a setState() directamente dentro de build(), causando que la pantalla se reconstruya en un bucle infinito.',
-    codigoRiesgosoIA: `class VistaContador extends StatefulWidget {
-  @override
-  State<VistaContador> createState() => _VistaContadorState();
-}
-
-class _VistaContadorState extends State<VistaContador> {
+      'Invocar setState() directamente dentro del método build() provoca que Flutter vuelva a ejecutar build() en un ciclo infinito.',
+    codigoRiesgosoIA: `class _VistaContadorState extends State<VistaContador> {
   int contador = 0;
 
   @override
   Widget build(BuildContext context) {
-    // ERROR DE IA: Llamar a setState() dentro de build() congela la app
-    setState(() {
-      contador = 10;
-    });
+    // Error grave: disparar setState() dentro de build() congela la interfaz
+    setState(() { contador = 10; });
     return Text('Valor: $contador');
   }
 }`,
-    codigoEticoAuditado: `class VistaContador extends StatefulWidget {
-  const VistaContador({super.key});
-  @override
-  State<VistaContador> createState() => _VistaContadorState();
-}
-
-class _VistaContadorState extends State<VistaContador> {
+    codigoEticoAuditado: `class _VistaContadorState extends State<VistaContador> {
   int _contador = 0;
 
   @override
   void initState() {
     super.initState();
-    _contador = 10; // Valor inicial asignado una sola vez
+    _contador = 10; // Inicialización única antes del primer renderizado
   }
 
   @override
@@ -278,83 +739,89 @@ class _VistaContadorState extends State<VistaContador> {
     opcionesGuia: [
       {
         id: 'a',
-        texto: 'Al declarar la variable o dentro del método initState(), que se ejecuta una única vez.',
+        texto: 'Al declarar la propiedad o dentro de initState(), que se ejecuta una única vez.',
         esCorrecta: true,
-        retroalimentacion: 'Correcto. initState() se ejecuta antes del primer build() y evita reconstrucciones infinitas.'
+        retroalimentacion: 'Exacto. initState() prepara el estado inicial sin provocar reconstrucciones infinitas.'
       },
       {
         id: 'b',
         texto: 'Llamando a setState() en la primera línea del método build().',
         esCorrecta: false,
-        retroalimentacion: 'Incorrecto. Llamar a setState() dentro de build() vuelve a disparar build() infinitamente.'
+        retroalimentacion: 'Incorrecto. Llamar a setState() dentro de build() congela el hilo de interfaz.'
       }
     ],
     bloquesDesordenados: [
       { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Sobrescribir @override void initState() y asignar _contador = 10.' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Ejecutar setState() directamente dentro del método build().' },
-      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Declarar la variable int _contador = 0; dentro de la clase State.' },
-      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Retornar el widget Text("Valor: $_contador") dentro de build().' }
+      { id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: '[INCORRECTO] Ejecutar setState() directamente dentro de build().' },
+      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Declarar int _contador = 0; dentro de la clase State.' },
+      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Retornar Text("Valor: $_contador") limpiamente en build().' }
     ],
     ordenCorrecto: ['b1', 'b2', 'b3'],
     corridaEnFrio: [
-      { paso: '1', entrada: 'Creación del StatefulWidget', estado: '_contador = 0', salida: 'Se inicializa la memoria del estado.' },
-      { paso: '2', entrada: 'Llamada a initState()', estado: '_contador = 10', salida: 'Se configura el valor inicial una sola vez.' },
-      { paso: '3', entrada: 'Ejecución de build()', estado: 'UI estable', salida: 'Muestra "Valor: 10" en pantalla.' }
+      { paso: '1', entrada: 'Creación del State', estado: '_contador = 0', salida: 'Se reserva memoria inicial del estado.' },
+      { paso: '2', entrada: 'Ejecución de initState()', estado: '_contador = 10', salida: 'Se asigna el valor inicial una sola vez.' },
+      { paso: '3', entrada: 'Ejecución de build()', estado: 'UI estable', salida: 'Se dibuja "Valor: 10" sin bucles.' }
     ]
   },
   {
     id: 'ej-03',
-    unidad: 'FLUTTER BÁSICO / INTERMEDIO: DART NULL SAFETY',
-    titulo: '3. Uso del operador (??) frente al abuso del operador nulo forzado (!)',
+    orden: 3,
+    nivel: 'Básico',
+    tiempoEstimado: '15 min',
+    unidad: 'Dart 3 · Sound Null Safety',
+    titulo: 'Lectura segura de mapas con (??) en lugar del operador forzado (!)',
     contexto:
-      'Para quitar rápido los avisos del compilador en Dart, las IAs suelen agregar el signo de exclamación (!). Si el dato de un usuario es null, la aplicación falla con pantalla roja.',
-    codigoRiesgosoIA: `Widget mostrarAlumno(Map<String, dynamic> datos) {
-  // RIESGO DE IA: Si 'seccion' viene null, el operador ! cierra la app
+      'Al leer campos opcionales de un Map o JSON, usar el operador (!) lanza una excepción inmediata si el dato llega nulo.',
+    codigoRiesgosoIA: `Widget mostrarSeccion(Map<String, dynamic> datos) {
+  // Error en ejecución si 'seccion' viene null
   final String seccion = datos['seccion']!;
   return Text('Sección: $seccion');
 }`,
-    codigoEticoAuditado: `Widget mostrarAlumno(Map<String, dynamic> datos) {
-  // SOLUCIÓN SEGURA: Valor por defecto con el operador ??
+    codigoEticoAuditado: `Widget mostrarSeccion(Map<String, dynamic> datos) {
+  // Lectura segura con casteo anulable y valor por defecto ??
   final String seccion = (datos['seccion'] as String?) ?? 'Por asignar';
   return Text('Sección: $seccion');
 }`,
-    preguntaGuia: '¿Qué operador de Dart permite mostrar un texto de respaldo cuando una variable puede ser null?',
+    preguntaGuia: '¿Qué operador de Dart entrega un valor de respaldo seguro cuando una expresión puede ser null?',
     opcionesGuia: [
       {
         id: 'a',
-        texto: 'El operador de coalescencia nula (??) acompañado de un tipo anulable (String?).',
+        texto: 'El operador de coalescencia nula (??) junto con tipos anulables (String?).',
         esCorrecta: true,
-        retroalimentacion: 'Exacto. Si el valor a la izquierda es null, Dart utiliza automáticamente el valor de respaldo a la derecha.'
+        retroalimentacion: 'Correcto. Si el lado izquierdo es null, Dart asigna automáticamente el texto de respaldo.'
       },
       {
         id: 'b',
-        texto: 'El operador (!) colocado al final de la variable.',
+        texto: 'El operador (!) colocado al final de cualquier mapa.',
         esCorrecta: false,
-        retroalimentacion: 'Incorrecto. El operador (!) lanza un error de ejecución si el dato llega vacío o nulo.'
+        retroalimentacion: 'Incorrecto. El operador (!) produce "Null check operator used on a null value" si el valor es nulo.'
       }
     ],
     bloquesDesordenados: [
-      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Recibir el mapa Map<String, dynamic> datos en la función.' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Forzar la lectura con datos["seccion"]! sin validar.' },
-      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Leer el campo como tipo anulable (datos["seccion"] as String?).' },
-      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Aplicar el respaldo ?? "Por asignar" y mostrarlo en el widget Text.' }
+      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Recibir Map<String, dynamic> datos en la función.' },
+      { id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: '[INCORRECTO] Forzar datos["seccion"]! sin comprobar nulidad.' },
+      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Convertir el campo como tipo anulable (datos["seccion"] as String?).' },
+      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Aplicar ?? "Por asignar" y mostrar el resultado en Text.' }
     ],
     ordenCorrecto: ['b1', 'b2', 'b3'],
     corridaEnFrio: [
-      { paso: '1', entrada: 'datos = {"seccion": null}', estado: 'Lectura del mapa', salida: 'El campo "seccion" se detecta como null.' },
-      { paso: '2', entrada: 'Evaluación de ??', estado: 'null ?? "Por asignar"', salida: 'La variable toma el texto "Por asignar".' },
-      { paso: '3', entrada: 'Retorno del Text', estado: 'Widget seguro', salida: 'Muestra "Sección: Por asignar" sin errores.' }
+      { paso: '1', entrada: 'datos = {"seccion": null}', estado: 'Lectura de clave', salida: 'El casteo as String? evalúa a null.' },
+      { paso: '2', entrada: 'Operador ??', estado: 'null ?? "Por asignar"', salida: 'La variable recibe "Por asignar".' },
+      { paso: '3', entrada: 'Renderizado Text', estado: 'Sin excepciones', salida: 'Muestra "Sección: Por asignar".' }
     ]
   },
   {
     id: 'ej-04',
-    unidad: 'FLUTTER INTERMEDIO: FORMULARIOS Y CONTROLADORES',
-    titulo: '4. Captura de texto con TextEditingController y limpieza en dispose()',
+    orden: 4,
+    nivel: 'Intermedio',
+    tiempoEstimado: '20 min',
+    unidad: 'Formularios · Gestión de Memoria',
+    titulo: 'Liberación de TextEditingController en el método dispose()',
     contexto:
-      'En programación intermedia con Flutter usamos TextEditingController para leer lo que el estudiante escribe en un TextField. La IA suele olvidar liberarlo en dispose(), dejando memoria ocupada al cambiar de pantalla.',
+      'Todo TextEditingController instanciado en un StatefulWidget debe liberarse en dispose() para evitar fugas de memoria al cerrar la vista.',
     codigoRiesgosoIA: `class _LoginVistaState extends State<LoginVista> {
   final correoCtrl = TextEditingController();
-  // FALTA dispose(): el controlador queda activo en memoria RAM
+  // Falta dispose(): el controlador permanece en RAM al salir
   @override
   Widget build(BuildContext context) {
     return TextField(controller: correoCtrl);
@@ -365,7 +832,7 @@ class _VistaContadorState extends State<VistaContador> {
 
   @override
   void dispose() {
-    _correoCtrl.dispose(); // Libera el controlador al salir de la pantalla
+    _correoCtrl.dispose();
     super.dispose();
   }
 
@@ -374,525 +841,324 @@ class _VistaContadorState extends State<VistaContador> {
     return TextField(controller: _correoCtrl);
   }
 }`,
-    preguntaGuia: '¿Qué método del ciclo de vida de un StatefulWidget debe usarse para cerrar un TextEditingController?',
+    preguntaGuia: '¿Qué método del ciclo de vida debe sobrescribirse para liberar un TextEditingController?',
     opcionesGuia: [
       {
         id: 'a',
         texto: 'El método dispose(), llamando a _correoCtrl.dispose() antes de super.dispose().',
         esCorrecta: true,
-        retroalimentacion: 'Correcto. Así liberas la memoria del controlador cuando el usuario cierra esa pantalla.'
+        retroalimentacion: 'Correcto. Así liberas los recursos nativos del controlador al desmontar la pantalla.'
       },
       {
         id: 'b',
         texto: 'El método build(), creando un controlador nuevo en cada redibujado.',
         esCorrecta: false,
-        retroalimentacion: 'Incorrecto. Crear el controlador en build() borra el texto que el usuario va escribiendo.'
+        retroalimentacion: 'Incorrecto. Instanciarlo en build() reinicia el campo de texto constantemente.'
       }
     ],
     bloquesDesordenados: [
       { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Declarar final _correoCtrl = TextEditingController(); en la clase State.' },
-      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Asignar controller: _correoCtrl dentro del widget TextField.' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Omitir el método dispose() al finalizar la clase State.' },
+      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Vincular controller: _correoCtrl en el widget TextField.' },
+      { id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: '[INCORRECTO] Omitir dispose() dejando el listener activo en memoria.' },
       { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Sobrescribir @override void dispose() invocando _correoCtrl.dispose().' }
     ],
     ordenCorrecto: ['b1', 'b2', 'b3'],
     corridaEnFrio: [
-      { paso: '1', entrada: 'Apertura de pantalla', estado: '_correoCtrl en RAM', salida: 'El TextField captura el correo escrito.' },
-      { paso: '2', entrada: 'Usuario sale de la vista', estado: 'Se dispara dispose()', salida: 'Se ejecuta _correoCtrl.dispose().' },
-      { paso: '3', entrada: 'Destrucción del widget', estado: 'Memoria limpia', salida: 'La app mantiene un rendimiento óptimo.' }
+      { paso: '1', entrada: 'Apertura de vista', estado: '_correoCtrl activo', salida: 'El TextField escucha la entrada del teclado.' },
+      { paso: '2', entrada: 'Navegación atrás', estado: 'Se invoca dispose()', salida: 'Se cierra _correoCtrl sin dejar fugas.' },
+      { paso: '3', entrada: ' Árbol desmontado', estado: 'RAM liberada', salida: 'La aplicación conserva fluidez.' }
     ]
   },
   {
     id: 'ej-05',
-    unidad: 'FLUTTER INTERMEDIO: LISTAS Y BASE DE DATOS LOCAL BÁSICA',
-    titulo: '5. Consulta básica segura en sqflite mostrada en un ListView.builder',
+    orden: 5,
+    nivel: 'Intermedio',
+    tiempoEstimado: '25 min',
+    unidad: 'Bases de Datos · Consultas Seguras',
+    titulo: 'Consultas SQL parametrizadas con whereArgs en sqflite',
     contexto:
-      'Al conectar una lista intermedia de Flutter con una tabla local en sqflite, la IA suele concatenar variables con "$" en SQL en lugar de usar parámetros seguros con whereArgs.',
-    codigoRiesgosoIA: `Future<List<Map<String, dynamic>>> buscarAlumno(String cedula) async {
-  // RIESGO DE IA: Concatenar la variable directamente en el texto SQL
-  return await db.rawQuery(
-    "SELECT * FROM alumnos WHERE cedula = '$cedula'"
-  );
+      'Concatenar entradas del usuario directamente con "$" dentro de una sentencia SQL abre la puerta a errores por comillas e inyección SQL.',
+    codigoRiesgosoIA: `Future<List<Map<String, dynamic>>> buscarPorCedula(Database db, String cedula) {
+  // Vulnerable a inyección SQL si 'cedula' contiene comillas u operadores
+  return db.rawQuery("SELECT * FROM estudiantes WHERE cedula = '$cedula'");
 }`,
-    codigoEticoAuditado: `Future<List<Map<String, dynamic>>> buscarAlumno(String cedula) async {
-  // PRÁCTICA INTERMEDIA SEGURA: Uso de ? y whereArgs
-  return await db.query(
-    'alumnos',
+    codigoEticoAuditado: `Future<List<Map<String, dynamic>>> buscarPorCedula(Database db, String cedula) {
+  // Consulta parametrizada segura con marcador ? y whereArgs
+  return db.query(
+    'estudiantes',
     where: 'cedula = ?',
-    whereArgs: [cedula.trim()],
+    whereArgs: [cedula],
   );
 }`,
-    preguntaGuia: '¿Cómo se filtra un registro de forma básica y segura en sqflite desde Flutter?',
+    preguntaGuia: '¿Cómo se filtran registros de forma segura en sqflite evitando inyección SQL?',
     opcionesGuia: [
       {
         id: 'a',
-        texto: 'Usando db.query() con el marcador "?" en where y pasando el valor en la lista whereArgs.',
+        texto: 'Usando marcadores "?" en la cláusula where y pasando los valores en whereArgs.',
         esCorrecta: true,
-        retroalimentacion: 'Correcto. whereArgs separa el dato ingresado por el usuario de la instrucción SQL.'
+        retroalimentacion: 'Excelente. El motor SQLite escapa y separa los datos de la instrucción SQL.'
       },
       {
         id: 'b',
-        texto: 'Uniendo la variable con el signo $ dentro de las comillas de rawQuery.',
+        texto: 'Concatenando el texto del TextField directamente dentro de rawQuery con $.',
         esCorrecta: false,
-        retroalimentacion: 'Incorrecto. La concatenación directa falla si el texto incluye comillas y es vulnerable a inyección SQL.'
+        retroalimentacion: 'Incorrecto. La interpolación directa permite alterar la lógica de la consulta.'
       }
     ],
     bloquesDesordenados: [
-      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Limpiar espacios del texto ingresado con cedula.trim().' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Concatenar rawQuery("SELECT * FROM alumnos WHERE cedula = \'$cedula\'").' },
-      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Ejecutar await db.query("alumnos", where: "cedula = ?", whereArgs: [cedula.trim()]).' },
-      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Mostrar la lista resultante en pantalla mediante un ListView.builder.' }
+      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Invocar db.query("estudiantes", ...) sobre la instancia de base de datos.' },
+      { id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: '[INCORRECTO] Concatenar variables del usuario con $ dentro de rawQuery.' },
+      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Definir la condición parametrizada where: "cedula = ?".' },
+      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Enviar los parámetros separados en la lista whereArgs: [cedula].' }
     ],
     ordenCorrecto: ['b1', 'b2', 'b3'],
     corridaEnFrio: [
-      { paso: '1', entrada: 'cedula = "V-29500100"', estado: 'Texto limpio', salida: 'Se prepara la consulta hacia la tabla alumnos.' },
-      { paso: '2', entrada: 'where: "cedula = ?"', estado: 'whereArgs: ["V-29500100"]', salida: 'SQLite filtra el registro de forma segura.' },
-      { paso: '3', entrada: 'ListView.builder', estado: '1 ítem renderizado', salida: 'Se muestra el ListTile con el nombre del estudiante.' }
+      { paso: '1', entrada: 'cedula = "V-29.412.880"', estado: 'Preparación SQL', salida: 'SQLite compila SELECT ... WHERE cedula = ?.' },
+      { paso: '2', entrada: ' enlace whereArgs', estado: 'Parámetro escapado', salida: 'El valor se vincula como literal puro.' },
+      { paso: '3', entrada: 'Retorno de filas', estado: 'Consulta segura', salida: 'Devuelve únicamente el registro coincidente.' }
     ]
   }
 ];
 
-// Banco de rotación IA cada 24h para Ejemplos (Nivel Básico e Intermedio de Flutter)
-const POOL_NUEVOS_EJEMPLOS_IA = [
+const QUESTS_BASE_DOCENTE = [
   {
-    unidad: 'FLUTTER INTERMEDIO (ROTACIÓN IA 24H): LISTVIEW.BUILDER',
-    titulo: 'Nuevo Caso IA: ListView.builder frente a Column con .map() para listas',
-    contexto:
-      'El Agente IA actualizó este ejemplo intermedio: para mostrar una lista de elementos en Flutter, la IA suele poner un Column con .map().toList(), lo que desborda la pantalla cuando hay más de 15 elementos.',
-    codigoRiesgosoIA: `// ERROR DE IA: Column no tiene scroll por defecto y desborda la pantalla
-Column(
-  children: tareas.map((t) => ListTile(title: Text(t))).toList(),
+    id: 'quest-doc-01',
+    orden: 1,
+    nivel: 'Básico · Widgets y Espaciado',
+    puntos: 150,
+    titulo: 'Separación eficiente entre widgets con SizedBox',
+    escenario:
+      'Necesitas agregar 16 píxeles de separación vertical entre un título y un botón dentro de un Column sin decoración ni color.',
+    codigoInspeccion: `Column(
+  children: [
+    const Text('Programación III'),
+    Container(height: 16), // Regla de estilo: sized_box_for_whitespace
+    ElevatedButton(onPressed: () {}, child: const Text('Continuar')),
+  ],
 )`,
-    codigoEticoAuditado: `// SOLUCIÓN INTERMEDIA: ListView.builder permite scroll y recicla memoria
-ListView.builder(
-  itemCount: tareas.length,
-  itemBuilder: (context, index) {
-    return ListTile(
-      title: Text(tareas[index]),
-    );
+    pista: 'Existe un widget ligero con constructor const diseñado específicamente para cajas de espacio fijo.',
+    pregunta: '¿Por qué widget recomienda reemplazarlo la guía oficial de estilo de Flutter?',
+    opciones: [
+      { id: 'a', texto: 'const SizedBox(height: 16)', correcta: true },
+      { id: 'b', texto: 'Scaffold(body: Container(height: 16))', correcta: false },
+      { id: 'c', texto: 'ListView(children: [Container(height: 16)])', correcta: false }
+    ],
+    explicacion:
+      '¡Correcto (+150 pts)! const SizedBox(height: 16) es más ligero e inmutable que un Container vacío.'
   },
-)`,
-    preguntaGuia: '¿Por qué debe usarse ListView.builder en lugar de un Column cuando mostramos listas dinámicas en Flutter?',
-    opcionesGuia: [
+  {
+    id: 'quest-doc-02',
+    orden: 2,
+    nivel: 'Básico · Formularios en Flutter',
+    puntos: 150,
+    titulo: 'Validación segura de entradas con Form y GlobalKey<FormState>',
+    escenario:
+      'Definiste la función validator en cada TextFormField, pero al presionar el botón Guardar necesitas comprobar que todos los campos sean válidos antes de enviar.',
+    codigoInspeccion: `final _formKey = GlobalKey<FormState>();
+// Dentro del onPressed del botón Guardar:
+// ¿Cómo verificas que todos los campos cumplen sus reglas?`,
+    pista: 'Accede a currentState del GlobalKey y ejecuta su método booleano de validación.',
+    pregunta: '¿Cuál es la condición correcta antes de procesar los datos del formulario?',
+    opciones: [
+      { id: 'a', texto: 'Llamar a _formKey.dispose() antes de leer los campos.', correcta: false },
+      { id: 'b', texto: 'if (_formKey.currentState?.validate() ?? false) { ... }', correcta: true },
+      { id: 'c', texto: 'Eliminar el widget Form padre para que valide automático.', correcta: false }
+    ],
+    explicacion:
+      '¡Excelente (+150 pts)! _formKey.currentState?.validate() ejecuta todos los validadores y retorna true solo si todos aprueban.'
+  },
+  {
+    id: 'quest-doc-03',
+    orden: 3,
+    nivel: 'Intermedio · Listas y Rendimiento',
+    puntos: 150,
+    titulo: 'Renderizado eficiente de colecciones largas con ListView.builder',
+    escenario:
+      'Debes mostrar en pantalla una lista de 120 estudiantes provenientes de la base de datos asegurando desplazamiento fluido y bajo consumo de RAM.',
+    codigoInspeccion: `// Tienes: final List<Estudiante> alumnos; (120 registros)
+// Si usas Column(children: alumnos.map(...).toList()) desborda la pantalla.`,
+    pista: 'Utiliza el constructor con scroll perezoso que solo instancia los elementos visibles en el viewport.',
+    pregunta: '¿Qué estructura es la adecuada para renderizar esta lista en Flutter?',
+    opciones: [
+      { id: 'a', texto: 'Repetir 120 widgets Row estáticos dentro de un Stack.', correcta: false },
+      { id: 'b', texto: ' envolver el Column en un widget Icon.', correcta: false },
+      { id: 'c', texto: 'Usar ListView.builder con itemCount e itemBuilder.', correcta: true }
+    ],
+    explicacion:
+      '¡Muy bien (+150 pts)! ListView.builder recicla los elementos conforme el usuario hace scroll y evita desbordamientos.'
+  },
+  {
+    id: 'quest-doc-04',
+    orden: 4,
+    nivel: 'Bases de Datos · SQLite Seguro',
+    puntos: 150,
+    titulo: 'Prevención de inyección SQL en consultas locales con sqflite',
+    escenario:
+      'Al consultar las calificaciones de un estudiante por correo electrónico en SQLite, debes asegurarte de parametrizar el valor recibido.',
+    codigoInspeccion: `// Consulta insegura:
+// await db.rawQuery("SELECT * FROM notas WHERE correo = '$correoInput'");`,
+    pista: 'Combina el marcador de posición "?" con la propiedad whereArgs de db.query.',
+    pregunta: '¿Cuál de las siguientes instrucciones realiza la consulta de forma segura?',
+    opciones: [
       {
         id: 'a',
-        texto: 'Porque habilita el desplazamiento (scroll) automático y construye solo los ítems visibles en pantalla.',
-        esCorrecta: true,
-        retroalimentacion: 'Exacto. ListView.builder evita el desbordamiento vertical y ahorra memoria RAM.'
+        texto: "await db.query('notas', where: 'correo = ?', whereArgs: [correoInput]);",
+        correcta: true
       },
       {
         id: 'b',
-        texto: 'Porque Column solo acepta widgets de tipo Icon.',
-        esCorrecta: false,
-        retroalimentacion: 'Incorrecto. Column acepta cualquier widget, pero no tiene desplazamiento ni reciclaje de elementos.'
-      }
-    ],
-    bloquesDesordenados: [
-      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Colocar el widget ListView.builder indicando itemCount: tareas.length.' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Meter todos los elementos de golpe dentro de un Column.' },
-      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Definir la función itemBuilder: (context, index).' },
-      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Retornar un ListTile con Text(tareas[index]) para cada posición.' }
-    ],
-    ordenCorrecto: ['b1', 'b2', 'b3'],
-    corridaEnFrio: [
-      { paso: '1', entrada: 'Lista con 40 tareas', estado: 'itemCount = 40', salida: 'ListView calcula la barra de desplazamiento.' },
-      { paso: '2', entrada: 'Dibujado inicial', estado: 'Índices 0 al 7 en pantalla', salida: 'Solo crea los 8 ListTile visibles.' },
-      { paso: '3', entrada: 'Usuario hace scroll', estado: '60 FPS constantes', salida: 'Se muestran las demás tareas sin error de espacio.' }
-    ]
-  },
-  {
-    unidad: 'FLUTTER INTERMEDIO (ROTACIÓN IA 24H): NAVEGACIÓN Y MOUNTED',
-    titulo: 'Nuevo Caso IA: Navegación segura con Navigator.pop tras guardar datos',
-    contexto:
-      'En programación intermedia de Flutter, al guardar un formulario con await y regresar a la pantalla anterior con Navigator.pop(context), la IA suele omitir la verificación if (!mounted) return;.',
-    codigoRiesgosoIA: `Future<void> guardarNota() async {
-  await Future.delayed(const Duration(seconds: 1));
-  // RIESGO IA: Usar context después de un await sin comprobar mounted
-  Navigator.of(context).pop();
-}`,
-    codigoEticoAuditado: `Future<void> guardarNota() async {
-  await Future.delayed(const Duration(seconds: 1));
-  if (!mounted) return; // Verifica que la pantalla sigue activa
-  Navigator.of(context).pop();
-}`,
-    preguntaGuia: '¿Para qué sirve colocar "if (!mounted) return;" justo después de una línea con await en Flutter?',
-    opcionesGuia: [
-      {
-        id: 'a',
-        texto: 'Para confirmar que el widget sigue en pantalla antes de usar su BuildContext para navegar o mostrar alertas.',
-        esCorrecta: true,
-        retroalimentacion: 'Correcto. Así evitas errores si el usuario presionó el botón atrás mientras se guardaban los datos.'
+        texto: "await db.rawQuery('SELECT * FROM notas WHERE correo = ' + correoInput);",
+        correcta: false
       },
       {
-        id: 'b',
-        texto: 'Para reiniciar todos los campos de texto del formulario a vacío.',
-        esCorrecta: false,
-        retroalimentacion: 'Incorrecto. mounted únicamente verifica si el State permanece montado en el árbol de widgets.'
+        id: 'c',
+        texto: 'Guardar la sentencia SQL sin ejecutar dentro de un Text.',
+        correcta: false
       }
     ],
-    bloquesDesordenados: [
-      { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Esperar el guardado asíncrono con await Future.delayed(...).' },
-      { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Validar inmediatamente: if (!mounted) return;' },
-      { id: 'b_trampa', etiqueta: 'TRAMPA IA', fragmento: '[RIESGO_IA] Llamar a Navigator.of(context).pop() sin comprobar si la vista sigue activa.' },
-      { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Cerrar la pantalla de forma segura con Navigator.of(context).pop().' }
-    ],
-    ordenCorrecto: ['b1', 'b2', 'b3'],
-    corridaEnFrio: [
-      { paso: '1', entrada: 'Clic en botón Guardar', estado: 'Ejecutando await', salida: 'Espera 1 segundo mientras procesa el dato.' },
-      { paso: '2', entrada: 'Chequeo if (!mounted)', estado: 'mounted == true', salida: 'Se confirma que la pantalla sigue abierta.' },
-      { paso: '3', entrada: 'Navigator.of(context).pop()', estado: 'Retorno limpio', salida: 'Vuelve al menú anterior sin advertencias.' }
-    ]
+    explicacion:
+      '¡Correcto (+150 pts)! Usar "?" junto con whereArgs separa la instrucción SQL de los datos ingresados por el usuario.'
   }
 ];
 
-// ============================================================================
-// QUESTS INCREMENTALES: SEMANA 1 = FLUTTER BÁSICO (150 PTS C/U — 3 OPCIONES A/B/C CON RESPUESTA ALEATORIA)
-// ============================================================================
-const QUESTS_PROGRAMACION_III = [
+const TEMATICAS_FORO = [
   {
-    id: 'q-s1-01',
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — DISEÑO CON ROW Y EXPANDED',
-    puntos: 150,
-    titulo: 'Misión Básica 01: El texto que se sale de la pantalla en un Row generado por IA',
-    escenario:
-      'En la primera semana de Flutter básico, la IA colocó una etiqueta y una descripción larga dentro de un Row. Al probarlo aparece la franja amarilla y negra "RenderFlex overflowed by 64 pixels on the right".',
-    codigoInspeccion: `Row(
-  children: [
-    const Text('Nota: '),
-    Text(descripcionLargaDeLaActividad), // Se desborda a la derecha
-  ],
-)`,
-    pista: 'En Flutter básico, un Text dentro de un Row necesita que le indiquen que ocupe solo el ancho restante.',
-    pregunta: '¿Qué widget básico soluciona este desbordamiento dentro del Row?',
-    opciones: [
-      { id: 'a', texto: 'Cambiar el widget Text por otro widget Row vacío sin hijos.', correcta: false },
-      { id: 'b', texto: 'Envolver el Text(descripcionLargaDeLaActividad) dentro de un widget Expanded.', correcta: true },
-      { id: 'c', texto: 'Agregar el operador (!) al final de la variable descripcionLargaDeLaActividad.', correcta: false }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! Expanded obliga al widget Text a adaptarse al ancho disponible dentro del Row.'
+    id: 'estructura_prompts',
+    numero: '01',
+    titulo: 'Arquitectura y Widgets en Flutter',
+    descripcion: 'Dudas sobre diseño de pantallas, Row, Column, Expanded y organización de proyectos.'
   },
   {
-    id: 'q-s1-02',
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — DART NULL SAFETY INICIAL (?? vs !)',
-    puntos: 150,
-    titulo: 'Misión Básica 02: Pantalla roja por abuso del operador (!) en Dart básico',
-    escenario:
-      'Al mostrar el teléfono opcional de un alumno desde un Map básico, la IA puso el signo (!). Cuando un alumno no tiene teléfono registrado, la aplicación se cierra.',
-    codigoInspeccion: `final String telefono = alumnoMapa['telefono']!; // Falla si es null`,
-    pista: 'En Dart básico, el operador ?? permite definir un texto por defecto cuando el dato es null.',
-    pregunta: '¿Cómo reemplazas el operador (!) de forma básica y segura?',
-    opciones: [
-      { id: 'a', texto: "final String telefono = alumnoMapa['telefono']!!;", correcta: false },
-      { id: 'b', texto: 'final int telefono = true;', correcta: false },
-      { id: 'c', texto: "final String telefono = (alumnoMapa['telefono'] as String?) ?? 'Sin teléfono';", correcta: true }
-    ],
-    explicacion: '¡Exacto (+150 PTS)! Con el operador ?? asignas un valor por defecto limpio si el dato viene nulo.'
+    id: 'ia_tareas_especificas',
+    numero: '02',
+    titulo: 'Estado y Ciclo de Vida',
+    descripcion: 'Consultas sobre StatefulWidget, initState(), setState(), formularios y dispose().'
   },
   {
-    id: 'q-s1-03',
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — WIDGETS ESTÁTICOS Y CONST',
-    puntos: 150,
-    titulo: 'Misión Básica 03: Optimización de widgets fijos en un encabezado con const',
-    escenario:
-      'Al generar un encabezado fijo en Flutter básico, la IA omitió el modificador const en los widgets Text e Icon estáticos, provocando reconstrucciones innecesarias.',
-    codigoInspeccion: `Column(
-  children: [
-    Text('Universidad de Margarita'), // Widget estático sin const
-    Icon(Icons.school),
-  ],
-)`,
-    pista: 'En Flutter básico, los widgets cuyos parámetros no cambian en tiempo de ejecución deben declararse como constantes en tiempo de compilación.',
-    pregunta: '¿Qué palabra clave optimiza estos widgets fijos en Flutter?',
-    opciones: [
-      { id: 'a', texto: 'Agregar el modificador const antes de Text e Icon (o de la lista si todos son constantes).', correcta: true },
-      { id: 'b', texto: 'Envolver cada Text estático en un StatefulWidget separado.', correcta: false },
-      { id: 'c', texto: 'Borrar el widget Column y dejar los Text fuera del método build().', correcta: false }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! El uso de const permite que Flutter reutilice la misma instancia en memoria sin redibujarla.'
+    id: 'errores_ia',
+    numero: '03',
+    titulo: 'Depuración y Null Safety en Dart',
+    descripcion: 'Solución colaborativa a errores de compilación, tipos anulables y asincronía.'
   },
   {
-    id: 'q-s1-04',
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — ESTRUCTURA BASE CON SCAFFOLD Y APPBAR',
-    puntos: 150,
-    titulo: 'Misión Básica 04: Texto con doble subrayado amarillo por omitir Scaffold',
-    escenario:
-      'Un estudiante pidió a la IA su primera pantalla en Flutter. La IA colocó un widget Text directo en home de MaterialApp sin Scaffold, viéndose con fondo negro y líneas amarillas debajo.',
-    codigoInspeccion: `MaterialApp(
-  home: Text('Bienvenido a CompAprende UNIMAR'), // Falta el lienzo Material
-)`,
-    pista: 'En Flutter básico, toda pantalla de Material Design necesita el widget contenedor que provee appBar y body.',
-    pregunta: '¿Qué widget básico proporciona la estructura visual estándar de una página en Flutter?',
-    opciones: [
-      { id: 'a', texto: 'Colocar diez widgets Text seguidos sin ningún contenedor padre.', correcta: false },
-      { id: 'b', texto: 'Envolver la vista en un widget Scaffold(appBar: AppBar(...), body: Center(child: Text(...))).', correcta: true },
-      { id: 'c', texto: 'Eliminar MaterialApp y retornar null en el método build().', correcta: false }
-    ],
-    explicacion: '¡Muy bien (+150 PTS)! Scaffold provee el lienzo Material Design estándar, tema tipográfico y barra superior AppBar.'
+    id: 'forma_usarlas',
+    numero: '04',
+    titulo: 'Bases de Datos y SQLite',
+    descripcion: 'Modelado relacional, consultas parametrizadas con whereArgs y persistencia.'
   }
 ];
 
-// Banco incremental por semanas (Semana 1 = Básico, Semana 2 = Estado/Formularios, Semana 3 = Listas/Async, Semana 4 = BD/sqflite)
-const POOL_NUEVAS_QUESTS_IA = [
-  {
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — ESPACIADO CON SIZEDBOX Y PADDING',
-    puntos: 150,
-    titulo: 'Misión Básica: Separación limpia de elementos dentro de un Column',
-    escenario:
-      'Para separar dos textos verticalmente en un Column básico, la IA colocó varios Text("") vacíos en vez de usar un widget de separación con altura definida.',
-    codigoInspeccion: `Column(
+const MENSAJES_INICIALES_FORO: Record<string, any[]> = {
+  estructura_prompts: [
+    {
+      id: 'm-101',
+      autor: 'Carlos Mendoza',
+      rol: 'Estudiante de Programación III',
+      hora: '10:15 AM',
+      esPropio: false,
+      mensaje:
+        'Compañeros, recuerden siempre envolver los Text dinámicos con Expanded dentro de un Row para evitar el clásico error de RenderFlex overflow.',
+      codigo: `Row(
   children: [
-    const Text('Título Principal'),
-    const Text(''), const Text(''), // Mala práctica de espaciado
-    const Text('Subtítulo de la práctica'),
+    const Icon(Icons.book_outlined),
+    const SizedBox(width: 8),
+    Expanded(child: Text(tituloMateria, overflow: TextOverflow.ellipsis)),
   ],
 )`,
-    pista: 'En Flutter básico existe un widget ligero cuya función es definir un alto (height) o ancho (width) fijo.',
-    pregunta: '¿Qué widget básico es el estándar en Flutter para dejar un espacio vertical fijo?',
-    opciones: [
-      { id: 'a', texto: 'Insertar veinte widgets Text vacíos dentro del Column.', correcta: false },
-      { id: 'b', texto: 'Anidar cinco MaterialApp distintos dentro de la misma columna.', correcta: false },
-      { id: 'c', texto: 'Usar const SizedBox(height: 12) (o envolver el widget en un Padding con EdgeInsets).', correcta: true }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! SizedBox(height: ...) y Padding son la forma limpia y eficiente de definir márgenes en Flutter básico.'
-  },
-  {
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — ALINEACIÓN EN COLUMN Y ROW',
-    puntos: 150,
-    titulo: 'Misión Básica: Centrar widgets hijos en el eje principal de un Column',
-    escenario:
-      'En una portada básica, el estudiante pidió centrar verticalmente dos textos en un Column, pero la IA inventó la propiedad CSS "justifyContent" que no existe en Flutter.',
-    codigoInspeccion: `Column(
-  justifyContent: 'center', // ERROR DE IA: propiedad inexistente en Flutter
-  children: const [Text('CompAprende'), Text('UNIMAR')],
-)`,
-    pista: 'En Flutter básico, el eje principal de un Column o Row se configura con mainAxisAlignment.',
-    pregunta: '¿Qué propiedad real de Column centra sus hijos verticalmente?',
-    opciones: [
-      { id: 'a', texto: 'Escribir style: "display: flex" dentro del Column.', correcta: false },
-      { id: 'b', texto: 'Configurar mainAxisAlignment: MainAxisAlignment.center en el widget Column.', correcta: true },
-      { id: 'c', texto: 'Pasar un número negativo en la lista children del Column.', correcta: false }
-    ],
-    explicacion: '¡Exacto (+150 PTS)! En Flutter básico se utiliza mainAxisAlignment: MainAxisAlignment.center.'
-  },
-  {
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — INTERPOLACIÓN DE VARIABLES EN DART',
-    puntos: 150,
-    titulo: 'Misión Básica: Mostrar una variable entera int dentro de un widget Text',
-    escenario:
-      'Al mostrar el puntaje en un Text básico, la IA pasó la variable int directamente sin convertirla a String, generando un error de compilación en Dart.',
-    codigoInspeccion: `final int puntos = 150;
-// ERROR DE TIPOS EN DART: Text recibe un String, no un int
-return Text(puntos);`,
-    pista: 'En Dart básico puedes interpolar variables dentro de comillas con el símbolo $.',
-    pregunta: '¿Cómo se muestra correctamente el entero puntos dentro del widget Text?',
-    opciones: [
-      { id: 'a', texto: "Usar interpolación de cadenas: Text('Puntos: $puntos') o Text(puntos.toString()).", correcta: true },
-      { id: 'b', texto: 'Forzar el entero con el signo de exclamación: Text(puntos!).', correcta: false },
-      { id: 'c', texto: 'Declarar el widget Text como una variable booleana.', correcta: false }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! En Dart básico, "$puntos" o puntos.toString() convierte el entero en un String válido.'
-  },
-  {
-    semanaIncremental: 1,
-    nivel: 'SEMANA 1 (FLUTTER BÁSICO) — CONTAINER Y BOXDECORATION',
-    puntos: 150,
-    titulo: 'Misión Básica: Conflicto entre color directo y BoxDecoration en Container',
-    escenario:
-      'Para redondear bordes en un Container básico, la IA puso color afuera y decoration adentro al mismo tiempo, causando un error de aserción en Flutter.',
-    codigoInspeccion: `Container(
-  color: Colors.blue, // Error: no usar color fuera si existe decoration
-  decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
-  child: const Text('Tarjeta Básica'),
-)`,
-    pista: 'Cuando un Container define decoration: BoxDecoration(...), el color debe ir adentro del BoxDecoration.',
-    pregunta: '¿Cómo se corrige este error básico de Container en Flutter?',
-    opciones: [
-      { id: 'a', texto: 'Duplicar la propiedad color: Colors.blue fuera del BoxDecoration.', correcta: false },
-      { id: 'b', texto: 'Eliminar la propiedad child del Container.', correcta: false },
-      { id: 'c', texto: 'Mover la propiedad color: Colors.blue hacia adentro de BoxDecoration(...).', correcta: true }
-    ],
-    explicacion: '¡Muy bien (+150 PTS)! En Flutter básico, cuando usas BoxDecoration, el color siempre se declara dentro de BoxDecoration.'
-  },
-  {
-    semanaIncremental: 2,
-    nivel: 'SEMANA 2 (FLUTTER BÁSICO-INTERMEDIO) — STATEFULWIDGET Y SETSTATE',
-    puntos: 150,
-    titulo: 'Misión Semana 2: Reconstrucción infinita dentro de build() sugerida por IA',
-    escenario:
-      'Un estudiante pidió a la IA inicializar un contador en 1 al abrir la pantalla, pero la IA colocó setState() directamente dentro del método build(), bloqueando la aplicación.',
-    codigoInspeccion: `@override
-Widget build(BuildContext context) {
-  setState(() {
-    contador = 1; // Error: dispara build() sin parar
-  });
-  return Text('Intentos: $contador');
+      notaAdministrada: 'Recomendación verificada para las entregas de interfaces responsivas.',
+      respuestas: [
+        {
+          id: 'r-101',
+          autor: 'Mariana Gómez',
+          hora: '10:22 AM',
+          texto: 'Excelente aporte. También funciona genial combinarlo con maxLines: 2.',
+          codigo: ''
+        }
+      ]
+    }
+  ],
+  ia_tareas_especificas: [
+    {
+      id: 'm-201',
+      autor: 'Luis Rodríguez',
+      rol: 'Estudiante de Programación III',
+      hora: '11:05 AM',
+      esPropio: false,
+      mensaje:
+        'Para validar todos los TextFormField de una sola vez, recuerden asociar un GlobalKey<FormState> al widget Form padre.',
+      codigo: `if (_formKey.currentState?.validate() ?? false) {
+  guardarRegistro();
 }`,
-    pista: 'Recuerda qué método del StatefulWidget se ejecuta una sola vez antes de dibujar la interfaz.',
-    pregunta: '¿Cómo debe corregirse este código en un StatefulWidget?',
-    opciones: [
-      { id: 'a', texto: 'Llamar a setState() dos veces seguidas dentro de build().', correcta: false },
-      { id: 'b', texto: 'Quitar el setState() de build() e inicializar la variable en su declaración o en initState().', correcta: true },
-      { id: 'c', texto: 'Eliminar el método build() de la clase State.', correcta: false }
-    ],
-    explicacion: '¡Muy bien (+150 PTS)! El método build() solo debe retornar widgets, nunca modificar el estado con setState().'
-  },
-  {
-    semanaIncremental: 2,
-    nivel: 'SEMANA 2 (FLUTTER BÁSICO-INTERMEDIO) — FORMULARIOS Y CONTROLADORES',
-    puntos: 150,
-    titulo: 'Misión Semana 2: Limpieza de TextEditingController omitida por la IA',
-    escenario:
-      'En un ejercicio de formulario con TextField, la IA creó un TextEditingController para leer el nombre del alumno, pero no liberó el controlador al salir de la vista.',
-    codigoInspeccion: `class _FormularioAlumnoState extends State<FormularioAlumno> {
-  final nombreCtrl = TextEditingController();
-  // Falta liberar el controlador cuando el widget se destruye
-}`,
-    pista: 'Todo controlador debe cerrarse en el método de destrucción del State.',
-    pregunta: '¿Qué método debes sobrescribir en _FormularioAlumnoState?',
-    opciones: [
-      { id: 'a', texto: '@override void initState() { super.dispose(); }', correcta: false },
-      { id: 'b', texto: 'Instanciar un nuevo TextEditingController dentro de build().', correcta: false },
-      { id: 'c', texto: '@override void dispose() { nombreCtrl.dispose(); super.dispose(); }', correcta: true }
-    ],
-    explicacion: '¡Excelente (+150 PTS)! Liberar el TextEditingController en dispose() evita fugas de memoria en la aplicación.'
-  },
-  {
-    semanaIncremental: 3,
-    nivel: 'SEMANA 3 (FLUTTER INTERMEDIO) — LISTVIEW.BUILDER',
-    puntos: 150,
-    titulo: 'Misión Semana 3: Lista larga generada dentro de un Column sin scroll',
-    escenario:
-      'Un estudiante pidió a la IA mostrar 80 materias en pantalla. La IA usó un Column con .map().toList() y la pantalla falló por falta de desplazamiento vertical.',
-    codigoInspeccion: `Column(
-  children: listaMaterias.map((m) => ListTile(title: Text(m))).toList(),
-)`,
-    pista: 'Para listas dinámicas o largas en Flutter se utiliza el constructor con scroll que recicla elementos.',
-    pregunta: '¿Qué widget de Flutter debe usarse en lugar de Column para esta lista?',
-    opciones: [
-      { id: 'a', texto: 'Encerrar el Column dentro de un widget Icon.', correcta: false },
-      { id: 'b', texto: 'Usar ListView.builder con itemCount y itemBuilder.', correcta: true },
-      { id: 'c', texto: 'Repetir manualmente 80 widgets Text sin scroll.', correcta: false }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! ListView.builder habilita el scroll automáticamente y construye solo los elementos visibles.'
-  },
-  {
-    semanaIncremental: 3,
-    nivel: 'SEMANA 3 (FLUTTER INTERMEDIO) — NAVEGACIÓN Y ASINCRONÍA',
-    puntos: 150,
-    titulo: 'Misión Semana 3: Uso de BuildContext tras un await sin verificar mounted',
-    escenario:
-      'Al guardar un formulario con await y mostrar un SnackBar de éxito, el código generado por IA marca la advertencia "Do not use BuildContext across async gaps".',
-    codigoInspeccion: `Future<void> enviarFormulario() async {
-  await guardarEnBaseDatosLocal();
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Guardado')),
-  );
-}`,
-    pista: 'Antes de usar context después de un await, debes verificar que el State sigue montado en pantalla.',
-    pregunta: '¿Qué validación de una línea debes agregar justo después del await?',
-    opciones: [
-      { id: 'a', texto: 'if (!mounted) return;', correcta: true },
-      { id: 'b', texto: 'context = null;', correcta: false },
-      { id: 'c', texto: 'setState(() => build(context));', correcta: false }
-    ],
-    explicacion: '¡Excelente (+150 PTS)! Verificar if (!mounted) return; asegura que la pantalla sigue activa antes de mostrar el SnackBar.'
-  },
-  {
-    semanaIncremental: 4,
-    nivel: 'SEMANA 4 (FLUTTER Y BASES DE DATOS) — CONSULTAS PARAMETRIZADAS',
-    puntos: 150,
-    titulo: 'Misión Semana 4: Filtro seguro en sqflite frente a código concatenado por IA',
-    escenario:
-      'Para filtrar las notas de un estudiante en una tabla local SQLite, la IA concatenó la variable directamente con "$" dentro de rawQuery.',
-    codigoInspeccion: `await db.rawQuery("SELECT * FROM notas WHERE cedula = '$cedulaInput'");`,
-    pista: 'En sqflite se utiliza el signo "?" junto con la propiedad whereArgs.',
-    pregunta: '¿Cuál es la consulta parametrizada correcta en Flutter?',
-    opciones: [
-      { id: 'a', texto: "await db.rawQuery('SELECT * FROM notas WHERE cedula = ' + cedulaInput);", correcta: false },
-      { id: 'b', texto: 'Guardar la consulta sin filtro en un widget Text.', correcta: false },
-      { id: 'c', texto: "await db.query('notas', where: 'cedula = ?', whereArgs: [cedulaInput]);", correcta: true }
-    ],
-    explicacion: '¡Correcto (+150 PTS)! Usar where con "?" y whereArgs protege la consulta local contra errores de comillas e inyección SQL.'
-  }
+      notaAdministrada: '',
+      respuestas: []
+    }
+  ],
+  errores_ia: [
+    {
+      id: 'm-301',
+      autor: 'Valentina Salazar',
+      rol: 'Estudiante de Programación III',
+      hora: '01:40 PM',
+      esPropio: false,
+      mensaje:
+        'Después de cualquier operación con await antes de mostrar un SnackBar o usar Navigator, agreguen la verificación de mounted.',
+      codigo: `await guardarDatos();
+if (!mounted) return;
+ScaffoldMessenger.of(context).showSnackBar(
+  const SnackBar(content: Text('Guardado exitoso')),
+);`,
+      notaAdministrada: '',
+      respuestas: []
+    }
+  ],
+  forma_usarlas: [
+    {
+      id: 'm-401',
+      autor: 'Gabriel Narváez',
+      rol: 'Estudiante de Programación III',
+      hora: '03:10 PM',
+      esPropio: false,
+      mensaje:
+        'En las consultas con sqflite usen siempre signos de interrogación (?) y whereArgs para evitar errores con comillas e inyecciones.',
+      codigo: `await db.query('notas', where: 'cedula = ?', whereArgs: [cedula]);`,
+      notaAdministrada: 'Criterio indispensable en la rúbrica de base de datos.',
+      respuestas: []
+    }
+  ]
+};
+
+const LEADERBOARD_ESTUDIANTES_BASE = [
+  { id: 'est-1', nombre: 'Mariana Gómez', cedula: 'V-29.412.880', racha: 4, aportes: '4 Quests + 4 Ejemplos', puntos: 680, esUsuarioActual: false },
+  { id: 'est-2', nombre: 'Carlos Mendoza', cedula: 'V-28.910.340', racha: 3, aportes: '4 Quests + 2 Ejemplos', puntos: 580, esUsuarioActual: false },
+  { id: 'est-3', nombre: 'Valentina Salazar', cedula: 'V-30.105.410', racha: 2, aportes: '3 Quests + 2 Ejemplos', puntos: 460, esUsuarioActual: false },
+  { id: 'est-4', nombre: 'Luis Rodríguez', cedula: 'V-29.772.190', racha: 2, aportes: '2 Quests + 2 Ejemplos', puntos: 320, esUsuarioActual: false },
+  { id: 'est-5', nombre: 'Gabriel Narváez', cedula: 'V-30.440.915', racha: 1, aportes: '1 Quest + 1 Ejemplo', puntos: 150, esUsuarioActual: false }
 ];
 
-// ============================================================================
-// COMPONENTES DE IDENTIDAD VISUAL OFICIAL: LOGO Y EMBLEMA CODETHICS + ENGRANAJE
-// ============================================================================
-function LogoCodethicsBanner({ height = 46, sinMarco = false }) {
-  if (sinMarco) {
-    return (
-      <img
-        src="/logo-codethics.png"
-        alt="Codethics — Programa con IA y criterio propio"
-        style={{
-          height: `${height}px`,
-          width: 'auto',
-          maxWidth: '100%',
-          objectFit: 'contain',
-          display: 'block'
-        }}
-      />
-    );
-  }
-  return (
-    <div
-      style={{
-        backgroundColor: '#FFFFFF',
-        padding: '6px 14px',
-        borderRadius: '10px',
-        border: '2px solid #90CAF9',
-        boxShadow: '0 4px 12px rgba(0, 15, 40, 0.28)',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0
-      }}
-    >
-      <img
-        src="/logo-codethics.png"
-        alt="Codethics — Programa con IA y criterio propio"
-        style={{
-          height: `${height}px`,
-          width: 'auto',
-          maxWidth: '72vw',
-          objectFit: 'contain',
-          display: 'block'
-        }}
-      />
-    </div>
-  );
-}
+// Configuración declarativa en JSON para animar las transiciones direccionales entre apartados (Sin Noticias)
+const TRANSICIONES_APARTADOS_JSON: Record<string, { id: string; orden: number; miga: string }> = {
+  principal: { id: 'principal', orden: 0, miga: 'Inicio' },
+  foro: { id: 'foro', orden: 1, miga: 'Foro estudiantil' },
+  ejemplos: { id: 'ejemplos', orden: 2, miga: 'Ejemplos' },
+  quests: { id: 'quests', orden: 3, miga: 'Quests' },
+  admin_bd: { id: 'admin_bd', orden: 4, miga: 'Base de datos' }
+};
 
-function LogoUnimarOficial({ size = 50 }) {
-  return (
-    <img
-      src="/favicon-codethics.png"
-      alt="Emblema Codethics"
-      width={size}
-      height={size}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        borderRadius: '12px',
-        border: '2px solid #90CAF9',
-        objectFit: 'contain',
-        backgroundColor: '#FFFFFF',
-        flexShrink: 0,
-        boxShadow: '0 3px 8px rgba(0, 15, 40, 0.35)'
-      }}
-    />
-  );
-}
+const obtenerFechaCaracasYYYYMMDD = (offsetDias = 0): string => {
+  const fecha = new Date(Date.now() + offsetDias * 86400000);
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Caracas',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(fecha);
+  const y = partes.find((p) => p.type === 'year')?.value || '2026';
+  const m = partes.find((p) => p.type === 'month')?.value || '01';
+  const d = partes.find((p) => p.type === 'day')?.value || '01';
+  return `${y}-${m}-${d}`;
+};
 
-function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }) {
+function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }: { size?: number; color?: string }) {
   return (
     <svg
       width={size}
@@ -900,7 +1166,7 @@ function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
-      strokeWidth="2.2"
+      strokeWidth="2.1"
       strokeLinecap="round"
       strokeLinejoin="round"
       style={{
@@ -917,672 +1183,90 @@ function IconoEngranajeSVG({ size = 18, color = '#FFFFFF' }) {
   );
 }
 
-// ============================================================================
-// TOUR GUIADO BASADO EN JSON Y LEADERBOARD BASE DE ESTUDIANTES
-// ============================================================================
-const PASOS_TOUR_JSON = [
-  {
-    paso: 1,
-    seccion: 'principal',
-    focoEngranaje: false,
-    titulo: '1. Página Principal, Leaderboard y Auditor Flutter',
-    funcion:
-      'Aquí encuentras la Leaderboard con el top de estudiantes con más puntos, el auditor rápido de código Dart/Flutter y la lista de verificación ética antes de entregar tus prácticas.'
-  },
-  {
-    paso: 2,
-    seccion: 'ejemplos',
-    focoEngranaje: false,
-    titulo: '2. Ejemplos de Programación Básica e Intermedia en Flutter (IA 24h)',
-    funcion:
-      'Aprende a resolver errores frecuentes que comete la IA en Row/Expanded, StatefulWidget, Null Safety, TextEditingController y sqflite armando bloques y revisando la corrida en frío.'
-  },
-  {
-    paso: 3,
-    seccion: 'noticias',
-    focoEngranaje: false,
-    titulo: '3. Temas de Interés / Noticias (Agente IA 24h — Máximo 10 Artículos)',
-    funcion:
-      'Consulta boletines sobre Flutter e Inteligencia Artificial como herramienta de programación. El agente busca novedades cada 24 horas manteniendo un límite estricto de 10 artículos.'
-  },
-  {
-    paso: 4,
-    seccion: 'quests',
-    focoEngranaje: false,
-    titulo: '4. Quests de Programación Básica e Intermedia (IA 24h)',
-    funcion:
-      'Resuelve misiones prácticas de auditoría en Flutter renovadas cada 24 horas para sumar puntos éticos y escalar posiciones en la Leaderboard.'
-  },
-  {
-    paso: 5,
-    seccion: 'foro',
-    focoEngranaje: false,
-    titulo: '5. Foro Chat Estudiantil por Temáticas',
-    funcion:
-      'Comparte experiencias con la IA usando la barra lateral desplegable, agrega comentarios con código opcional, responde a tus compañeros y administra notas verificadas.'
-  },
-  {
-    paso: 6,
-    seccion: 'principal',
-    focoEngranaje: true,
-    titulo: '6. Rueda de Ajustes (Modo Noche, Repetir Tour y Cerrar Sesión)',
-    funcion:
-      'En el botón del engranaje a la izquierda de las pestañas puedes activar el Modo Noche, repetir este tour cuando lo necesites o cerrar tu sesión.'
-  }
-];
-
-const LEADERBOARD_ESTUDIANTES_BASE = [
-  {
-    id: 'est-1',
-    nombre: 'Mariana Gómez',
-    cedula: 'V-29.412.880',
-    aportes: '4 Quests + 4 Ejemplos IA',
-    puntos: 680,
-    esUsuarioActual: false
-  },
-  {
-    id: 'est-2',
-    nombre: 'Carlos Mendoza',
-    cedula: 'V-28.910.340',
-    aportes: '4 Quests + 2 Ejemplos IA',
-    puntos: 580,
-    esUsuarioActual: false
-  },
-  {
-    id: 'est-3',
-    nombre: 'Valentina Salazar',
-    cedula: 'V-30.105.410',
-    aportes: '3 Quests + 2 Ejemplos IA',
-    puntos: 460,
-    esUsuarioActual: false
-  },
-  {
-    id: 'est-4',
-    nombre: 'Luis Rodríguez',
-    cedula: 'V-29.772.190',
-    aportes: '2 Quests + 2 Ejemplos IA',
-    puntos: 320,
-    esUsuarioActual: false
-  },
-  {
-    id: 'est-5',
-    nombre: 'Gabriel Narváez',
-    cedula: 'V-30.440.915',
-    aportes: '1 Quest + 1 Ejemplo IA',
-    puntos: 150,
-    esUsuarioActual: false
-  }
-];
-
-// ============================================================================
-// 10 ARTÍCULOS INICIALES DE FLUTTER + IA (LÍMITE MÁXIMO DE 10 ARTÍCULOS)
-// ============================================================================
-const ARTICULOS_INICIALES_FLUTTER_IA = [
-  {
-    id: 'art-01',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter + Asistentes IA',
-    titulo: 'Cómo usar Gemini en Android Studio y VS Code para aprender Flutter sin copiar a ciegas',
-    resumen:
-      'Los asistentes integrados en el IDE permiten explicar errores de compilación de Dart 3 y sugerir refactorizaciones de widgets, siempre que el estudiante solicite primero la explicación lógica.',
-    recomendacion:
-      'Pide al asistente que te explique por qué ocurre un error de restricciones antes de aceptar el cambio automático.'
-  },
-  {
-    id: 'art-02',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Básico + Null Safety',
-    titulo: 'Por qué las IAs abusan del operador (!) en Dart y cómo reemplazarlo por (??)',
-    resumen:
-      'Muchos modelos entrenados con código antiguo silencian el compilador de Dart agregando el signo de exclamación (!), provocando cierres inesperados cuando un dato llega nulo.',
-    recomendacion:
-      'Sustituye siempre el operador (!) por tipos anulables (String?) combinados con el operador de respaldo (??).'
-  },
-  {
-    id: 'art-03',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Básico + Layouts',
-    titulo: 'Solución al clásico error RenderFlex overflowed en filas (Row) y columnas (Column)',
-    resumen:
-      'Al generar interfaces básicas con IA, es común que los textos largos dentro de un Row se salgan de la pantalla por no estar envueltos en un widget Expanded o Flexible.',
-    recomendacion:
-      'Envuelve todo widget Text dinámico dentro de un Row con Expanded y añade overflow: TextOverflow.ellipsis.'
-  },
-  {
-    id: 'art-04',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Básico + Ciclo de Vida',
-    titulo: 'Diferencia entre initState() y build() al inicializar datos asistidos por IA',
-    resumen:
-      'Llamar a setState() o disparar consultas directamente dentro del método build() provoca que Flutter reconstruya la pantalla en un bucle infinito.',
-    recomendacion:
-      'Coloca toda carga inicial de datos una única vez dentro de @override void initState().'
-  },
-  {
-    id: 'art-05',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Intermedio + Formularios',
-    titulo: 'Gestión de memoria con TextEditingController y el método dispose() en Flutter',
-    resumen:
-      'Cuando pides un formulario de inicio de sesión o registro a una IA, suele omitir el cierre de los controladores de texto, dejando memoria ocupada al cambiar de vista.',
-    recomendacion:
-      'Por cada TextEditingController creado en tu State, invoca controlador.dispose() dentro de @override void dispose().'
-  },
-  {
-    id: 'art-06',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Intermedio + Listas',
-    titulo: 'Rendimiento en listas: cuándo usar ListView.builder frente a Column con .map()',
-    resumen:
-      'Las IAs suelen generar listas cortas dentro de un Column, pero cuando el estudiante carga decenas de registros la aplicación pierde fluidez y desborda la pantalla.',
-    recomendacion:
-      'Utiliza siempre ListView.builder con itemCount e itemBuilder para construir solo los ítems visibles en pantalla.'
-  },
-  {
-    id: 'art-07',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter Intermedio + Asincronía',
-    titulo: 'Uso seguro de BuildContext después de un await mediante la propiedad mounted',
-    resumen:
-      'Desde Flutter 3+, navegar con Navigator o mostrar un SnackBar tras una operación asíncrona requiere comprobar que el widget sigue montado en el árbol de elementos.',
-    recomendacion:
-      'Escribe "if (!mounted) return;" inmediatamente después de cualquier línea con await antes de usar context.'
-  },
-  {
-    id: 'art-08',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Flutter + Base de Datos Básica',
-    titulo: 'Consultas locales seguras en sqflite usando marcadores (?) y whereArgs',
-    resumen:
-      'En ejercicios introductorios de persistencia local con SQLite en Flutter, concatenar variables con "$" en rawQuery expone la aplicación a fallos por comillas e inyección SQL.',
-    recomendacion:
-      'Usa db.query("tabla", where: "cedula = ?", whereArgs: [valor]) para parametrizar tus filtros.'
-  },
-  {
-    id: 'art-09',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Seguridad en pub.dev',
-    titulo: 'Cómo detectar paquetes de Flutter alucinados o inventados por chatbots',
-    resumen:
-      'A veces los modelos de IA sugieren agregar en pubspec.yaml librerías con nombres convincentes que en realidad no existen o están abandonadas sin soporte para Dart 3.',
-    recomendacion:
-      'Antes de ejecutar flutter pub get, verifica el paquete directamente en pub.dev revisando su compatibilidad y autor.'
-  },
-  {
-    id: 'art-10',
-    fecha: 'Ciclo Activo 24h',
-    origen: 'Agente IA 24h',
-    categoria: 'Metodología de Prompts',
-    titulo: 'Generación de datos de prueba (Mock Data) en Dart con ayuda de IA',
-    resumen:
-      'Una de las formas más útiles y éticas de aprovechar la IA en Programación III es pedirle listas de mapas JSON ficticios para probar tus interfaces antes de conectar la base de datos.',
-    recomendacion:
-      'Pide a la IA que genere una lista List<Map<String, dynamic>> con 10 registros de prueba tipados para tu ListView.'
-  }
-];
-
-// Banco de rotación automática cada 24h (incluye Noticias Buenas de avances en entornos de programación y Noticias Malas de riesgos/fallos de la IA)
-const POOL_NUEVOS_ARTICULOS_IA = [
-  {
-    categoria: 'Noticia Buena — Avance IA en Entornos de Programación',
-    titulo: 'Avance Positivo (24h): Asistentes IA en VS Code y Android Studio ahora explican el árbol de widgets en tiempo real',
-    resumen:
-      'Las nuevas extensiones de IA integradas en los entornos de desarrollo permiten visualizar cómo se distribuyen las restricciones de tamaño en Flutter antes de compilar, acelerando el aprendizaje práctico sin reemplazar el razonamiento del programador.',
-    recomendacion:
-      'Usa el asistente del IDE para inspeccionar el árbol de widgets y comprender por qué ocurre cada cambio de diseño.'
-  },
-  {
-    categoria: 'Noticia Mala — Riesgo IA en Entornos de Programación',
-    titulo: 'Alerta de Seguridad (24h): Aumentan fallos en apps estudiantiles por copiar código de IA con fugas de memoria y sin dispose()',
-    resumen:
-      'Reportes recientes en entornos de programación muestran que el autocompletado ciego de IA genera controladores huérfanos, llamadas a setState() en ciclos infinitos y consultas SQLite vulnerables cuando el desarrollador no audita el código sugerido.',
-    recomendacion:
-      'Nunca aceptes autocompletado masivo sin revisar manualmente el método dispose(), mounted y los parámetros whereArgs.'
-  },
-  {
-    categoria: 'Noticia Buena — Avance IA + Flutter / Gemini API',
-    titulo: 'Avance Positivo (24h): Generación asistida de pruebas unitarias y Mock Data tipado en Dart 3',
-    resumen:
-      'El uso de Gemini en entornos de programación permite automatizar la creación de baterías de datos JSON simulados y casos borde para validar formularios y listas ListView.builder en segundos.',
-    recomendacion:
-      'Pide a la IA que genere casos de prueba con valores nulos y textos largos para verificar la resistencia de tu interfaz.'
-  },
-  {
-    categoria: 'Noticia Mala — Alerta de Paquetes Alucinados por IA',
-    titulo: 'Alerta Crítica (24h): Modelos de IA sugieren librerías inexistentes o inseguras (Slopsquatting) en proyectos móviles',
-    resumen:
-      'Investigadores de ciberseguridad advierten que atacantes registran nombres de paquetes que las IAs suelen inventar al responder dudas de programación, comprometiendo el entorno de desarrollo de quienes instalan dependencias sin verificar.',
-    recomendacion:
-      'Comprueba siempre la puntuación, autor oficial y compatibilidad con Dart 3 en pub.dev antes de agregar cualquier paquete.'
-  },
-  {
-    categoria: 'Noticia Buena — Avance en Depuración Asistida',
-    titulo: 'Avance Positivo (24h): Explicación socrática de trazas de error en FutureBuilder y StreamBuilder',
-    resumen:
-      'Los nuevos modos de tutoría en asistentes de código guían al estudiante para instanciar el Future dentro de initState() en lugar de build(), evitando peticiones duplicadas al abrir el teclado.',
-    recomendacion:
-      'Configura tu asistente de programación para que explique la causa raíz del error antes de proponer el código corregido.'
-  },
-  {
-    categoria: 'Noticia Mala — Riesgo de Dependencia Cognitiva',
-    titulo: 'Informe Académico (24h): La delegación total del código a la IA reduce la capacidad de resolver problemas en exámenes prácticos',
-    resumen:
-      'Estudios recientes en facultades de ingeniería revelan que los programadores que copian soluciones completas de IA sin hacer corrida en frío presentan dificultades graves para depurar errores básicos de lógica y estado.',
-    recomendacion:
-      'Diseña primero la estructura lógica de tus widgets por tu cuenta y utiliza la IA únicamente como copiloto de consulta.'
-  }
-];
-
-// ============================================================================
-// TEMÁTICAS Y MENSAJES INICIALES DEL FORO CHAT (SIN ETIQUETAS EN COMENTARIOS)
-// ============================================================================
-const TEMATICAS_FORO = [
-  {
-    id: 'estructura_prompts',
-    numero: '01',
-    titulo: 'Estructura de Prompts',
-    descripcion: 'Cómo redactar consultas claras paso a paso para Flutter y bases de datos.'
-  },
-  {
-    id: 'ia_tareas_especificas',
-    numero: '02',
-    titulo: 'IA para Tareas Específicas',
-    descripcion: 'Uso de IA para generar datos de prueba, modelos Dart y entender errores de consola.'
-  },
-  {
-    id: 'errores_ia',
-    numero: '03',
-    titulo: 'Errores que Cometen las IAs',
-    descripcion: 'Casos donde la IA falla con el operador !, setState en build o paquetes inexistentes.'
-  },
-  {
-    id: 'forma_usarlas',
-    numero: '04',
-    titulo: 'Forma Correcta de Usarlas',
-    descripcion: 'Consejos para aprender de verdad y auditar cada sugerencia antes de entregar.'
-  }
-];
-
-const MENSAJES_INICIALES_FORO = {
-  estructura_prompts: [
-    {
-      id: 'm-101',
-      autor: 'Carlos Mendoza',
-      rol: 'Estudiante de Programación III',
-      hora: '10:15 AM',
-      esPropio: false,
-      mensaje:
-        'Compañeros, cuando le pidan un widget a la IA, especifiquen que use Dart 3 con Null Safety y que no use el operador (!). Así el código sale mucho más limpio.',
-      codigo: `// Ejemplo de prompt que me funcionó:
-"Actúa como tutor de Flutter. Explícame paso a paso cómo validar un Form con GlobalKey<FormState> sin usar el operador (!) y liberando los TextEditingController en dispose()."`,
-      notaAdministrada: 'Verificado por el grupo: También conviene pedirle que separe el modelo de datos del StatefulWidget.',
-      respuestas: [
-        {
-          id: 'r-101',
-          autor: 'Mariana Gómez',
-          hora: '10:22 AM',
-          texto: 'Totalmente de acuerdo. Yo además le agrego esta plantilla para que me valide el mounted tras un await:',
-          codigo: `if (!mounted) return;
-ScaffoldMessenger.of(context).showSnackBar(
-  const SnackBar(content: Text('Operación completada')),
-);`
-        }
-      ]
-    }
-  ],
-  ia_tareas_especificas: [
-    {
-      id: 'm-201',
-      autor: 'Luis Rodríguez',
-      rol: 'Estudiante de Programación III',
-      hora: '11:05 AM',
-      esPropio: false,
-      mensaje:
-        'Para probar mis ListView.builder sin tardar media hora inventando datos, le pido a la IA que me genere una lista de mapas JSON ficticios de estudiantes.',
-      codigo: `final List<Map<String, dynamic>> alumnosMock = [
-  {'cedula': 'V-28100200', 'nombre': 'Ana Pérez', 'promedio': 18.4},
-  {'cedula': 'V-29300400', 'nombre': 'José Rivas', 'promedio': 16.9},
-];`,
-      notaAdministrada: '',
-      respuestas: []
-    }
-  ],
-  errores_ia: [
-    {
-      id: 'm-301',
-      autor: 'Valentina Salazar',
-      rol: 'Estudiante de Programación III',
-      hora: '01:40 PM',
-      esPropio: false,
-      mensaje:
-        'Cuidado cuando pidan ayuda con bases de datos locales (sqflite). La IA casi siempre concatena las variables con $ dentro del texto SQL en vez de usar whereArgs.',
-      codigo: `// Corrige siempre esto:
-// MAL: db.rawQuery("SELECT * FROM notas WHERE id = '$id'");
-// BIEN:
-await db.query('notas', where: 'id = ?', whereArgs: [id]);`,
-      notaAdministrada: 'Importante para la evaluación práctica de base de datos en Flutter.',
-      respuestas: []
-    }
-  ],
-  forma_usarlas: [
-    {
-      id: 'm-401',
-      autor: 'Gabriel Narváez',
-      rol: 'Estudiante de Programación III',
-      hora: '03:10 PM',
-      esPropio: false,
-      mensaje:
-        'Mi consejo es usar la IA cuando te sale el error de "RenderFlex overflowed by X pixels". Pegas el error y le pides que te explique por qué falla el espacio del Row o Column.',
-      codigo: `// Solución típica cuando un texto largo desborda un Row:
-Row(
-  children: [
-    Expanded(
-      child: Text(textoLargo, overflow: TextOverflow.ellipsis),
-    ),
-  ],
-)`,
-      notaAdministrada: '',
-      respuestas: []
-    }
-  ]
-};
-
-// ============================================================================
-// CONFIGURACIÓN Y CLIENTE REST V1 DE SUPABASE Y GEMINI API (CICLO 24H)
-// ============================================================================
-const SUPABASE_REST_URL = 'https://sqdsjmhyajuvllgpsucr.supabase.co/rest/v1';
-const SUPABASE_ANON_KEY = 'sb_publishable_JRDU0JxNoRIwmUGwpIXVVw_90sbCh2v';
-const SUPABASE_EDGE_AGENTE_IA_URL =
-  'https://sqdsjmhyajuvllgpsucr.supabase.co/functions/v1/compaprende-agente-ia';
-
-// Clave opcional de Gemini API por entorno (.env) — Interactions API oficial (gemini-4-hydrogen)
-const GEMINI_API_KEY_ENV =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_GEMINI_API_KEY) ||
-  '';
-const GEMINI_MODEL_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/interactions';
-
-const obtenerHeadersSupabase = (prefer = 'return=representation') => ({
-  apikey: SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-  Prefer: prefer
-});
-
-// ============================================================================
-// PLAN CURRICULAR INCREMENTAL POR SEMANA (SEMANA 1 = FLUTTER BÁSICO)
-// ============================================================================
-const FECHA_INICIO_CURSO_INCREMENTAL_MS = new Date('2026-11-18T08:00:00-04:00').getTime();
-
-const calcularPlanIncrementalSemana = (fechaRef = new Date()) => {
-  const diffDias = Math.max(
-    0,
-    Math.floor((fechaRef.getTime() - FECHA_INICIO_CURSO_INCREMENTAL_MS) / 86400000)
-  );
-  const diaCurso = diffDias + 1;
-  const semana = Math.min(4, Math.floor(diffDias / 7) + 1);
-
-  const planes = {
-    1: {
-      semana: 1,
-      diaCurso,
-      etiquetaNivel: 'SEMANA 1 — NIVEL BÁSICO DE FLUTTER',
-      tituloSemana: 'Semana 1: Fundamentos Básicos de Flutter y Dart',
-      resumenSemana:
-        'StatelessWidget, Scaffold, AppBar, Row, Column, Expanded, const, Container, Padding y Null Safety básico (?? vs !).'
-    },
-    2: {
-      semana: 2,
-      diaCurso,
-      etiquetaNivel: 'SEMANA 2 — NIVEL BÁSICO-INTERMEDIO',
-      tituloSemana: 'Semana 2: StatefulWidget, Ciclo de Vida y Formularios Básicos',
-      resumenSemana:
-        'StatefulWidget, diferencia entre initState() y build(), setState(), TextField, TextEditingController y dispose().'
-    },
-    3: {
-      semana: 3,
-      diaCurso,
-      etiquetaNivel: 'SEMANA 3 — NIVEL INTERMEDIO',
-      tituloSemana: 'Semana 3: Listas Dinámicas (ListView.builder) y Asincronía',
-      resumenSemana:
-        'ListView.builder frente a Column, Future, async/await, FutureBuilder y validación if (!mounted) return;.'
-    },
-    4: {
-      semana: 4,
-      diaCurso,
-      etiquetaNivel: 'SEMANA 4 — NIVEL INTERMEDIO-AVANZADO (BASES DE DATOS)',
-      tituloSemana: 'Semana 4: Persistencia de Datos, sqflite y Consultas Seguras',
-      resumenSemana:
-        'Consultas parametrizadas con where: "campo = ?" y whereArgs, prevención de inyección SQL y arquitectura limpia.'
-    }
-  };
-
-  return planes[semana] || planes[1];
-};
-
-// ============================================================================
-// NORMALIZADOR Y MEZCLADOR DE 3 OPCIONES (A, B, C) CON RESPUESTA ALEATORIA
-// ============================================================================
-const PERMUTACIONES_OPCIONES_3 = [
-  [1, 2, 0, 1], // B, C, A, B
-  [2, 0, 1, 2], // C, A, B, C
-  [1, 0, 2, 1], // B, A, C, B
-  [2, 1, 0, 2], // C, B, A, C
-  [0, 2, 1, 2], // A, C, B, C
-  [1, 2, 1, 0]  // B, C, B, A
-];
-
-const mezclarOpcionesQuest3 = (opcionesRaw, posicionCorrectaDestino = 1) => {
-  const limpia = Array.isArray(opcionesRaw) ? opcionesRaw.filter((o) => o && o.texto) : [];
-  let opcionCorrecta = limpia.find((o) => Boolean(o.correcta));
-  const incorrectas = limpia.filter((o) => !o.correcta);
-
-  if (!opcionCorrecta) {
-    opcionCorrecta = {
-      texto: 'Aplicar la estructura de widgets y validación recomendada en Flutter básico.',
-      correcta: true
-    };
-  }
-  if (incorrectas.length < 1) {
-    incorrectas.push({
-      texto: 'Forzar la variable con el operador (!) e ignorar las restricciones del widget padre.',
-      correcta: false
-    });
-  }
-  if (incorrectas.length < 2) {
-    incorrectas.push({
-      texto: 'Colocar los widgets sueltos fuera del método build() sin ningún contenedor.',
-      correcta: false
-    });
-  }
-
-  const pos = ((posicionCorrectaDestino % 3) + 3) % 3;
-  const resultado = [
-    { texto: '', correcta: false },
-    { texto: '', correcta: false },
-    { texto: '', correcta: false }
-  ];
-
-  resultado[pos] = { texto: String(opcionCorrecta.texto), correcta: true };
-  let idxInc = 0;
-  for (let i = 0; i < 3; i++) {
-    if (i !== pos) {
-      resultado[i] = {
-        texto: String(incorrectas[idxInc]?.texto || 'Opción incorrecta'),
-        correcta: false
-      };
-      idxInc++;
-    }
-  }
-
-  const letras = ['a', 'b', 'c'];
-  return resultado.map((item, idx) => ({
-    id: letras[idx],
-    texto: item.texto,
-    correcta: item.correcta
-  }));
-};
-
-const normalizarListaQuests3Opciones = (listaQuests, semilla = 0) => {
-  if (!Array.isArray(listaQuests) || listaQuests.length === 0) return QUESTS_PROGRAMACION_III;
-
-  // Verificar si ya tienen 3 opciones y al menos una respuesta correcta distinta de 'a'
-  const todasTienen3 = listaQuests.every(
-    (q) => Array.isArray(q.opciones) && q.opciones.length === 3
-  );
-  const todasSonA = listaQuests.every(
-    (q) => q.opciones?.find((o) => o.correcta)?.id === 'a'
-  );
-
-  if (todasTienen3 && !todasSonA && semilla === 0) {
-    return listaQuests.map((q) => ({ ...q, puntos: 150 }));
-  }
-
-  const perm =
-    PERMUTACIONES_OPCIONES_3[
-      Math.abs(semilla || calcularCicloDiario8AM().semillaDia8AM) %
-        PERMUTACIONES_OPCIONES_3.length
-    ];
-
-  return listaQuests.map((q, idx) => ({
-    ...q,
-    puntos: 150,
-    opciones: mezclarOpcionesQuest3(q.opciones, perm[idx % perm.length])
-  }));
-};
-
-// ============================================================================
-// CÁLCULO EXACTO DEL CICLO DIARIO DE 24 HORAS CON REINICIO A LAS 08:00 AM
-// ============================================================================
-const calcularCicloDiario8AM = () => {
-  const ahora = new Date();
-  const hoy8AM = new Date(
-    ahora.getFullYear(),
-    ahora.getMonth(),
-    ahora.getDate(),
-    8,
-    0,
-    0,
-    0
-  );
-
-  let inicioCiclo8AM;
-  let proxima8AM;
-
-  if (ahora.getTime() >= hoy8AM.getTime()) {
-    inicioCiclo8AM = hoy8AM;
-    proxima8AM = new Date(
-      ahora.getFullYear(),
-      ahora.getMonth(),
-      ahora.getDate() + 1,
-      8,
-      0,
-      0,
-      0
-    );
-  } else {
-    inicioCiclo8AM = new Date(
-      ahora.getFullYear(),
-      ahora.getMonth(),
-      ahora.getDate() - 1,
-      8,
-      0,
-      0,
-      0
-    );
-    proxima8AM = hoy8AM;
-  }
-
-  const yyyy = inicioCiclo8AM.getFullYear();
-  const mm = String(inicioCiclo8AM.getMonth() + 1).padStart(2, '0');
-  const dd = String(inicioCiclo8AM.getDate()).padStart(2, '0');
-  const cicloId8AM = `${yyyy}-${mm}-${dd}_08:00AM`;
-
-  const segundosHasta8AM = Math.max(
-    1,
-    Math.floor((proxima8AM.getTime() - ahora.getTime()) / 1000)
-  );
-  const semillaDia8AM = Math.floor(inicioCiclo8AM.getTime() / 86400000);
-
+// Normalizadores de filas provenientes de compaprende_ejemplos y compaprende_quests
+function normalizarEjemploDesdeBD(fila: any, idx = 0) {
+  const base = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? { ...fila.contenido, ...fila } : { ...fila };
+  const opciones = Array.isArray(base.opcionesGuia) && base.opcionesGuia.length >= 2
+    ? base.opcionesGuia
+    : [
+        { id: 'a', texto: 'Aplicar la práctica recomendada de Flutter.', esCorrecta: true, retroalimentacion: 'Respuesta correcta.' },
+        { id: 'b', texto: 'Omitir las validaciones del componente.', esCorrecta: false, retroalimentacion: 'Respuesta incorrecta.' }
+      ];
+  const bloques = Array.isArray(base.bloquesDesordenados) && base.bloquesDesordenados.length > 0
+    ? base.bloquesDesordenados
+    : [
+        { id: 'b1', etiqueta: 'BLOQUE A', fragmento: 'Definir la estructura principal del widget.' },
+        { id: 'b2', etiqueta: 'BLOQUE B', fragmento: 'Aplicar las propiedades y validaciones seguras.' },
+        { id: 'b3', etiqueta: 'BLOQUE C', fragmento: 'Retornar el componente optimizado en build().' }
+      ];
+  const orden = Array.isArray(base.ordenCorrecto) && base.ordenCorrecto.length > 0 ? base.ordenCorrecto : ['b1', 'b2', 'b3'];
+  const corrida = Array.isArray(base.corridaEnFrio) && base.corridaEnFrio.length > 0
+    ? base.corridaEnFrio
+    : [
+        { paso: '1', entrada: 'Inicio', estado: 'Memoria lista', salida: 'Widget instanciado.' },
+        { paso: '2', entrada: 'Validación', estado: 'Parámetros seguros', salida: 'Sin errores de estado.' },
+        { paso: '3', entrada: 'Renderizado', estado: '60 FPS', salida: 'Vista mostrada correctamente.' }
+      ];
   return {
-    cicloId8AM,
-    segundosHasta8AM,
-    semillaDia8AM
+    id: String(base.id || `ej-${idx + 1}`),
+    orden: Number(base.orden ?? idx + 1),
+    nivel: String(base.nivel || (base.contenido && base.contenido.nivel) || 'Básico'),
+    tiempoEstimado: String(base.tiempoEstimado || (base.contenido && base.contenido.tiempoEstimado) || '15 min'),
+    unidad: String(base.unidad || 'Flutter & Bases de Datos'),
+    titulo: String(base.titulo || `Ejemplo práctico #${idx + 1}`),
+    contexto: String(base.contexto || ''),
+    codigoRiesgosoIA: String(base.codigoRiesgosoIA || (base.contenido && base.contenido.codigoRiesgosoIA) || ''),
+    codigoEticoAuditado: String(base.codigoEticoAuditado || (base.contenido && base.contenido.codigoEticoAuditado) || ''),
+    preguntaGuia: String(base.preguntaGuia || (base.contenido && base.contenido.preguntaGuia) || '¿Cuál es la solución correcta?'),
+    opcionesGuia: opciones,
+    bloquesDesordenados: bloques,
+    ordenCorrecto: orden,
+    corridaEnFrio: corrida
   };
-};
+}
 
-// ============================================================================
-// UTILIDADES DE RACHA DIARIA (ZONA HORARIA VENEZUELA) Y QUESTS SINCRONIZADAS
-// ============================================================================
-const obtenerFechaCaracasYYYYMMDD = (offsetDias = 0) => {
-  const fecha = new Date(Date.now() + offsetDias * 86400000);
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Caracas',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(fecha);
-  const y = partes.find((p) => p.type === 'year')?.value || '2026';
-  const m = partes.find((p) => p.type === 'month')?.value || '01';
-  const d = partes.find((p) => p.type === 'day')?.value || '01';
-  return `${y}-${m}-${d}`;
-};
-
-// Normalizadores estrictos de Cédula y Correo para impedir duplicados bajo cualquier formato
-const extraerDigitosCedula = (valor) => String(valor || '').replace(/\D/g, '');
-
-const formatearCedulaEstandar = (valor) => {
-  const limpio = String(valor || '').trim().toUpperCase();
-  const prefijoMatch = limpio.match(/^[VEJ]/);
-  const prefijo = prefijoMatch ? prefijoMatch[0] : 'V';
-  const digitos = extraerDigitosCedula(limpio);
-  if (!digitos) return limpio;
-  const conPuntos = digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${prefijo}-${conPuntos}`;
-};
-
-// Configuración declarativa en JSON para animar las transiciones direccionales entre apartados
-const TRANSICIONES_APARTADOS_JSON = {
-  principal: { id: 'principal', orden: 0 },
-  ejemplos: { id: 'ejemplos', orden: 1 },
-  noticias: { id: 'noticias', orden: 2 },
-  quests: { id: 'quests', orden: 3 },
-  foro: { id: 'foro', orden: 4 },
-  admin_bd: { id: 'admin_bd', orden: 5 }
-};
-
-// Respeta exactamente el orden de preguntas y opciones (A/B/C) guardado en Supabase para que TODOS los estudiantes vean exactamente lo mismo
-const respetarQuestsExactasGuardadas = (listaQuests, semillaFallback = 0) => {
-  if (!Array.isArray(listaQuests) || listaQuests.length === 0) return QUESTS_PROGRAMACION_III;
-  const todasTienen3OpcionesValidas = listaQuests.every(
-    (q) =>
-      Array.isArray(q.opciones) &&
-      q.opciones.length === 3 &&
-      q.opciones.some((o) => Boolean(o.correcta))
-  );
-  if (todasTienen3OpcionesValidas) {
-    return listaQuests.map((q) => ({ ...q, puntos: 150 }));
+function normalizarQuestDesdeBD(fila: any, idx = 0) {
+  const c = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? fila.contenido : {};
+  const opcionesRaw = Array.isArray(fila?.opciones)
+    ? fila.opciones
+    : Array.isArray(c.opciones)
+    ? c.opciones
+    : [
+        { id: 'a', texto: 'Opción A', correcta: true },
+        { id: 'b', texto: 'Opción B', correcta: false },
+        { id: 'c', texto: 'Opción C', correcta: false }
+      ];
+  const letras = ['a', 'b', 'c'];
+  const opcionesLimpias = opcionesRaw.slice(0, 3).map((op: any, i: number) => ({
+    id: letras[i] || String(op.id || i),
+    texto: String(op.texto || `Opción ${i + 1}`),
+    correcta: Boolean(op.correcta)
+  }));
+  if (!opcionesLimpias.some((o: any) => o.correcta) && opcionesLimpias[0]) {
+    opcionesLimpias[0].correcta = true;
   }
-  return normalizarListaQuests3Opciones(listaQuests, semillaFallback);
-};
+  return {
+    id: String(fila?.id || c.id || `quest-${idx + 1}`),
+    orden: Number(fila?.orden ?? idx + 1),
+    nivel: String(fila?.nivel || c.nivel || 'Básico'),
+    puntos: Number(fila?.puntos || c.puntos || 150),
+    titulo: String(fila?.titulo || c.titulo || `Quest #${idx + 1}`),
+    escenario: String(fila?.escenario || c.escenario || ''),
+    codigoInspeccion: String(fila?.codigoInspeccion || c.codigoInspeccion || ''),
+    pista: String(fila?.pista || c.pista || ''),
+    pregunta: String(fila?.pregunta || c.pregunta || ''),
+    opciones: opcionesLimpias,
+    explicacion: String(fila?.explicacion || c.explicacion || 'Respuesta verificada por el docente.')
+  };
+}
 
 // ============================================================================
-// PANEL ADMINISTRADOR DE BASE DE DATOS COMPLETO (SOLO ROL 'admin')
-// Permite consultar, crear, editar cualquier campo/JSON y eliminar registros en vivo
+// PANEL ADMINISTRADOR DE BASE DE DATOS (SOLO ROL 'admin', CON CIFRADO AUTOMÁTICO)
 // ============================================================================
 const TABLAS_ADMIN_BD = [
   {
     nombre: 'compaprende_usuarios',
-    etiqueta: 'Usuarios, Roles y Rachas',
+    etiqueta: 'Usuarios, Roles y Cifrado',
     pk: 'id',
     pkAutogenerada: true,
     orden: 'id.asc',
@@ -1597,14 +1281,48 @@ const TABLAS_ADMIN_BD = [
       racha_dias: 1,
       mejor_racha: 1,
       ultima_fecha_racha: obtenerFechaCaracasYYYYMMDD(0),
-      aportes: '0 Quests + 0 Ejemplos IA',
+      aportes: '0 Quests + 0 Ejemplos',
       quests_resueltas: {},
       ejemplos_resueltos: {}
     })
   },
   {
+    nombre: 'compaprende_quests',
+    etiqueta: 'Quests del Docente',
+    pk: 'id',
+    pkAutogenerada: false,
+    orden: 'orden.asc',
+    plantillaNueva: () => ({
+      id: `quest-doc-${Date.now()}`,
+      orden: 1,
+      nivel: 'Básico',
+      titulo: '',
+      escenario: '',
+      pregunta: '',
+      pista: '',
+      explicacion: '',
+      puntos: 150,
+      contenido: {}
+    })
+  },
+  {
+    nombre: 'compaprende_ejemplos',
+    etiqueta: 'Ejemplos del Docente',
+    pk: 'id',
+    pkAutogenerada: false,
+    orden: 'orden.asc',
+    plantillaNueva: () => ({
+      id: `ej-doc-${Date.now()}`,
+      orden: 1,
+      unidad: 'Flutter Básico',
+      titulo: '',
+      contexto: '',
+      contenido: {}
+    })
+  },
+  {
     nombre: 'compaprende_avisos',
-    etiqueta: 'Avisos del Docente (Inicio)',
+    etiqueta: 'Avisos de Inicio',
     pk: 'id',
     pkAutogenerada: true,
     orden: 'id.desc',
@@ -1612,14 +1330,14 @@ const TABLAS_ADMIN_BD = [
       titulo: '',
       contenido: '',
       importancia: 'informativo',
-      autor_nombre: 'Administrador',
-      autor_correo: 'admin@unimar.edu.ve',
+      autor_nombre: 'Docente',
+      autor_correo: 'flavio@unimar.edu.ve',
       activo: true
     })
   },
   {
     nombre: 'compaprende_tematicas_foro',
-    etiqueta: 'Temáticas del Foro Chat',
+    etiqueta: 'Temáticas del Foro',
     pk: 'id',
     pkAutogenerada: false,
     orden: 'orden.asc',
@@ -1628,13 +1346,13 @@ const TABLAS_ADMIN_BD = [
       numero: '05',
       titulo: '',
       descripcion: '',
-      creado_por: 'Administrador',
+      creado_por: 'Docente',
       orden: 5
     })
   },
   {
     nombre: 'compaprende_foro',
-    etiqueta: 'Mensajes Foro y Ciclo IA',
+    etiqueta: 'Mensajes del Foro',
     pk: 'id',
     pkAutogenerada: false,
     orden: 'created_at.desc',
@@ -1650,107 +1368,41 @@ const TABLAS_ADMIN_BD = [
       nota_administrada: '',
       respuestas: []
     })
-  },
-  {
-    nombre: 'compaprende_respuestas',
-    etiqueta: 'Respuestas del Foro',
-    pk: 'id',
-    pkAutogenerada: false,
-    orden: 'created_at.desc',
-    plantillaNueva: () => ({
-      id: `r-${Date.now()}`,
-      comentario_id: '',
-      tematica: 'estructura_prompts',
-      autor: 'Administrador',
-      texto: '',
-      codigo: '',
-      hora: 'Ahora'
-    })
-  },
-  {
-    nombre: 'compaprende_quests',
-    etiqueta: 'Tabla de Quests',
-    pk: 'id',
-    pkAutogenerada: false,
-    orden: 'orden.asc',
-    plantillaNueva: () => ({
-      id: `quest-custom-${Date.now()}`,
-      orden: 1,
-      nivel: 'SEMANA 1 — FLUTTER BÁSICO',
-      titulo: '',
-      escenario: '',
-      pregunta: '',
-      pista: '',
-      explicacion: '',
-      puntos: 150,
-      contenido: {}
-    })
-  },
-  {
-    nombre: 'compaprende_ejemplos',
-    etiqueta: 'Tabla de Ejemplos',
-    pk: 'id',
-    pkAutogenerada: false,
-    orden: 'orden.asc',
-    plantillaNueva: () => ({
-      id: `ej-custom-${Date.now()}`,
-      orden: 1,
-      unidad: 'FLUTTER BÁSICO',
-      titulo: '',
-      contexto: '',
-      contenido: {}
-    })
-  },
-  {
-    nombre: 'compaprende_noticias',
-    etiqueta: 'Tabla de Noticias',
-    pk: 'id',
-    pkAutogenerada: false,
-    orden: 'id.asc',
-    plantillaNueva: () => ({
-      id: `noticia-custom-${Date.now()}`,
-      categoria: 'Flutter + IA',
-      titulo: '',
-      resumen: '',
-      recomendacion: '',
-      origen: 'UNIMAR',
-      fecha_hora: ''
-    })
   }
 ];
 
-function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
+function PanelAdminBaseDatos({
+  tema,
+  onSincronizarGlobal
+}: {
+  tema: any;
+  onSincronizarGlobal: () => void;
+}) {
   const [tablaSeleccionada, setTablaSeleccionada] = useState(TABLAS_ADMIN_BD[0]);
-  const [filasBD, setFilasBD] = useState([]);
+  const [filasBD, setFilasBD] = useState<any[]>([]);
   const [cargandoTabla, setCargandoTabla] = useState(false);
   const [busquedaAdmin, setBusquedaAdmin] = useState('');
   const [avisoAdmin, setAvisoAdmin] = useState({ tipo: '', texto: '' });
-  const [modoEditor, setModoEditor] = useState(null); // 'editar' | 'crear' | null
-  const [borradorFila, setBorradorFila] = useState({});
-  const [textosJsonBorrador, setTextosJsonBorrador] = useState({});
-  const [pkOriginalEdicion, setPkOriginalEdicion] = useState(null);
-  const [idConfirmarBorrado, setIdConfirmarBorrado] = useState(null);
+  const [modoEditor, setModoEditor] = useState<string | null>(null);
+  const [borradorFila, setBorradorFila] = useState<any>({});
+  const [textosJsonBorrador, setTextosJsonBorrador] = useState<Record<string, string>>({});
+  const [pkOriginalEdicion, setPkOriginalEdicion] = useState<any>(null);
+  const [idConfirmarBorrado, setIdConfirmarBorrado] = useState<any>(null);
   const [guardandoCambioBD, setGuardandoCambioBD] = useState(false);
+  const [mostrarCedulasDescifradas, setMostrarCedulasDescifradas] = useState(false);
 
   const cargarTablaActual = async (metaTabla = tablaSeleccionada) => {
     setCargandoTabla(true);
     try {
       const resp = await fetch(
         `${SUPABASE_REST_URL}/${metaTabla.nombre}?select=*&order=${metaTabla.orden}`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
+        { method: 'GET', headers: obtenerHeadersSupabase() }
       );
       if (!resp.ok) throw new Error(await resp.text());
       const data = await resp.json();
       setFilasBD(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Error cargando tabla en panel admin:', err);
-      setAvisoAdmin({
-        tipo: 'error',
-        texto: `Error al consultar ${metaTabla.nombre}: ${err.message}`
-      });
+    } catch (err: any) {
+      setAvisoAdmin({ tipo: 'error', texto: `Error al consultar ${metaTabla.nombre}: ${err.message}` });
     } finally {
       setCargandoTabla(false);
     }
@@ -1763,9 +1415,12 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
     cargarTablaActual(tablaSeleccionada);
   }, [tablaSeleccionada]);
 
-  const abrirEditorFila = (fila, modo = 'editar') => {
+  const abrirEditorFila = (fila: any, modo = 'editar') => {
     const copia = { ...fila };
-    const mapaJson = {};
+    if (tablaSeleccionada.nombre === 'compaprende_usuarios' && modo === 'editar' && copia.cedula) {
+      copia.cedula = descifrarCedulaUsuario(copia.cedula);
+    }
+    const mapaJson: Record<string, string> = {};
     Object.keys(copia).forEach((col) => {
       if (copia[col] !== null && typeof copia[col] === 'object') {
         mapaJson[col] = JSON.stringify(copia[col], null, 2);
@@ -1778,7 +1433,7 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
     setAvisoAdmin({ tipo: '', texto: '' });
   };
 
-  const guardarRegistroAdminBD = async (e) => {
+  const guardarRegistroAdminBD = async (e: React.FormEvent) => {
     e.preventDefault();
     setGuardandoCambioBD(true);
     setAvisoAdmin({ tipo: '', texto: '' });
@@ -1794,25 +1449,24 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
       delete payload.created_at;
       delete payload.actualizado_en;
 
+      // Garantizar que contraseñas y cédulas se guarden siempre cifradas en la BD
+      if (tablaSeleccionada.nombre === 'compaprende_usuarios') {
+        if (payload.cedula) payload.cedula = cifrarCedulaUsuario(String(payload.cedula));
+        if (payload.clave) payload.clave = cifrarClaveUsuario(String(payload.clave));
+      }
+
       if (modoEditor === 'crear') {
-        if (tablaSeleccionada.pkAutogenerada) {
-          delete payload[tablaSeleccionada.pk];
-        }
+        if (tablaSeleccionada.pkAutogenerada) delete payload[tablaSeleccionada.pk];
         const resp = await fetch(`${SUPABASE_REST_URL}/${tablaSeleccionada.nombre}`, {
           method: 'POST',
           headers: obtenerHeadersSupabase('return=representation'),
           body: JSON.stringify(payload)
         });
         if (!resp.ok) throw new Error(await resp.text());
-        setAvisoAdmin({
-          tipo: 'ok',
-          texto: `Registro creado correctamente en ${tablaSeleccionada.nombre}.`
-        });
+        setAvisoAdmin({ tipo: 'ok', texto: `Registro creado y cifrado en ${tablaSeleccionada.nombre}.` });
       } else {
         const resp = await fetch(
-          `${SUPABASE_REST_URL}/${tablaSeleccionada.nombre}?${tablaSeleccionada.pk}=eq.${encodeURIComponent(
-            pkOriginalEdicion
-          )}`,
+          `${SUPABASE_REST_URL}/${tablaSeleccionada.nombre}?${tablaSeleccionada.pk}=eq.${encodeURIComponent(pkOriginalEdicion)}`,
           {
             method: 'PATCH',
             headers: obtenerHeadersSupabase('return=representation'),
@@ -1820,43 +1474,32 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
           }
         );
         if (!resp.ok) throw new Error(await resp.text());
-        setAvisoAdmin({
-          tipo: 'ok',
-          texto: `Registro actualizado correctamente en ${tablaSeleccionada.nombre}.`
-        });
+        setAvisoAdmin({ tipo: 'ok', texto: `Registro actualizado en ${tablaSeleccionada.nombre}.` });
       }
 
       setModoEditor(null);
       await cargarTablaActual(tablaSeleccionada);
       if (onSincronizarGlobal) onSincronizarGlobal();
-    } catch (err) {
+    } catch (err: any) {
       setAvisoAdmin({ tipo: 'error', texto: `No se pudo guardar: ${err.message}` });
     } finally {
       setGuardandoCambioBD(false);
     }
   };
 
-  const eliminarRegistroAdminBD = async (valorPk) => {
+  const eliminarRegistroAdminBD = async (valorPk: any) => {
     setGuardandoCambioBD(true);
     try {
       const resp = await fetch(
-        `${SUPABASE_REST_URL}/${tablaSeleccionada.nombre}?${tablaSeleccionada.pk}=eq.${encodeURIComponent(
-          valorPk
-        )}`,
-        {
-          method: 'DELETE',
-          headers: obtenerHeadersSupabase('return=minimal')
-        }
+        `${SUPABASE_REST_URL}/${tablaSeleccionada.nombre}?${tablaSeleccionada.pk}=eq.${encodeURIComponent(valorPk)}`,
+        { method: 'DELETE', headers: obtenerHeadersSupabase('return=minimal') }
       );
       if (!resp.ok) throw new Error(await resp.text());
       setIdConfirmarBorrado(null);
-      setAvisoAdmin({
-        tipo: 'ok',
-        texto: `Registro eliminado de ${tablaSeleccionada.nombre}.`
-      });
+      setAvisoAdmin({ tipo: 'ok', texto: `Registro eliminado de ${tablaSeleccionada.nombre}.` });
       await cargarTablaActual(tablaSeleccionada);
       if (onSincronizarGlobal) onSincronizarGlobal();
-    } catch (err) {
+    } catch (err: any) {
       setAvisoAdmin({ tipo: 'error', texto: `Error al eliminar: ${err.message}` });
     } finally {
       setGuardandoCambioBD(false);
@@ -1875,76 +1518,94 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
     <div>
       <div
         style={{
-          backgroundColor: '#002855',
+          backgroundColor: '#201b55',
           color: '#FFFFFF',
-          border: '2px solid #1E88E5',
-          borderRadius: '10px',
-          padding: '1.2rem 1.35rem',
-          marginBottom: '1.1rem',
+          borderRadius: '20px',
+          padding: '1.4rem 1.6rem',
+          marginBottom: '1.2rem',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '0.85rem'
+          gap: '1rem'
         }}
       >
         <div>
           <span
             style={{
-              backgroundColor: '#1E88E5',
-              padding: '0.2rem 0.65rem',
-              borderRadius: '4px',
-              fontSize: '0.72rem',
-              fontWeight: '800'
+              backgroundColor: '#38316e',
+              color: '#d9d6ff',
+              padding: '0.25rem 0.75rem',
+              borderRadius: '999px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              letterSpacing: '0.4px'
             }}
           >
-            MODO ADMINISTRADOR TOTAL — ACCESO DIRECTO A POSTGRESQL
+            ADMINISTRACIÓN DE BASE DE DATOS · CIFRADO SHA-256 ACTIVO
           </span>
-          <h2 style={{ color: '#FFFFFF', fontSize: '1.25rem', fontWeight: '900', margin: '0.3rem 0 0.15rem 0' }}>
-            Gestor Completo de Base de Datos Codethics
+          <h2 style={{ color: '#FFFFFF', fontSize: '1.35rem', fontWeight: 700, margin: '0.45rem 0 0.2rem 0' }}>
+            Gestor Integral de Tablas PostgreSQL / Supabase
           </h2>
-          <p style={{ color: '#E1EFFE', fontSize: '0.83rem', margin: 0 }}>
-            Inspecciona, inserta, modifica cualquier campo (roles, contraseñas, puntos, rachas, avisos, temáticas o JSON) y elimina registros en tiempo real.
+          <p style={{ color: '#cbc8e8', fontSize: '0.83rem', margin: 0 }}>
+            Las contraseñas (`sha256$...`) y cédulas (`ced_enc_v1$...`) se almacenan cifradas automáticamente.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+          {tablaSeleccionada.nombre === 'compaprende_usuarios' && (
+            <button
+              type="button"
+              onClick={() => setMostrarCedulasDescifradas(!mostrarCedulasDescifradas)}
+              style={{
+                padding: '0.55rem 0.9rem',
+                backgroundColor: '#38316e',
+                color: '#d9d6ff',
+                border: '1px solid #4b4478',
+                borderRadius: '9px',
+                fontWeight: 600,
+                fontSize: '0.76rem',
+                cursor: 'pointer'
+              }}
+            >
+              {mostrarCedulasDescifradas ? '🔒 Ver Cédulas Cifradas (BD)' : '🔓 Descifrar Cédulas en Vista'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => abrirEditorFila(tablaSeleccionada.plantillaNueva(), 'crear')}
             style={{
-              padding: '0.55rem 0.95rem',
-              backgroundColor: '#FFFFFF',
-              color: '#002855',
+              padding: '0.55rem 1rem',
+              backgroundColor: '#caef76',
+              color: '#233511',
               border: 'none',
-              borderRadius: '6px',
-              fontWeight: '900',
-              fontSize: '0.76rem',
+              borderRadius: '9px',
+              fontWeight: 600,
+              fontSize: '0.78rem',
               cursor: 'pointer'
             }}
           >
-            + INSERTAR REGISTRO EN {tablaSeleccionada.nombre.toUpperCase()}
+            + Nuevo registro
           </button>
           <button
             type="button"
             onClick={() => cargarTablaActual(tablaSeleccionada)}
             style={{
               padding: '0.55rem 0.95rem',
-              backgroundColor: '#1E88E5',
+              backgroundColor: '#5146e5',
               color: '#FFFFFF',
-              border: '1px solid #90CAF9',
-              borderRadius: '6px',
-              fontWeight: '800',
-              fontSize: '0.76rem',
+              border: 'none',
+              borderRadius: '9px',
+              fontWeight: 600,
+              fontSize: '0.78rem',
               cursor: 'pointer'
             }}
           >
-            {cargandoTabla ? 'RECARGANDO...' : 'RECARGAR TABLA'}
+            {cargandoTabla ? 'Recargando...' : 'Recargar'}
           </button>
         </div>
       </div>
 
-      {/* Selector de las 8 tablas de la Base de Datos */}
-      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         {TABLAS_ADMIN_BD.map((tb) => {
           const activa = tablaSeleccionada.nombre === tb.nombre;
           return (
@@ -1953,17 +1614,17 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
               type="button"
               onClick={() => setTablaSeleccionada(tb)}
               style={{
-                padding: '0.5rem 0.85rem',
-                borderRadius: '6px',
-                border: '1px solid #0056B3',
-                backgroundColor: activa ? '#002855' : tema.tarjeta,
-                color: activa ? '#FFFFFF' : tema.textoPrincipal,
-                fontWeight: '800',
-                fontSize: '0.75rem',
+                padding: '0.5rem 0.9rem',
+                borderRadius: '10px',
+                border: activa ? '1.5px solid #5146e5' : `1px solid ${tema.borde}`,
+                backgroundColor: activa ? '#f0eeff' : tema.tarjeta,
+                color: activa ? '#5146e5' : tema.textoPrincipal,
+                fontWeight: 600,
+                fontSize: '0.77rem',
                 cursor: 'pointer'
               }}
             >
-              {tb.etiqueta} ({tb.nombre})
+              {tb.etiqueta}
             </button>
           );
         })}
@@ -1972,57 +1633,51 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
       {avisoAdmin.texto && (
         <div
           style={{
-            backgroundColor: avisoAdmin.tipo === 'error' ? '#4A0E17' : '#002855',
-            color: '#FFFFFF',
-            border: `1.5px solid ${avisoAdmin.tipo === 'error' ? '#FF8A80' : '#90CAF9'}`,
-            borderRadius: '8px',
-            padding: '0.7rem 1rem',
+            backgroundColor: avisoAdmin.tipo === 'error' ? '#fef2f2' : '#f0eeff',
+            color: avisoAdmin.tipo === 'error' ? '#991b1b' : '#201b55',
+            border: `1px solid ${avisoAdmin.tipo === 'error' ? '#fecaca' : '#c6b9ff'}`,
+            borderRadius: '10px',
+            padding: '0.75rem 1rem',
             marginBottom: '1rem',
             fontSize: '0.82rem',
-            fontWeight: '800'
+            fontWeight: 600
           }}
         >
           {avisoAdmin.texto}
         </div>
       )}
 
-      {/* Formulario de Creación o Edición Completa de Registro */}
       {modoEditor && (
         <form
           onSubmit={guardarRegistroAdminBD}
-          style={{
-            backgroundColor: tema.tarjeta,
-            border: '2px solid #0056B3',
-            borderRadius: '10px',
-            padding: '1.2rem',
-            marginBottom: '1.2rem'
-          }}
+          className="nexo-card"
+          style={{ padding: '1.25rem', marginBottom: '1.2rem' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: '900', color: tema.textoPrincipal }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
+            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: tema.textoPrincipal }}>
               {modoEditor === 'crear'
-                ? `Crear Nuevo Registro en ${tablaSeleccionada.nombre}`
-                : `Editando Registro [${tablaSeleccionada.pk} = ${pkOriginalEdicion}] en ${tablaSeleccionada.nombre}`}
+                ? `Nuevo registro en ${tablaSeleccionada.nombre}`
+                : `Editando [${tablaSeleccionada.pk} = ${pkOriginalEdicion}]`}
             </h3>
             <button
               type="button"
               onClick={() => setModoEditor(null)}
               style={{
-                padding: '0.35rem 0.75rem',
-                backgroundColor: '#E1EFFE',
-                color: '#002855',
-                border: '1px solid #0056B3',
-                borderRadius: '5px',
-                fontWeight: '800',
-                fontSize: '0.74rem',
+                padding: '0.38rem 0.8rem',
+                backgroundColor: tema.tarjetaSecundaria,
+                color: tema.textoPrincipal,
+                border: `1px solid ${tema.borde}`,
+                borderRadius: '8px',
+                fontWeight: 600,
+                fontSize: '0.75rem',
                 cursor: 'pointer'
               }}
             >
-              CANCELAR
+              Cancelar
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.8rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.8rem' }}>
             {Object.keys(borradorFila)
               .filter((col) => col !== 'created_at' && col !== 'actualizado_en')
               .map((col) => {
@@ -2035,73 +1690,41 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
                   <div
                     key={col}
                     style={{
-                      gridColumn:
-                        esObjetoJson || String(valActual || '').length > 90 ? '1 / -1' : 'auto'
+                      gridColumn: esObjetoJson || String(valActual || '').length > 90 ? '1 / -1' : 'auto'
                     }}
                   >
                     <label
                       style={{
                         display: 'block',
-                        fontSize: '0.75rem',
-                        fontWeight: '800',
-                        color: tema.textoPrincipal,
-                        marginBottom: '0.25rem'
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        color: tema.textoSecundario,
+                        marginBottom: '0.28rem'
                       }}
                     >
-                      {col} {col === tablaSeleccionada.pk ? '(Clave Primaria)' : ''}
+                      {col}
+                      {tablaSeleccionada.nombre === 'compaprende_usuarios' && (col === 'clave' || col === 'cedula')
+                        ? ' (Se guarda cifrada automáticamente)'
+                        : ''}
                     </label>
 
                     {tablaSeleccionada.nombre === 'compaprende_usuarios' && col === 'rol' ? (
                       <select
                         value={valActual || 'usuario'}
                         onChange={(e) => setBorradorFila({ ...borradorFila, [col]: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855',
-                          fontWeight: '800'
-                        }}
+                        className="input"
+                        style={{ height: '2.45rem', fontWeight: 600 }}
                       >
                         <option value="usuario">usuario (Estudiante)</option>
                         <option value="docente">docente (Profesor)</option>
                         <option value="admin">admin (Administrador Total)</option>
                       </select>
-                    ) : tablaSeleccionada.nombre === 'compaprende_avisos' && col === 'importancia' ? (
-                      <select
-                        value={valActual || 'informativo'}
-                        onChange={(e) => setBorradorFila({ ...borradorFila, [col]: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855',
-                          fontWeight: '800'
-                        }}
-                      >
-                        <option value="informativo">informativo</option>
-                        <option value="importante">importante</option>
-                        <option value="evaluacion">evaluacion</option>
-                      </select>
                     ) : typeof valActual === 'boolean' ? (
                       <select
                         value={valActual ? 'true' : 'false'}
-                        onChange={(e) =>
-                          setBorradorFila({ ...borradorFila, [col]: e.target.value === 'true' })
-                        }
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855',
-                          fontWeight: '800'
-                        }}
+                        onChange={(e) => setBorradorFila({ ...borradorFila, [col]: e.target.value === 'true' })}
+                        className="input"
+                        style={{ height: '2.45rem', fontWeight: 600 }}
                       >
                         <option value="true">true (Activo)</option>
                         <option value="false">false (Inactivo)</option>
@@ -2110,67 +1733,24 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
                       <textarea
                         rows={5}
                         value={textosJsonBorrador[col] || ''}
-                        onChange={(e) =>
-                          setTextosJsonBorrador({ ...textosJsonBorrador, [col]: e.target.value })
-                        }
-                        style={{
-                          width: '100%',
-                          fontFamily: 'Consolas, monospace',
-                          fontSize: '0.76rem',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#001B3A',
-                          color: '#FFFFFF'
-                        }}
+                        onChange={(e) => setTextosJsonBorrador({ ...textosJsonBorrador, [col]: e.target.value })}
+                        className="codethics-code-block"
+                        style={{ width: '100%', fontSize: '0.76rem', padding: '0.6rem' }}
                       />
                     ) : typeof valActual === 'number' ? (
                       <input
                         type="number"
+                        className="input"
                         value={valActual}
-                        onChange={(e) =>
-                          setBorradorFila({ ...borradorFila, [col]: Number(e.target.value) || 0 })
-                        }
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855'
-                        }}
-                      />
-                    ) : String(valActual || '').length > 90 ? (
-                      <textarea
-                        rows={3}
-                        value={valActual ?? ''}
-                        onChange={(e) => setBorradorFila({ ...borradorFila, [col]: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855'
-                        }}
+                        onChange={(e) => setBorradorFila({ ...borradorFila, [col]: Number(e.target.value) || 0 })}
                       />
                     ) : (
                       <input
                         type="text"
+                        className="input"
                         value={valActual ?? ''}
                         readOnly={modoEditor === 'editar' && col === tablaSeleccionada.pk}
                         onChange={(e) => setBorradorFila({ ...borradorFila, [col]: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0056B3',
-                          backgroundColor:
-                            modoEditor === 'editar' && col === tablaSeleccionada.pk
-                              ? '#E1EFFE'
-                              : '#FFFFFF',
-                          color: '#002855'
-                        }}
                       />
                     )}
                   </div>
@@ -2178,36 +1758,28 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
               })}
           </div>
 
-          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem' }}>
+          <div style={{ marginTop: '1rem' }}>
             <button
               type="submit"
               disabled={guardandoCambioBD}
               style={{
-                padding: '0.6rem 1.2rem',
-                backgroundColor: '#002855',
+                padding: '0.6rem 1.25rem',
+                backgroundColor: '#5146e5',
                 color: '#FFFFFF',
                 border: 'none',
-                borderRadius: '6px',
-                fontWeight: '900',
-                fontSize: '0.8rem',
+                borderRadius: '9px',
+                fontWeight: 600,
+                fontSize: '0.82rem',
                 cursor: 'pointer'
               }}
             >
-              {guardandoCambioBD ? 'GUARDANDO EN BASE DE DATOS...' : 'GUARDAR CAMBIOS EN BASE DE DATOS'}
+              {guardandoCambioBD ? 'Guardando...' : 'Guardar en base de datos'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Buscador y Tabla de Registros */}
-      <div
-        style={{
-          backgroundColor: tema.tarjeta,
-          border: `1px solid ${tema.borde}`,
-          borderRadius: '10px',
-          padding: '1.1rem'
-        }}
-      >
+      <div className="nexo-card" style={{ padding: '1.15rem' }}>
         <div
           style={{
             display: 'flex',
@@ -2215,40 +1787,33 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '0.6rem',
-            marginBottom: '0.85rem'
+            marginBottom: '0.9rem'
           }}
         >
           <input
             type="text"
+            className="input"
             value={busquedaAdmin}
             onChange={(e) => setBusquedaAdmin(e.target.value)}
-            placeholder={`Buscar en ${tablaSeleccionada.nombre} (nombre, correo, rol, id, texto)...`}
-            style={{
-              flex: 1,
-              minWidth: '240px',
-              padding: '0.55rem 0.85rem',
-              borderRadius: '6px',
-              border: '1px solid #0056B3',
-              backgroundColor: '#FFFFFF',
-              color: '#002855'
-            }}
+            placeholder={`Filtrar registros en ${tablaSeleccionada.nombre}...`}
+            style={{ maxWidth: '420px', height: '2.4rem', fontSize: '0.82rem' }}
           />
-          <span style={{ fontSize: '0.78rem', fontWeight: '800', color: tema.textoSecundario }}>
-            {filasFiltradas.length} registro(s) en {tablaSeleccionada.nombre}
+          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: tema.textoSecundario }}>
+            {filasFiltradas.length} registro(s)
           </span>
         </div>
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
             <thead>
-              <tr style={{ backgroundColor: '#002855', color: '#FFFFFF' }}>
+              <tr style={{ backgroundColor: '#201b55', color: '#FFFFFF' }}>
                 {columnasVisibles.map((c) => (
-                  <th key={c} style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>
+                  <th key={c} style={{ padding: '0.6rem 0.7rem', textAlign: 'left', color: '#FFFFFF', fontWeight: 600 }}>
                     {c}
                   </th>
                 ))}
-                <th style={{ padding: '0.55rem 0.65rem', textAlign: 'right', color: '#FFFFFF' }}>
-                  Acciones Admin
+                <th style={{ padding: '0.6rem 0.7rem', textAlign: 'right', color: '#FFFFFF', fontWeight: 600 }}>
+                  Acciones
                 </th>
               </tr>
             </thead>
@@ -2265,36 +1830,43 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
                     }}
                   >
                     {columnasVisibles.map((c) => {
-                      const v = fila[c];
+                      let v = fila[c];
+                      if (
+                        tablaSeleccionada.nombre === 'compaprende_usuarios' &&
+                        c === 'cedula' &&
+                        mostrarCedulasDescifradas
+                      ) {
+                        v = `${descifrarCedulaUsuario(v)} (🔓)`;
+                      }
                       const textoCelda =
                         v === null || v === undefined
                           ? '—'
                           : typeof v === 'object'
-                          ? JSON.stringify(v).slice(0, 55) + (JSON.stringify(v).length > 55 ? '…' : '')
-                          : String(v).slice(0, 65) + (String(v).length > 65 ? '…' : '');
+                          ? JSON.stringify(v).slice(0, 48) + (JSON.stringify(v).length > 48 ? '…' : '')
+                          : String(v).slice(0, 46) + (String(v).length > 46 ? '…' : '');
                       return (
-                        <td key={c} style={{ padding: '0.55rem 0.65rem', fontWeight: c === 'rol' ? '900' : '600' }}>
+                        <td key={c} style={{ padding: '0.58rem 0.7rem', fontWeight: c === 'rol' ? 700 : 500 }}>
                           {textoCelda}
                         </td>
                       );
                     })}
-                    <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '0.58rem 0.7rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button
                         type="button"
                         onClick={() => abrirEditorFila(fila, 'editar')}
                         style={{
                           padding: '0.32rem 0.65rem',
-                          backgroundColor: '#0056B3',
-                          color: '#FFFFFF',
+                          backgroundColor: '#f0eeff',
+                          color: '#5146e5',
                           border: 'none',
-                          borderRadius: '4px',
-                          fontWeight: '800',
-                          fontSize: '0.72rem',
+                          borderRadius: '6px',
+                          fontWeight: 600,
+                          fontSize: '0.73rem',
                           cursor: 'pointer',
                           marginRight: '0.35rem'
                         }}
                       >
-                        EDITAR
+                        Editar
                       </button>
                       {idConfirmarBorrado === pkVal ? (
                         <>
@@ -2303,33 +1875,33 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
                             onClick={() => eliminarRegistroAdminBD(pkVal)}
                             style={{
                               padding: '0.32rem 0.65rem',
-                              backgroundColor: '#B71C1C',
+                              backgroundColor: '#dc2626',
                               color: '#FFFFFF',
                               border: 'none',
-                              borderRadius: '4px',
-                              fontWeight: '900',
-                              fontSize: '0.72rem',
+                              borderRadius: '6px',
+                              fontWeight: 600,
+                              fontSize: '0.73rem',
                               cursor: 'pointer',
                               marginRight: '0.25rem'
                             }}
                           >
-                            CONFIRMAR
+                            Confirmar
                           </button>
                           <button
                             type="button"
                             onClick={() => setIdConfirmarBorrado(null)}
                             style={{
-                              padding: '0.32rem 0.5rem',
-                              backgroundColor: '#E1EFFE',
-                              color: '#002855',
-                              border: '1px solid #0056B3',
-                              borderRadius: '4px',
-                              fontWeight: '800',
-                              fontSize: '0.72rem',
+                              padding: '0.32rem 0.55rem',
+                              backgroundColor: tema.tarjetaSecundaria,
+                              color: tema.textoPrincipal,
+                              border: `1px solid ${tema.borde}`,
+                              borderRadius: '6px',
+                              fontWeight: 600,
+                              fontSize: '0.73rem',
                               cursor: 'pointer'
                             }}
                           >
-                            NO
+                            No
                           </button>
                         </>
                       ) : (
@@ -2338,16 +1910,16 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
                           onClick={() => setIdConfirmarBorrado(pkVal)}
                           style={{
                             padding: '0.32rem 0.65rem',
-                            backgroundColor: '#002855',
-                            color: '#FFFFFF',
-                            border: '1px solid #90CAF9',
-                            borderRadius: '4px',
-                            fontWeight: '800',
-                            fontSize: '0.72rem',
+                            backgroundColor: '#fee2e2',
+                            color: '#991b1b',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontWeight: 600,
+                            fontSize: '0.73rem',
                             cursor: 'pointer'
                           }}
                         >
-                          ELIMINAR
+                          Eliminar
                         </button>
                       )}
                     </td>
@@ -2363,14 +1935,11 @@ function PanelAdminBaseDatos({ tema, onSincronizarGlobal }) {
 }
 
 // ============================================================================
-// COMPONENTE PRINCIPAL DE LA PLATAFORMA CODETHICS
+// COMPONENTE PRINCIPAL DEL PORTAL CODETHICS (DISEÑO FIGMA · SIN NOTICIAS NI IA)
 // ============================================================================
 export default function App() {
-  // 1. Estado de usuarios registrados (sincronizado con Supabase)
-  const [usuarios, setUsuarios] = useState([]);
-
-  // 2. Estado de sesión activa (verificada contra Supabase)
-  const [usuarioActivo, setUsuarioActivo] = useState(() => {
+  const [usuarios, setUsuarios] = useState<any[]>([]);
+  const [usuarioActivo, setUsuarioActivo] = useState<any>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
       return sesion ? JSON.parse(sesion) : null;
@@ -2383,35 +1952,43 @@ export default function App() {
     usuarioActivoRef.current = usuarioActivo;
   }, [usuarioActivo]);
 
-  // Estado de conexión y operaciones con Supabase
   const [cargandoAuth, setCargandoAuth] = useState(false);
-  const [estadoSincronizacionBD, setEstadoSincronizacionBD] = useState('Conectando con Supabase...');
 
-  // 3. Estado del formulario de acceso ('login' | 'registro')
-  const [vistaAcceso, setVistaAcceso] = useState('login');
+  // Estado de Acceso (Login / Registro + CAPTCHA Anti-Bots)
+  const [vistaAcceso, setVistaAcceso] = useState<'login' | 'registro'>('login');
   const [nombre, setNombre] = useState('');
   const [cedula, setCedula] = useState('');
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [confirmarClave, setConfirmarClave] = useState('');
+  const [captchaValido, setCaptchaValido] = useState(false);
+  const [semillaCaptcha, setSemillaCaptcha] = useState(1);
+  const tiempoAperturaRegistroRef = useRef<number>(Date.now());
   const [alertaAcceso, setAlertaAcceso] = useState({ tipo: '', texto: '' });
 
-  // 4. Navegación interna y Ajustes (Engranaje)
+  // Navegación lateral, búsqueda global (⌘K), ajustes y tour
   const [seccionActiva, setSeccionActiva] = useState('principal');
   const [modoNoche, setModoNoche] = useState(false);
   const [menuEngranajeAbierto, setMenuEngranajeAbierto] = useState(false);
+  const [menuLateralMovilAbierto, setMenuLateralMovilAbierto] = useState(false);
+  const [busquedaGlobalTop, setBusquedaGlobalTop] = useState('');
+  const [focoBusquedaGlobal, setFocoBusquedaGlobal] = useState(false);
+  const inputBusquedaGlobalRef = useRef<HTMLInputElement | null>(null);
+  const contBusquedaGlobalRef = useRef<HTMLDivElement | null>(null);
+  const driverTourRef = useRef<any>(null);
 
-  // 5. Referencia e instancia activa del Tour Dinámico con Driver.js
-  const [tourActivo, setTourActivo] = useState(false);
-  const [indicePasoTour, setIndicePasoTour] = useState(0);
-  const driverTourRef = useRef(null);
+  // Transiciones coreografiadas por JSON
+  const [claveAnimacionSeccion, setClaveAnimacionSeccion] = useState(0);
+  const [direccionAnimacionJSON, setDireccionAnimacionJSON] = useState<'derecha' | 'izquierda'>('derecha');
+  const [infoTransicionActiva, setInfoTransicionActiva] = useState<any>(null);
+  const timerTransicionRef = useRef<any>(null);
 
-  // 6. Estado Página Principal: Auditor Flutter en vivo y Checklist
+  // Inspector Estático Dart y Checklist Pre-entrega en Inicio
   const [codigoAuditor, setCodigoAuditor] = useState(
     `class _MiVistaState extends State<MiVista> {\n  final ctrl = TextEditingController();\n  @override\n  Widget build(BuildContext context) {\n    final dato = mapa['nombre']!;\n    setState(() {});\n    return Text(dato);\n  }\n}`
   );
-  const [hallazgosAuditor, setHallazgosAuditor] = useState([]);
-  const [checksEticos, setChecksEticos] = useState({
+  const [hallazgosAuditor, setHallazgosAuditor] = useState<any[]>([]);
+  const [checksEticos, setChecksEticos] = useState<Record<string, boolean>>({
     c1: true,
     c2: false,
     c3: false,
@@ -2419,96 +1996,76 @@ export default function App() {
     c5: false
   });
 
-  // 7. Estado Ejemplos + Agente IA 24h para Ejemplos
-  const [ejemplosActivos, setEjemplosActivos] = useState(EJEMPLOS_PROGRAMACION_III);
-  const [indicePoolEjemplosIA, setIndicePoolEjemplosIA] = useState(0);
-  const [actualizandoEjemploIA, setActualizandoEjemploIA] = useState(false);
-  const [ejemplosResueltosIds, setEjemplosResueltosIds] = useState(() => {
+  // Ejemplos gestionados por el Docente (sincronizados con compaprende_ejemplos)
+  const [ejemplosActivos, setEjemplosActivos] = useState<any[]>(EJEMPLOS_BASE_DOCENTE);
+  const [indiceEjemplo, setIndiceEjemplo] = useState(0);
+  const [ejemplosResueltosIds, setEjemplosResueltosIds] = useState<Record<string, boolean>>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
       const u = sesion ? JSON.parse(sesion) : null;
-      return u?.ejemplos_resueltos && typeof u.ejemplos_resueltos === 'object'
-        ? u.ejemplos_resueltos
-        : {};
+      return u?.ejemplos_resueltos && typeof u.ejemplos_resueltos === 'object' ? u.ejemplos_resueltos : {};
     } catch {
       return {};
     }
   });
-  const [indiceEjemplo, setIndiceEjemplo] = useState(0);
-  const [opcionGuiaElegida, setOpcionGuiaElegida] = useState(null);
-  const [bloquesSeleccionados, setBloquesSeleccionados] = useState([]);
-  const [mensajeValidacionBloques, setMensajeValidacionBloques] = useState(null);
+  const [seleccionBorradorGuia, setSeleccionBorradorGuia] = useState<string | null>(null);
+  const [guiasConfirmadasPorEjemplo, setGuiasConfirmadasPorEjemplo] = useState<Record<string, any>>({});
+  const [bloquesSeleccionados, setBloquesSeleccionados] = useState<any[]>([]);
+  const [mensajeValidacionBloques, setMensajeValidacionBloques] = useState<string | null>(null);
   const [pasoCorridaActual, setPasoCorridaActual] = useState(0);
 
-  // 8. Estado Noticias + Agente Verificador IA 24h (Máximo 10 artículos reales verificados con fuente oficial)
-  const [articulosNoticias, setArticulosNoticias] = useState(() => {
-    try {
-      const guardados = localStorage.getItem('compaprende_noticias_gemini_24h');
-      const parsed = guardados ? JSON.parse(guardados) : null;
-      if (
-        Array.isArray(parsed) &&
-        parsed.length > 0 &&
-        parsed.every((a) => a && typeof a.urlFuente === 'string' && a.urlFuente.startsWith('https://'))
-      ) {
-        return parsed.slice(0, 10);
-      }
-      localStorage.removeItem('compaprende_noticias_gemini_24h');
-      return ARTICULOS_INICIALES_FLUTTER_IA.slice(0, 10);
-    } catch {
-      return ARTICULOS_INICIALES_FLUTTER_IA.slice(0, 10);
-    }
+  // Editor Docente de Ejemplos
+  const [mostrarFormEjemploDocente, setMostrarFormEjemploDocente] = useState(false);
+  const [idEjemploEditando, setIdEjemploEditando] = useState<string | null>(null);
+  const [idEjemploConfirmarEliminar, setIdEjemploConfirmarEliminar] = useState<string | null>(null);
+  const [guardandoEjemploDocente, setGuardandoEjemploDocente] = useState(false);
+  const [formEjemplo, setFormEjemplo] = useState({
+    unidad: 'Flutter Básico · Layouts',
+    nivel: 'Básico',
+    tiempoEstimado: '15 min',
+    titulo: '',
+    contexto: '',
+    codigoIncorrecto: '',
+    codigoCorrecto: '',
+    preguntaGuia: '',
+    opcionCorrecta: '',
+    retroCorrecta: '¡Correcto! Aplicaste el patrón adecuado en Flutter.',
+    opcionIncorrecta: '',
+    retroIncorrecta: 'Revisa las restricciones y el ciclo de vida del widget.',
+    bloque1: '',
+    bloque2: '',
+    bloque3: '',
+    bloqueDistractor: '',
+    paso1Entrada: 'Inicio de vista',
+    paso1Estado: 'Variables inicializadas',
+    paso1Salida: 'Árbol de widgets preparado',
+    paso2Entrada: 'Validación lógica',
+    paso2Estado: 'Restricciones aplicadas',
+    paso2Salida: 'Estado seguro en memoria',
+    paso3Entrada: 'Renderizado final',
+    paso3Estado: '60 FPS estables',
+    paso3Salida: 'Componente mostrado sin errores'
   });
-  const [indicePoolIA, setIndicePoolIA] = useState(0);
-  const [segundosRestantes24h, setSegundosRestantes24h] = useState(
-    () => calcularCicloDiario8AM().segundosHasta8AM
-  );
-  const [buscandoNoticiaIA, setBuscandoNoticiaIA] = useState(false);
-  const [filtroNoticia, setFiltroNoticia] = useState('');
-  const [temaPromptUsuario, setTemaPromptUsuario] = useState('validar un formulario con TextEditingController y dispose()');
-  const [promptCopiado, setPromptCopiado] = useState(false);
 
-  // 9. Estado Quests + Agente Gemini IA 24h para Quests (150 PTS cada una, 3 opciones A/B/C aleatorias)
-  const [planIncrementalActual] = useState(() => calcularPlanIncrementalSemana());
-  const [questsActivas, setQuestsActivas] = useState(() => {
-    try {
-      const guardadas = localStorage.getItem('compaprende_quests_gemini_24h');
-      const parsed = guardadas ? JSON.parse(guardadas) : null;
-      if (
-        Array.isArray(parsed) &&
-        parsed.length > 0 &&
-        parsed.every((q) => q && typeof q.urlVerificacion === 'string')
-      ) {
-        return normalizarListaQuests3Opciones(parsed);
-      }
-      localStorage.removeItem('compaprende_quests_gemini_24h');
-      return normalizarListaQuests3Opciones(QUESTS_PROGRAMACION_III);
-    } catch {
-      return normalizarListaQuests3Opciones(QUESTS_PROGRAMACION_III);
-    }
-  });
-  const [indicePoolQuestsIA, setIndicePoolQuestsIA] = useState(0);
-  const [actualizandoQuestIA, setActualizandoQuestIA] = useState(false);
-  const [respuestasQuests, setRespuestasQuests] = useState(() => {
+  // Quests gestionadas por el Docente (sincronizadas con compaprende_quests)
+  const [questsActivas, setQuestsActivas] = useState<any[]>(QUESTS_BASE_DOCENTE);
+  const [respuestasQuests, setRespuestasQuests] = useState<Record<string, string>>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
       const u = sesion ? JSON.parse(sesion) : null;
-      return u?.quests_resueltas && typeof u.quests_resueltas === 'object'
-        ? u.quests_resueltas
-        : {};
+      return u?.quests_resueltas && typeof u.quests_resueltas === 'object' ? u.quests_resueltas : {};
     } catch {
       return {};
     }
   });
-  const [pistasAbiertas, setPistasAbiertas] = useState({});
-  const [puntosHistoricosQuests, setPuntosHistoricosQuests] = useState(() => {
+  const [seleccionBorradorQuests, setSeleccionBorradorQuests] = useState<Record<string, string>>({});
+  const [pistasAbiertas, setPistasAbiertas] = useState<Record<string, boolean>>({});
+  const [puntosHistoricosQuests, setPuntosHistoricosQuests] = useState<number>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
       const u = sesion ? JSON.parse(sesion) : null;
       if (!u) return 0;
-      const ejObj =
-        u.ejemplos_resueltos && typeof u.ejemplos_resueltos === 'object'
-          ? u.ejemplos_resueltos
-          : {};
+      const ejObj = u.ejemplos_resueltos && typeof u.ejemplos_resueltos === 'object' ? u.ejemplos_resueltos : {};
       const ptsEj = Object.keys(ejObj).length * 50;
       return Math.max(0, (Number(u.puntos) || 0) - ptsEj);
     } catch {
@@ -2516,58 +2073,64 @@ export default function App() {
     }
   });
 
-  // Estado de conexión a la API de Google Gemini (24h)
-  const [geminiApiKey, setGeminiApiKey] = useState(() => {
-    try {
-      return localStorage.getItem('compaprende_gemini_api_key') || GEMINI_API_KEY_ENV || '';
-    } catch {
-      return GEMINI_API_KEY_ENV || '';
-    }
+  // Editor Docente de Quests
+  const [mostrarFormQuestDocente, setMostrarFormQuestDocente] = useState(false);
+  const [idQuestEditando, setIdQuestEditando] = useState<string | null>(null);
+  const [idQuestConfirmarEliminar, setIdQuestConfirmarEliminar] = useState<string | null>(null);
+  const [guardandoQuestDocente, setGuardandoQuestDocente] = useState(false);
+  const [formQuest, setFormQuest] = useState({
+    nivel: 'Básico · Flutter',
+    puntos: 150,
+    titulo: '',
+    escenario: '',
+    codigoInspeccion: '',
+    pista: '',
+    pregunta: '',
+    opcionA: '',
+    opcionB: '',
+    opcionC: '',
+    idCorrecta: 'a',
+    explicacion: ''
   });
-  const [inputGeminiKey, setInputGeminiKey] = useState(() => {
-    try {
-      return localStorage.getItem('compaprende_gemini_api_key') || GEMINI_API_KEY_ENV || '';
-    } catch {
-      return GEMINI_API_KEY_ENV || '';
-    }
-  });
-  const [estadoGeminiIA, setEstadoGeminiIA] = useState('Motor Gemini 24h Activo');
 
-  // 10. Estado Foro Chat con panel de temáticas dinámicas desplegable (creación, edición y eliminación por Docente)
-  const [tematicasForo, setTematicasForo] = useState(TEMATICAS_FORO);
+  // Foro Estudiantil y Temáticas del Docente
+  const [tematicasForo, setTematicasForo] = useState<any[]>(TEMATICAS_FORO);
   const [sidebarForoAbierta, setSidebarForoAbierta] = useState(true);
   const [tematicaForoActiva, setTematicaForoActiva] = useState('estructura_prompts');
-  const [mensajesForo, setMensajesForo] = useState(MENSAJES_INICIALES_FORO);
+  const [mensajesForo, setMensajesForo] = useState<Record<string, any[]>>(MENSAJES_INICIALES_FORO);
   const [mostrarFormTematica, setMostrarFormTematica] = useState(false);
-  const [idTematicaEditando, setIdTematicaEditando] = useState(null);
+  const [idTematicaEditando, setIdTematicaEditando] = useState<string | null>(null);
   const [tituloNuevaTematica, setTituloNuevaTematica] = useState('');
   const [descNuevaTematica, setDescNuevaTematica] = useState('');
   const [guardandoTematica, setGuardandoTematica] = useState(false);
-  const [idTematicaConfirmarQuitar, setIdTematicaConfirmarQuitar] = useState(null);
+  const [idTematicaConfirmarQuitar, setIdTematicaConfirmarQuitar] = useState<string | null>(null);
+  const [textoChatInferior, setTextoChatInferior] = useState('');
+  const [mostrarCodigoInferior, setMostrarCodigoInferior] = useState(false);
+  const [codigoChatInferior, setCodigoChatInferior] = useState('');
+  const [idComentarioRespondiendo, setIdComentarioRespondiendo] = useState<string | null>(null);
+  const [textoRespuesta, setTextoRespuesta] = useState('');
+  const [mostrarCodigoRespuesta, setMostrarCodigoRespuesta] = useState(false);
+  const [codigoRespuesta, setCodigoRespuesta] = useState('');
+  const [idComentarioAdministrando, setIdComentarioAdministrando] = useState<string | null>(null);
+  const [textoAdministrarNota, setTextoAdministrarNota] = useState('');
 
-  // 11. Estado Avisos del Docente en Página de Inicio (crear, editar y quitar) + Transiciones JSON/Driver.js
-  const [avisosInicio, setAvisosInicio] = useState([]);
+  // Avisos del Docente en Página de Inicio
+  const [avisosInicio, setAvisosInicio] = useState<any[]>([]);
   const [mostrarFormAviso, setMostrarFormAviso] = useState(false);
-  const [idAvisoEditando, setIdAvisoEditando] = useState(null);
-  const [idAvisoConfirmarQuitar, setIdAvisoConfirmarQuitar] = useState(null);
+  const [idAvisoEditando, setIdAvisoEditando] = useState<any>(null);
+  const [idAvisoConfirmarQuitar, setIdAvisoConfirmarQuitar] = useState<any>(null);
   const [tituloNuevoAviso, setTituloNuevoAviso] = useState('');
   const [contenidoNuevoAviso, setContenidoNuevoAviso] = useState('');
   const [importanciaNuevoAviso, setImportanciaNuevoAviso] = useState('informativo');
   const [guardandoAviso, setGuardandoAviso] = useState(false);
-  const [refrescandoTodoIA, setRefrescandoTodoIA] = useState(false);
-  const [avisoRefrescoDocente, setAvisoRefrescoDocente] = useState('');
-  const ultimaFirmaGlobalRef = useRef('');
 
-  // Estado de animación al cambiar entre apartados (basado exclusivamente en TRANSICIONES_APARTADOS_JSON)
-  const [claveAnimacionSeccion, setClaveAnimacionSeccion] = useState(0);
-  const [direccionAnimacionJSON, setDireccionAnimacionJSON] = useState('derecha');
-  const [infoTransicionActiva, setInfoTransicionActiva] = useState(null);
-  const timerTransicionRef = useRef(null);
+  // Easter Egg en 2026 (18 clics seguidos)
+  const [clics2026, setClics2026] = useState(0);
+  const timerEasterEggRef = useRef<any>(null);
 
-  // Estados de selección previa (anti-trampa) para exigir clic en «RESPONDER» antes de revelar resultado
-  const [seleccionBorradorQuests, setSeleccionBorradorQuests] = useState({});
-  const [seleccionBorradorGuia, setSeleccionBorradorGuia] = useState(null);
-  const [guiasConfirmadasPorEjemplo, setGuiasConfirmadasPorEjemplo] = useState({});
+  const rolUsuarioActual = String(usuarioActivo?.rol || 'usuario').toLowerCase();
+  const esDocenteOAdmin = rolUsuarioActual === 'docente' || rolUsuarioActual === 'admin';
+  const esAdmin = rolUsuarioActual === 'admin';
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -2575,35 +2138,51 @@ export default function App() {
     }
   }, [modoNoche]);
 
-  // Permisos derivados del rol del usuario autenticado ('usuario' | 'docente' | 'admin')
-  const rolUsuarioActual = String(usuarioActivo?.rol || 'usuario').toLowerCase();
-  const esDocenteOAdmin = rolUsuarioActual === 'docente' || rolUsuarioActual === 'admin';
-  const esAdmin = rolUsuarioActual === 'admin';
+  useEffect(() => {
+    const manejarAtajoCmdK = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && String(ev.key || '').toLowerCase() === 'k') {
+        ev.preventDefault();
+        if (inputBusquedaGlobalRef.current) {
+          inputBusquedaGlobalRef.current.focus();
+          setFocoBusquedaGlobal(true);
+        }
+      } else if (ev.key === 'Escape') {
+        setFocoBusquedaGlobal(false);
+        setMenuLateralMovilAbierto(false);
+        setMenuEngranajeAbierto(false);
+      }
+    };
+    const cerrarClickAfuera = (ev: MouseEvent) => {
+      if (contBusquedaGlobalRef.current && !contBusquedaGlobalRef.current.contains(ev.target as Node)) {
+        setFocoBusquedaGlobal(false);
+      }
+    };
+    window.addEventListener('keydown', manejarAtajoCmdK);
+    document.addEventListener('mousedown', cerrarClickAfuera);
+    return () => {
+      window.removeEventListener('keydown', manejarAtajoCmdK);
+      document.removeEventListener('mousedown', cerrarClickAfuera);
+    };
+  }, []);
 
-  // Barra inferior de chat rápido
-  const [textoChatInferior, setTextoChatInferior] = useState('');
-  const [mostrarCodigoInferior, setMostrarCodigoInferior] = useState(false);
-  const [codigoChatInferior, setCodigoChatInferior] = useState('');
-
-  // Estado para responder a un comentario específico (con código opcional)
-  const [idComentarioRespondiendo, setIdComentarioRespondiendo] = useState(null);
-  const [textoRespuesta, setTextoRespuesta] = useState('');
-  const [mostrarCodigoRespuesta, setMostrarCodigoRespuesta] = useState(false);
-  const [codigoRespuesta, setCodigoRespuesta] = useState('');
-
-  // Estado para administrar/actualizar la nota colaborativa de un comentario
-  const [idComentarioAdministrando, setIdComentarioAdministrando] = useState(null);
-  const [textoAdministrarNota, setTextoAdministrarNota] = useState('');
-
-  // Estado del Easter Egg oculto en el año 2026 (18 clics seguidos)
-  const [clics2026, setClics2026] = useState(0);
-  const timerEasterEggRef = useRef(null);
+  const cambiarSeccionConTransicion = (nuevaSeccion: string) => {
+    setMenuLateralMovilAbierto(false);
+    setFocoBusquedaGlobal(false);
+    if (nuevaSeccion === seccionActiva) return;
+    const cfgOrigen = TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
+    const cfgDestino = TRANSICIONES_APARTADOS_JSON[nuevaSeccion] || TRANSICIONES_APARTADOS_JSON.principal;
+    setDireccionAnimacionJSON(cfgDestino.orden >= cfgOrigen.orden ? 'derecha' : 'izquierda');
+    setSeccionActiva(nuevaSeccion);
+    setClaveAnimacionSeccion((prev) => prev + 1);
+    setInfoTransicionActiva(cfgDestino);
+    if (timerTransicionRef.current) clearTimeout(timerTransicionRef.current);
+    timerTransicionRef.current = setTimeout(() => setInfoTransicionActiva(null), 520);
+  };
 
   // ==========================================================================
-  // SISTEMA DE RACHAS DIARIAS SINCRONIZADO CON LA BASE DE DATOS
-  // Mide los días consecutivos en los que el usuario ingresa a la plataforma
+  // SINCRONIZACIÓN DE RACHAS, USUARIOS, QUESTS, EJEMPLOS, AVISOS Y FORO EN BD
   // ==========================================================================
-  const sincronizarRachaUsuarioEnBD = async (usuarioDB) => {
+  const sincronizarRachaUsuarioEnBD = async (usuarioDB: any) => {
     if (!usuarioDB || !usuarioDB.correo) return usuarioDB;
     const hoy = obtenerFechaCaracasYYYYMMDD(0);
     const ayer = obtenerFechaCaracasYYYYMMDD(-1);
@@ -2653,108 +2232,537 @@ export default function App() {
           })
         });
       } catch (err) {
-        console.error('Error actualizando racha diaria:', err);
+        console.error('Error sincronizando racha:', err);
       }
     }
-
     return usuarioConRacha;
   };
 
-  // ==========================================================================
-  // FUNCIONES DE SINCRONIZACIÓN Y GUARDADO AUTOMÁTICO EN BASE DE DATOS
-  // ==========================================================================
   const cargarUsuariosDesdeSupabase = async () => {
     try {
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_usuarios?select=*&order=puntos.desc`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
-      if (!resp.ok) throw new Error('Error al consultar compaprende_usuarios');
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?select=*&order=puntos.desc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (!resp.ok) return null;
       const data = await resp.json();
-      if (Array.isArray(data)) {
-        setUsuarios(data);
-        setEstadoSincronizacionBD('Sincronizado');
-      }
+      if (Array.isArray(data)) setUsuarios(data);
       return data;
-    } catch (err) {
-      console.error('Error cargando usuarios desde Supabase:', err);
+    } catch {
       return null;
+    }
+  };
+
+  const cargarQuestsDesdeSupabase = async () => {
+    try {
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_quests?select=*&order=orden.asc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data)) {
+          const limpias = data.filter(
+            (q) =>
+              q &&
+              !String(q.id || '').startsWith('q-8am-') &&
+              !String(q.id || '').startsWith('q-verif-') &&
+              !String(q.id || '').startsWith('q-ia-')
+          );
+          if (limpias.length > 0) {
+            setQuestsActivas(limpias.map((q, idx) => normalizarQuestDesdeBD(q, idx)));
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error cargando quests:', err);
+    }
+  };
+
+  const cargarEjemplosDesdeSupabase = async () => {
+    try {
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_ejemplos?select=*&order=orden.asc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data)) {
+          const limpios = data.filter(
+            (ej) =>
+              ej &&
+              !String(ej.id || '').startsWith('ej-8am-') &&
+              !String(ej.id || '').startsWith('ej-verif-')
+          );
+          if (limpios.length > 0) {
+            setEjemplosActivos(limpios.map((ej, idx) => normalizarEjemploDesdeBD(ej, idx)));
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error cargando ejemplos:', err);
     }
   };
 
   const cargarAvisosDesdeSupabase = async () => {
     try {
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_avisos?activo=eq.true&select=*&order=created_at.desc`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_avisos?activo=eq.true&select=*&order=created_at.desc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
       if (resp.ok) {
         const data = await resp.json();
-        if (Array.isArray(data)) {
-          setAvisosInicio(data);
-        }
+        if (Array.isArray(data)) setAvisosInicio(data);
       }
     } catch (err) {
-      console.error('Error cargando avisos del docente:', err);
+      console.error('Error cargando avisos:', err);
     }
   };
 
   const cargarTematicasDesdeSupabase = async () => {
     try {
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_tematicas_foro?select=*&order=orden.asc`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_tematicas_foro?select=*&order=orden.asc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
       if (resp.ok) {
         const data = await resp.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setTematicasForo(data);
-        }
+        if (Array.isArray(data) && data.length > 0) setTematicasForo(data);
       }
     } catch (err) {
-      console.error('Error cargando temáticas del foro:', err);
+      console.error('Error cargando temáticas:', err);
     }
   };
 
-  // Cambia de apartado ejecutando la animación direccional declarada en TRANSICIONES_APARTADOS_JSON
-  const cambiarSeccionConTransicion = (nuevaSeccion) => {
-    if (nuevaSeccion === seccionActiva) return;
-    const cfgOrigen =
-      TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
-    const cfgDestino =
-      TRANSICIONES_APARTADOS_JSON[nuevaSeccion] || TRANSICIONES_APARTADOS_JSON.principal;
-
-    setDireccionAnimacionJSON(
-      cfgDestino.orden >= cfgOrigen.orden ? 'derecha' : 'izquierda'
-    );
-    setSeccionActiva(nuevaSeccion);
-    setClaveAnimacionSeccion((prev) => prev + 1);
-    setInfoTransicionActiva(cfgDestino);
-
-    if (timerTransicionRef.current) clearTimeout(timerTransicionRef.current);
-    timerTransicionRef.current = setTimeout(() => {
-      setInfoTransicionActiva(null);
-    }, 540);
+  const cargarForoDesdeSupabase = async (correoActual = '') => {
+    try {
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_foro?select=*&order=created_at.asc`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (!resp.ok) return;
+      const filas = await resp.json();
+      if (Array.isArray(filas)) {
+        const agrupado: Record<string, any[]> = {
+          estructura_prompts: [],
+          ia_tareas_especificas: [],
+          errores_ia: [],
+          forma_usarlas: []
+        };
+        filas.forEach((f) => {
+          if (!f || f.id === 'sistema_ciclo_diario_8am' || f.tematica === '__sistema_ciclo_8am__' || f.tematica === 'noticias_24h') {
+            return;
+          }
+          const claveT = f.tematica || 'estructura_prompts';
+          if (!agrupado[claveT]) agrupado[claveT] = [];
+          agrupado[claveT].push({
+            id: f.id,
+            autor: f.autor,
+            autorCorreo: f.autor_correo || '',
+            rol: f.rol || 'Estudiante de Programación III',
+            hora: f.hora || 'Ahora',
+            esPropio: Boolean(correoActual && f.autor_correo && f.autor_correo.toLowerCase() === correoActual.toLowerCase()),
+            mensaje: f.mensaje,
+            codigo: f.codigo || '',
+            notaAdministrada: f.nota_administrada || '',
+            respuestas: Array.isArray(f.respuestas) ? f.respuestas : []
+          });
+        });
+        setMensajesForo(agrupado);
+      }
+    } catch (err) {
+      console.error('Error cargando foro:', err);
+    }
   };
 
-  const iniciarEdicionAvisoDocente = (aviso) => {
+  useEffect(() => {
+    const inicializarPortal = async () => {
+      const [listaUsuariosDB] = await Promise.all([
+        cargarUsuariosDesdeSupabase(),
+        cargarQuestsDesdeSupabase(),
+        cargarEjemplosDesdeSupabase(),
+        cargarAvisosDesdeSupabase(),
+        cargarTematicasDesdeSupabase()
+      ]);
+      const correoSesion = usuarioActivo?.correo?.trim()?.toLowerCase() || '';
+      await cargarForoDesdeSupabase(correoSesion);
+
+      if (usuarioActivo && Array.isArray(listaUsuariosDB)) {
+        const usuarioVerificado = listaUsuariosDB.find((u) => u.correo?.toLowerCase() === correoSesion);
+        if (!usuarioVerificado) {
+          localStorage.removeItem('sesion_compaprende_p3');
+          setUsuarioActivo(null);
+        } else {
+          const conRacha = await sincronizarRachaUsuarioEnBD(usuarioVerificado);
+          const qGuardadas = conRacha.quests_resueltas && typeof conRacha.quests_resueltas === 'object' ? conRacha.quests_resueltas : {};
+          const ejGuardados = conRacha.ejemplos_resueltos && typeof conRacha.ejemplos_resueltos === 'object' ? conRacha.ejemplos_resueltos : {};
+          const ptsEj = Object.keys(ejGuardados).length * 50;
+          const ptsQ = Math.max(0, (Number(conRacha.puntos) || 0) - ptsEj);
+          setRespuestasQuests(qGuardadas);
+          setEjemplosResueltosIds(ejGuardados);
+          setPuntosHistoricosQuests(ptsQ);
+          setUsuarioActivo(conRacha);
+        }
+      }
+    };
+    inicializarPortal();
+
+    const intervaloSync = setInterval(() => {
+      const actual = usuarioActivoRef.current;
+      const correoActual = actual?.correo?.trim()?.toLowerCase() || '';
+      cargarUsuariosDesdeSupabase();
+      cargarQuestsDesdeSupabase();
+      cargarEjemplosDesdeSupabase();
+      cargarAvisosDesdeSupabase();
+      cargarTematicasDesdeSupabase();
+      cargarForoDesdeSupabase(correoActual);
+    }, 12000);
+    return () => clearInterval(intervaloSync);
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (usuarioActivo) {
+        localStorage.setItem('sesion_compaprende_p3', JSON.stringify(usuarioActivo));
+      } else {
+        localStorage.removeItem('sesion_compaprende_p3');
+      }
+    } catch {}
+  }, [usuarioActivo]);
+
+  const guardarProgresoUsuarioEnSupabase = async (
+    nuevosPuntosTotales: number,
+    nuevosAportesTexto: string,
+    nuevasQuestsMap: Record<string, string>,
+    nuevosEjemplosMap: Record<string, boolean>
+  ) => {
+    const usuarioTarget = usuarioActivoRef.current || usuarioActivo;
+    if (!usuarioTarget || !usuarioTarget.correo) return;
+    try {
+      const filtro = usuarioTarget.id
+        ? `id=eq.${encodeURIComponent(usuarioTarget.id)}`
+        : `correo=ilike.${encodeURIComponent(usuarioTarget.correo.trim())}`;
+      const payloadProgreso = {
+        puntos: nuevosPuntosTotales,
+        aportes: nuevosAportesTexto,
+        quests_resueltas: nuevasQuestsMap,
+        ejemplos_resueltos: nuevosEjemplosMap
+      };
+      const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?${filtro}`, {
+        method: 'PATCH',
+        headers: obtenerHeadersSupabase('return=representation'),
+        body: JSON.stringify(payloadProgreso)
+      });
+      if (!resp.ok) return;
+      const actualizado = await resp.json();
+      const filaActualizada = Array.isArray(actualizado) ? actualizado[0] : null;
+      setUsuarioActivo((prev: any) => (prev ? { ...prev, ...(filaActualizada || {}), ...payloadProgreso } : prev));
+      cargarUsuariosDesdeSupabase();
+    } catch (err) {
+      console.error('Error guardando progreso:', err);
+    }
+  };
+
+  // ==========================================================================
+  // GESTIÓN DOCENTE DE QUESTS (CREAR, EDITAR Y ELIMINAR PARA TODOS LOS ESTUDIANTES)
+  // ==========================================================================
+  const abrirNuevoFormularioQuestDocente = () => {
+    setIdQuestEditando(null);
+    setFormQuest({
+      nivel: 'Básico · Flutter',
+      puntos: 150,
+      titulo: '',
+      escenario: '',
+      codigoInspeccion: '',
+      pista: '',
+      pregunta: '',
+      opcionA: '',
+      opcionB: '',
+      opcionC: '',
+      idCorrecta: 'a',
+      explicacion: ''
+    });
+    setMostrarFormQuestDocente(true);
+  };
+
+  const iniciarEdicionQuestDocente = (q: any) => {
     if (!esDocenteOAdmin) return;
-    setIdAvisoEditando(aviso.id);
-    setTituloNuevoAviso(aviso.titulo || '');
-    setContenidoNuevoAviso(aviso.contenido || '');
-    setImportanciaNuevoAviso(aviso.importancia || 'informativo');
-    setMostrarFormAviso(true);
+    const opA = q.opciones?.[0]?.texto || '';
+    const opB = q.opciones?.[1]?.texto || '';
+    const opC = q.opciones?.[2]?.texto || '';
+    const correctaId = q.opciones?.find((o: any) => o.correcta)?.id || 'a';
+    setIdQuestEditando(q.id);
+    setFormQuest({
+      nivel: q.nivel || 'Básico · Flutter',
+      puntos: Number(q.puntos) || 150,
+      titulo: q.titulo || '',
+      escenario: q.escenario || '',
+      codigoInspeccion: q.codigoInspeccion || '',
+      pista: q.pista || '',
+      pregunta: q.pregunta || '',
+      opcionA: opA,
+      opcionB: opB,
+      opcionC: opC,
+      idCorrecta: correctaId,
+      explicacion: q.explicacion || ''
+    });
+    setMostrarFormQuestDocente(true);
   };
 
+  const guardarQuestDocente = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!esDocenteOAdmin) return;
+    if (!formQuest.titulo.trim() || !formQuest.pregunta.trim() || !formQuest.opcionA.trim() || !formQuest.opcionB.trim() || !formQuest.opcionC.trim()) {
+      return;
+    }
+    setGuardandoQuestDocente(true);
+    try {
+      const idFinal = idQuestEditando || `quest-doc-${Date.now()}`;
+      const ordenFinal = idQuestEditando
+        ? questsActivas.find((q) => q.id === idQuestEditando)?.orden ?? questsActivas.length + 1
+        : questsActivas.reduce((max, q) => Math.max(max, Number(q.orden) || 0), 0) + 1;
+      const puntosNum = Math.max(10, Number(formQuest.puntos) || 150);
+
+      const opcionesConstruidas = [
+        { id: 'a', texto: formQuest.opcionA.trim(), correcta: formQuest.idCorrecta === 'a' },
+        { id: 'b', texto: formQuest.opcionB.trim(), correcta: formQuest.idCorrecta === 'b' },
+        { id: 'c', texto: formQuest.opcionC.trim(), correcta: formQuest.idCorrecta === 'c' }
+      ];
+
+      const contenidoCompleto = {
+        id: idFinal,
+        orden: ordenFinal,
+        nivel: formQuest.nivel.trim() || 'Básico',
+        puntos: puntosNum,
+        titulo: formQuest.titulo.trim(),
+        escenario: formQuest.escenario.trim(),
+        codigoInspeccion: formQuest.codigoInspeccion.trim(),
+        pista: formQuest.pista.trim() || 'Analiza con cuidado el ciclo de vida y las propiedades del widget.',
+        pregunta: formQuest.pregunta.trim(),
+        opciones: opcionesConstruidas,
+        explicacion: formQuest.explicacion.trim() || `¡Respuesta correcta (+${puntosNum} pts)!`
+      };
+
+      const payloadBD = {
+        id: idFinal,
+        orden: ordenFinal,
+        nivel: contenidoCompleto.nivel,
+        titulo: contenidoCompleto.titulo,
+        escenario: contenidoCompleto.escenario,
+        pregunta: contenidoCompleto.pregunta,
+        pista: contenidoCompleto.pista,
+        explicacion: contenidoCompleto.explicacion,
+        puntos: puntosNum,
+        contenido: contenidoCompleto
+      };
+
+      await fetch(`${SUPABASE_REST_URL}/compaprende_quests?on_conflict=id`, {
+        method: 'POST',
+        headers: obtenerHeadersSupabase('resolution=merge-duplicates,return=representation'),
+        body: JSON.stringify(payloadBD)
+      });
+
+      setMostrarFormQuestDocente(false);
+      setIdQuestEditando(null);
+      await cargarQuestsDesdeSupabase();
+    } catch (err) {
+      console.error('Error guardando quest del docente:', err);
+    } finally {
+      setGuardandoQuestDocente(false);
+    }
+  };
+
+  const eliminarQuestDocente = async (idQuest: string) => {
+    if (!esDocenteOAdmin) return;
+    try {
+      await fetch(`${SUPABASE_REST_URL}/compaprende_quests?id=eq.${encodeURIComponent(idQuest)}`, {
+        method: 'DELETE',
+        headers: obtenerHeadersSupabase('return=minimal')
+      });
+      setIdQuestConfirmarEliminar(null);
+      setQuestsActivas((prev) => prev.filter((q) => q.id !== idQuest));
+    } catch (err) {
+      console.error('Error eliminando quest:', err);
+    }
+  };
+
+  // ==========================================================================
+  // GESTIÓN DOCENTE DE EJEMPLOS (CREAR, EDITAR Y ELIMINAR PARA TODOS LOS ESTUDIANTES)
+  // ==========================================================================
+  const abrirNuevoFormularioEjemploDocente = () => {
+    setIdEjemploEditando(null);
+    setFormEjemplo({
+      unidad: 'Flutter Básico · Layouts',
+      nivel: 'Básico',
+      tiempoEstimado: '15 min',
+      titulo: '',
+      contexto: '',
+      codigoIncorrecto: '',
+      codigoCorrecto: '',
+      preguntaGuia: '',
+      opcionCorrecta: '',
+      retroCorrecta: '¡Correcto! Aplicaste la estructura adecuada.',
+      opcionIncorrecta: '',
+      retroIncorrecta: 'Incorrecto. Revisa el código optimizado a la derecha.',
+      bloque1: '',
+      bloque2: '',
+      bloque3: '',
+      bloqueDistractor: '',
+      paso1Entrada: 'Inicio de vista',
+      paso1Estado: 'Variables inicializadas',
+      paso1Salida: 'Árbol de widgets preparado',
+      paso2Entrada: 'Validación lógica',
+      paso2Estado: 'Restricciones aplicadas',
+      paso2Salida: 'Estado seguro en memoria',
+      paso3Entrada: 'Renderizado final',
+      paso3Estado: '60 FPS estables',
+      paso3Salida: 'Componente mostrado sin errores'
+    });
+    setMostrarFormEjemploDocente(true);
+  };
+
+  const iniciarEdicionEjemploDocente = (ej: any) => {
+    if (!esDocenteOAdmin || !ej) return;
+    const opCorr = ej.opcionesGuia?.find((o: any) => o.esCorrecta) || ej.opcionesGuia?.[0] || {};
+    const opInc = ej.opcionesGuia?.find((o: any) => !o.esCorrecta) || ej.opcionesGuia?.[1] || {};
+    const b1 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b1')?.fragmento || ej.bloquesDesordenados?.[0]?.fragmento || '';
+    const b2 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b2')?.fragmento || ej.bloquesDesordenados?.[1]?.fragmento || '';
+    const b3 = ej.bloquesDesordenados?.find((b: any) => b.id === 'b3')?.fragmento || ej.bloquesDesordenados?.[2]?.fragmento || '';
+    const bTrampa = ej.bloquesDesordenados?.find((b: any) => b.id === 'b_trampa')?.fragmento || '';
+    const c1 = ej.corridaEnFrio?.[0] || { entrada: '', estado: '', salida: '' };
+    const c2 = ej.corridaEnFrio?.[1] || { entrada: '', estado: '', salida: '' };
+    const c3 = ej.corridaEnFrio?.[2] || { entrada: '', estado: '', salida: '' };
+
+    setIdEjemploEditando(ej.id);
+    setFormEjemplo({
+      unidad: ej.unidad || 'Flutter Básico',
+      nivel: ej.nivel || 'Básico',
+      tiempoEstimado: ej.tiempoEstimado || '15 min',
+      titulo: ej.titulo || '',
+      contexto: ej.contexto || '',
+      codigoIncorrecto: ej.codigoRiesgosoIA || '',
+      codigoCorrecto: ej.codigoEticoAuditado || '',
+      preguntaGuia: ej.preguntaGuia || '',
+      opcionCorrecta: opCorr.texto || '',
+      retroCorrecta: opCorr.retroalimentacion || 'Respuesta correcta.',
+      opcionIncorrecta: opInc.texto || '',
+      retroIncorrecta: opInc.retroalimentacion || 'Respuesta incorrecta.',
+      bloque1: b1,
+      bloque2: b2,
+      bloque3: b3,
+      bloqueDistractor: bTrampa.replace(/^\[(INCORRECTO|RIESGO_IA)\]\s*/i, ''),
+      paso1Entrada: c1.entrada || '',
+      paso1Estado: c1.estado || '',
+      paso1Salida: c1.salida || '',
+      paso2Entrada: c2.entrada || '',
+      paso2Estado: c2.estado || '',
+      paso2Salida: c2.salida || '',
+      paso3Entrada: c3.entrada || '',
+      paso3Estado: c3.estado || '',
+      paso3Salida: c3.salida || ''
+    });
+    setMostrarFormEjemploDocente(true);
+  };
+
+  const guardarEjemploDocente = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!esDocenteOAdmin) return;
+    if (!formEjemplo.titulo.trim() || !formEjemplo.codigoCorrecto.trim() || !formEjemplo.preguntaGuia.trim()) {
+      return;
+    }
+    setGuardandoEjemploDocente(true);
+    try {
+      const idFinal = idEjemploEditando || `ej-doc-${Date.now()}`;
+      const ordenFinal = idEjemploEditando
+        ? ejemplosActivos.find((x) => x.id === idEjemploEditando)?.orden ?? ejemplosActivos.length + 1
+        : ejemplosActivos.reduce((max, x) => Math.max(max, Number(x.orden) || 0), 0) + 1;
+
+      const bloquesLista = [
+        { id: 'b2', etiqueta: 'BLOQUE B', fragmento: formEjemplo.bloque2.trim() || 'Configurar las propiedades y validaciones del widget.' },
+        ...(formEjemplo.bloqueDistractor.trim()
+          ? [{ id: 'b_trampa', etiqueta: 'DISTRACTOR', fragmento: `[INCORRECTO] ${formEjemplo.bloqueDistractor.trim()}` }]
+          : []),
+        { id: 'b1', etiqueta: 'BLOQUE A', fragmento: formEjemplo.bloque1.trim() || 'Inicializar el contenedor o estructura principal.' },
+        { id: 'b3', etiqueta: 'BLOQUE C', fragmento: formEjemplo.bloque3.trim() || 'Retornar el widget validado en el método build().' }
+      ];
+
+      const contenidoEjemplo = {
+        id: idFinal,
+        orden: ordenFinal,
+        nivel: formEjemplo.nivel,
+        tiempoEstimado: formEjemplo.tiempoEstimado || '15 min',
+        unidad: formEjemplo.unidad.trim() || 'Flutter & Bases de Datos',
+        titulo: formEjemplo.titulo.trim(),
+        contexto: formEjemplo.contexto.trim(),
+        codigoRiesgosoIA: formEjemplo.codigoIncorrecto.trim(),
+        codigoEticoAuditado: formEjemplo.codigoCorrecto.trim(),
+        preguntaGuia: formEjemplo.preguntaGuia.trim(),
+        opcionesGuia: [
+          {
+            id: 'a',
+            texto: formEjemplo.opcionCorrecta.trim() || 'Aplicar la solución optimizada.',
+            esCorrecta: true,
+            retroalimentacion: formEjemplo.retroCorrecta.trim() || '¡Respuesta correcta!'
+          },
+          {
+            id: 'b',
+            texto: formEjemplo.opcionIncorrecta.trim() || 'Mantener el código sin validaciones.',
+            esCorrecta: false,
+            retroalimentacion: formEjemplo.retroIncorrecta.trim() || 'Respuesta incorrecta.'
+          }
+        ],
+        bloquesDesordenados: bloquesLista,
+        ordenCorrecto: ['b1', 'b2', 'b3'],
+        corridaEnFrio: [
+          { paso: '1', entrada: formEjemplo.paso1Entrada || 'Paso 1', estado: formEjemplo.paso1Estado || 'Inicial', salida: formEjemplo.paso1Salida || 'OK' },
+          { paso: '2', entrada: formEjemplo.paso2Entrada || 'Paso 2', estado: formEjemplo.paso2Estado || 'Validado', salida: formEjemplo.paso2Salida || 'OK' },
+          { paso: '3', entrada: formEjemplo.paso3Entrada || 'Paso 3', estado: formEjemplo.paso3Estado || 'Estable', salida: formEjemplo.paso3Salida || 'OK' }
+        ]
+      };
+
+      const payloadBD = {
+        id: idFinal,
+        orden: ordenFinal,
+        unidad: contenidoEjemplo.unidad,
+        titulo: contenidoEjemplo.titulo,
+        contexto: contenidoEjemplo.contexto,
+        contenido: contenidoEjemplo
+      };
+
+      await fetch(`${SUPABASE_REST_URL}/compaprende_ejemplos?on_conflict=id`, {
+        method: 'POST',
+        headers: obtenerHeadersSupabase('resolution=merge-duplicates,return=representation'),
+        body: JSON.stringify(payloadBD)
+      });
+
+      setMostrarFormEjemploDocente(false);
+      setIdEjemploEditando(null);
+      await cargarEjemplosDesdeSupabase();
+    } catch (err) {
+      console.error('Error guardando ejemplo docente:', err);
+    } finally {
+      setGuardandoEjemploDocente(false);
+    }
+  };
+
+  const eliminarEjemploDocente = async (idEj: string) => {
+    if (!esDocenteOAdmin) return;
+    try {
+      await fetch(`${SUPABASE_REST_URL}/compaprende_ejemplos?id=eq.${encodeURIComponent(idEj)}`, {
+        method: 'DELETE',
+        headers: obtenerHeadersSupabase('return=minimal')
+      });
+      setIdEjemploConfirmarEliminar(null);
+      setIndiceEjemplo(0);
+      setEjemplosActivos((prev) => prev.filter((x) => x.id !== idEj));
+    } catch (err) {
+      console.error('Error eliminando ejemplo:', err);
+    }
+  };
+
+  // ==========================================================================
+  // AVISOS DE INICIO Y TEMÁTICAS DEL FORO (DOCENTE / ADMIN)
+  // ==========================================================================
   const cancelarFormularioAvisoDocente = () => {
     setIdAvisoEditando(null);
     setTituloNuevoAviso('');
@@ -2763,26 +2771,22 @@ export default function App() {
     setMostrarFormAviso(false);
   };
 
-  const publicarAvisoDocente = async (e) => {
+  const publicarAvisoDocente = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!esDocenteOAdmin) return;
-    if (!tituloNuevoAviso.trim() || !contenidoNuevoAviso.trim()) return;
+    if (!esDocenteOAdmin || !tituloNuevoAviso.trim() || !contenidoNuevoAviso.trim()) return;
     setGuardandoAviso(true);
     try {
       if (idAvisoEditando !== null) {
-        const resp = await fetch(
-          `${SUPABASE_REST_URL}/compaprende_avisos?id=eq.${encodeURIComponent(idAvisoEditando)}`,
-          {
-            method: 'PATCH',
-            headers: obtenerHeadersSupabase('return=representation'),
-            body: JSON.stringify({
-              titulo: tituloNuevoAviso.trim(),
-              contenido: contenidoNuevoAviso.trim(),
-              importancia: importanciaNuevoAviso,
-              autor_nombre: usuarioActivo?.nombre || 'Docente'
-            })
-          }
-        );
+        const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_avisos?id=eq.${encodeURIComponent(idAvisoEditando)}`, {
+          method: 'PATCH',
+          headers: obtenerHeadersSupabase('return=representation'),
+          body: JSON.stringify({
+            titulo: tituloNuevoAviso.trim(),
+            contenido: contenidoNuevoAviso.trim(),
+            importancia: importanciaNuevoAviso,
+            autor_nombre: usuarioActivo?.nombre || 'Docente'
+          })
+        });
         if (resp.ok) {
           cancelarFormularioAvisoDocente();
           await cargarAvisosDesdeSupabase();
@@ -2805,35 +2809,19 @@ export default function App() {
           await cargarAvisosDesdeSupabase();
         }
       }
-    } catch (err) {
-      console.error('Error guardando aviso docente:', err);
     } finally {
       setGuardandoAviso(false);
     }
   };
 
-  const eliminarAvisoDocente = async (idAviso) => {
+  const eliminarAvisoDocente = async (idAviso: any) => {
     if (!esDocenteOAdmin) return;
-    try {
-      await fetch(`${SUPABASE_REST_URL}/compaprende_avisos?id=eq.${encodeURIComponent(idAviso)}`, {
-        method: 'DELETE',
-        headers: obtenerHeadersSupabase('return=minimal')
-      });
-      setIdAvisoConfirmarQuitar(null);
-      if (idAvisoEditando === idAviso) cancelarFormularioAvisoDocente();
-      setAvisosInicio((prev) => prev.filter((a) => a.id !== idAviso));
-    } catch (err) {
-      console.error('Error eliminando aviso docente:', err);
-    }
-  };
-
-  const iniciarEdicionTematicaForo = (tematica) => {
-    if (!esDocenteOAdmin) return;
-    setSidebarForoAbierta(true);
-    setIdTematicaEditando(tematica.id);
-    setTituloNuevaTematica(tematica.titulo || '');
-    setDescNuevaTematica(tematica.descripcion || '');
-    setMostrarFormTematica(true);
+    await fetch(`${SUPABASE_REST_URL}/compaprende_avisos?id=eq.${encodeURIComponent(idAviso)}`, {
+      method: 'DELETE',
+      headers: obtenerHeadersSupabase('return=minimal')
+    });
+    setIdAvisoConfirmarQuitar(null);
+    setAvisosInicio((prev) => prev.filter((a) => a.id !== idAviso));
   };
 
   const cancelarFormularioTematicaForo = () => {
@@ -2843,25 +2831,20 @@ export default function App() {
     setMostrarFormTematica(false);
   };
 
-  const crearTematicaForoDocente = async (e) => {
+  const crearTematicaForoDocente = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!esDocenteOAdmin) return;
-    if (!tituloNuevaTematica.trim()) return;
+    if (!esDocenteOAdmin || !tituloNuevaTematica.trim()) return;
     setGuardandoTematica(true);
     try {
       if (idTematicaEditando) {
         const resp = await fetch(
-          `${SUPABASE_REST_URL}/compaprende_tematicas_foro?id=eq.${encodeURIComponent(
-            idTematicaEditando
-          )}`,
+          `${SUPABASE_REST_URL}/compaprende_tematicas_foro?id=eq.${encodeURIComponent(idTematicaEditando)}`,
           {
             method: 'PATCH',
             headers: obtenerHeadersSupabase('return=representation'),
             body: JSON.stringify({
               titulo: tituloNuevaTematica.trim(),
-              descripcion:
-                descNuevaTematica.trim() ||
-                'Sala temática administrada por el docente de la cátedra.'
+              descripcion: descNuevaTematica.trim() || 'Sala temática administrada por el docente.'
             })
           }
         );
@@ -2870,24 +2853,20 @@ export default function App() {
           await cargarTematicasDesdeSupabase();
         }
       } else {
-        const siguienteOrden =
-          tematicasForo.reduce((max, t) => Math.max(max, Number(t.orden) || 0), 0) + 1;
+        const siguienteOrden = tematicasForo.reduce((max, t) => Math.max(max, Number(t.orden) || 0), 0) + 1;
         const nuevoNumero = String(tematicasForo.length + 1).padStart(2, '0');
         const nuevoId = `tematica_${Date.now()}`;
-        const payloadTematica = {
-          id: nuevoId,
-          numero: nuevoNumero,
-          titulo: tituloNuevaTematica.trim(),
-          descripcion:
-            descNuevaTematica.trim() ||
-            'Sala temática agregada por el docente para discusión de los estudiantes.',
-          creado_por: usuarioActivo?.nombre || 'Docente',
-          orden: siguienteOrden
-        };
         const resp = await fetch(`${SUPABASE_REST_URL}/compaprende_tematicas_foro`, {
           method: 'POST',
           headers: obtenerHeadersSupabase('return=representation'),
-          body: JSON.stringify(payloadTematica)
+          body: JSON.stringify({
+            id: nuevoId,
+            numero: nuevoNumero,
+            titulo: tituloNuevaTematica.trim(),
+            descripcion: descNuevaTematica.trim() || 'Sala temática agregada por el docente.',
+            creado_por: usuarioActivo?.nombre || 'Docente',
+            orden: siguienteOrden
+          })
         });
         if (resp.ok) {
           cancelarFormularioTematicaForo();
@@ -2895,1141 +2874,118 @@ export default function App() {
           setTematicaForoActiva(nuevoId);
         }
       }
-    } catch (err) {
-      console.error('Error guardando temática del foro:', err);
     } finally {
       setGuardandoTematica(false);
     }
   };
 
-  const eliminarTematicaForoDocente = async (idTematica) => {
+  const eliminarTematicaForoDocente = async (idTematica: string) => {
     if (!esDocenteOAdmin) return;
-    try {
-      await fetch(
-        `${SUPABASE_REST_URL}/compaprende_tematicas_foro?id=eq.${encodeURIComponent(idTematica)}`,
-        {
-          method: 'DELETE',
-          headers: obtenerHeadersSupabase('return=minimal')
-        }
-      );
-      setIdTematicaConfirmarQuitar(null);
-      if (idTematicaEditando === idTematica) cancelarFormularioTematicaForo();
-      const restantes = tematicasForo.filter((t) => t.id !== idTematica);
-      setTematicasForo(restantes);
-      if (tematicaForoActiva === idTematica && restantes.length > 0) {
-        setTematicaForoActiva(restantes[0].id);
-      }
-    } catch (err) {
-      console.error('Error eliminando temática del foro:', err);
-    }
-  };
-
-  const cargarForoDesdeSupabase = async (correoActual = '') => {
-    try {
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_foro?select=*&order=created_at.asc`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
-      if (!resp.ok) throw new Error('Error al consultar compaprende_foro');
-      const filas = await resp.json();
-      if (Array.isArray(filas) && filas.length > 0) {
-        const agrupado = {
-          estructura_prompts: [],
-          ia_tareas_especificas: [],
-          errores_ia: [],
-          forma_usarlas: []
-        };
-        const noticiasDesdeTabla = [];
-        let aplicoNoticiasDesdeMaestro = false;
-
-        filas.forEach((f) => {
-          // 1. El registro maestro sistema_ciclo_diario_8am es la ÚNICA fuente global para que TODOS los estudiantes vean las mismas Quests, Noticias y Ejemplos
-          if (f.id === 'sistema_ciclo_diario_8am' || f.tematica === '__sistema_ciclo_8am__') {
-            const estadoGuardado = Array.isArray(f.respuestas) ? f.respuestas[0] : null;
-            if (estadoGuardado) {
-              const firmaRemota = String(
-                estadoGuardado.versionGlobal ||
-                  f.nota_administrada ||
-                  estadoGuardado.actualizadoEn ||
-                  estadoGuardado.cicloId ||
-                  ''
-              );
-              const cambioDetectado =
-                !ultimaFirmaGlobalRef.current || ultimaFirmaGlobalRef.current !== firmaRemota;
-
-              if (
-                Array.isArray(estadoGuardado.articulosNoticias) &&
-                estadoGuardado.articulosNoticias.length > 0
-              ) {
-                aplicoNoticiasDesdeMaestro = true;
-                if (cambioDetectado) {
-                  setArticulosNoticias(estadoGuardado.articulosNoticias.slice(0, 10));
-                }
-              }
-              if (
-                Array.isArray(estadoGuardado.questsActivas) &&
-                estadoGuardado.questsActivas.length > 0 &&
-                cambioDetectado
-              ) {
-                setQuestsActivas(respetarQuestsExactasGuardadas(estadoGuardado.questsActivas));
-              }
-              if (
-                Array.isArray(estadoGuardado.ejemplosActivos) &&
-                estadoGuardado.ejemplosActivos.length > 0 &&
-                cambioDetectado
-              ) {
-                setEjemplosActivos(estadoGuardado.ejemplosActivos);
-              }
-              if (firmaRemota) {
-                ultimaFirmaGlobalRef.current = firmaRemota;
-              }
-            }
-            return;
-          }
-
-          // 2. Filas de Noticias individuales (solo respaldo si el registro maestro aún no tiene artículos)
-          if (f.tematica === 'noticias_24h') {
-            const metaResp = Array.isArray(f.respuestas) && f.respuestas[0] ? f.respuestas[0] : {};
-            const urlDetectada =
-              metaResp.urlFuente ||
-              (typeof f.hora === 'string' && f.hora.startsWith('https://') ? f.hora : '');
-            noticiasDesdeTabla.push({
-              id: f.id,
-              fecha: f.hora || 'Ciclo 08:00 AM',
-              origen: metaResp.origen || f.autor || 'Fuente Oficial Verificada',
-              urlFuente: urlDetectada,
-              verificado: Boolean(metaResp.verificado || urlDetectada),
-              categoria: f.rol || 'Fuente Oficial Verificada',
-              titulo: f.mensaje || 'Noticia Técnica Verificada',
-              resumen: f.codigo || '',
-              recomendacion: f.nota_administrada || ''
-            });
-            return;
-          }
-
-          // 3. Mensajes y respuestas de TODAS las temáticas del Foro Chat (incluyendo las nuevas creadas por el Docente)
-          const claveTematica = f.tematica || 'estructura_prompts';
-          if (!agrupado[claveTematica]) {
-            agrupado[claveTematica] = [];
-          }
-          agrupado[claveTematica].push({
-            id: f.id,
-            autor: f.autor,
-            autorCorreo: f.autor_correo || '',
-            rol: f.rol || 'Estudiante de Programación III',
-            hora: f.hora || 'Ahora',
-            esPropio: Boolean(
-              correoActual &&
-                f.autor_correo &&
-                f.autor_correo.toLowerCase() === correoActual.toLowerCase()
-            ),
-            mensaje: f.mensaje,
-            codigo: f.codigo || '',
-            notaAdministrada: f.nota_administrada || '',
-            respuestas: Array.isArray(f.respuestas) ? f.respuestas : []
-          });
-        });
-
-        if (!aplicoNoticiasDesdeMaestro && noticiasDesdeTabla.length > 0) {
-          noticiasDesdeTabla.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-          setArticulosNoticias(noticiasDesdeTabla.slice(0, 10));
-        }
-        setMensajesForo(agrupado);
-      }
-    } catch (err) {
-      console.error('Error cargando foro desde Supabase:', err);
-    }
-  };
-
-  // Guarda en la base de datos el estado maestro global (Noticias + Quests de 150 PTS + Ejemplos) para que TODOS los estudiantes tengan exactamente las mismas
-  const guardarEstadoCiclo24hEnSupabase = async (
-    cicloId,
-    noticiasGuardar,
-    questsGuardar,
-    ejemplosGuardar,
-    versionGlobal = Date.now()
-  ) => {
-    try {
-      const listaNoticias10 = (noticiasGuardar || articulosNoticias).slice(0, 10);
-      const questsFijadas = respetarQuestsExactasGuardadas(
-        questsGuardar || questsActivas,
-        versionGlobal
-      );
-      const ejemplosFijados = ejemplosGuardar || ejemplosActivos;
-      const marcaTiempo = new Date().toISOString();
-
-      const filasNoticiasIndividuales = listaNoticias10.map((art, index) => ({
-        id: `noticia-activa-${String(index + 1).padStart(2, '0')}`,
-        tematica: 'noticias_24h',
-        autor: art.origen || 'Fuente Oficial Verificada',
-        autor_correo: 'verificador@codethics.unimar.edu.ve',
-        rol: art.categoria || 'Fuente Oficial Verificada',
-        hora: art.urlFuente || art.fecha || `Ciclo 08:00 AM (${cicloId})`,
-        mensaje: art.titulo || 'Noticia Técnica Verificada',
-        codigo: art.resumen || '',
-        nota_administrada: art.recomendacion || '',
-        respuestas: [
-          {
-            urlFuente: art.urlFuente || '',
-            verificado: Boolean(art.verificado || art.urlFuente),
-            origen: art.origen || ''
-          }
-        ]
-      }));
-
-      const payloadSistema = {
-        id: 'sistema_ciclo_diario_8am',
-        tematica: '__sistema_ciclo_8am__',
-        autor: usuarioActivo?.nombre || 'Agente Gemini 24h (Reinicio 08:00 AM)',
-        autor_correo: usuarioActivo?.correo || 'sistema@codethics.unimar.edu.ve',
-        rol: 'Sincronizador Global Codethics',
-        hora: cicloId,
-        mensaje:
-          'Estado global sincronizado de Noticias, Quests (150 PTS) y Ejemplos para todos los estudiantes.',
-        codigo: '',
-        nota_administrada: String(versionGlobal),
-        respuestas: [
-          {
-            cicloId,
-            versionGlobal: String(versionGlobal),
-            actualizadoEn: marcaTiempo,
-            articulosNoticias: listaNoticias10,
-            questsActivas: questsFijadas,
-            ejemplosActivos: ejemplosFijados
-          }
-        ]
-      };
-
-      await fetch(`${SUPABASE_REST_URL}/compaprende_foro?on_conflict=id`, {
-        method: 'POST',
-        headers: obtenerHeadersSupabase('resolution=merge-duplicates,return=minimal'),
-        body: JSON.stringify([payloadSistema, ...filasNoticiasIndividuales])
-      });
-
-      ultimaFirmaGlobalRef.current = String(versionGlobal);
-    } catch (err) {
-      console.error('Error guardando ciclo global en Supabase:', err);
-    }
-  };
-
-  // Verifica en la BD si el ciclo de las 8:00 AM de hoy ya existe; si existe, aplica exactamente los mismos datos a todos los estudiantes
-  const sincronizarCiclo8AMConSupabase = async () => {
-    const { cicloId8AM, segundosHasta8AM, semillaDia8AM } = calcularCicloDiario8AM();
-    setSegundosRestantes24h(segundosHasta8AM);
-
-    try {
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_foro?id=eq.sistema_ciclo_diario_8am&select=*`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
-      if (resp.ok) {
-        const filas = await resp.json();
-        const filaSistema = Array.isArray(filas) && filas[0] ? filas[0] : null;
-        const datosCiclo =
-          filaSistema && Array.isArray(filaSistema.respuestas)
-            ? filaSistema.respuestas[0]
-            : null;
-
-        if (
-          datosCiclo &&
-          datosCiclo.cicloId === cicloId8AM &&
-          Array.isArray(datosCiclo.articulosNoticias) &&
-          datosCiclo.articulosNoticias.some((a) => a && a.urlFuente)
-        ) {
-          const firmaActual = String(
-            datosCiclo.versionGlobal ||
-              filaSistema?.nota_administrada ||
-              datosCiclo.actualizadoEn ||
-              cicloId8AM
-          );
-          ultimaFirmaGlobalRef.current = firmaActual;
-          setArticulosNoticias(datosCiclo.articulosNoticias.slice(0, 10));
-          if (Array.isArray(datosCiclo.questsActivas) && datosCiclo.questsActivas.length > 0) {
-            setQuestsActivas(respetarQuestsExactasGuardadas(datosCiclo.questsActivas));
-          }
-          if (Array.isArray(datosCiclo.ejemplosActivos) && datosCiclo.ejemplosActivos.length > 0) {
-            setEjemplosActivos(datosCiclo.ejemplosActivos);
-          }
-          setEstadoGeminiIA(`Fuentes oficiales verificadas activas (${cicloId8AM})`);
-          return;
-        }
-      }
-
-      // Si es un nuevo día después de las 8:00 AM y aún no existe en la BD, generarlo y guardarlo para todos
-      await ejecutarRotacionCompleta8AMEnSupabase(cicloId8AM, semillaDia8AM);
-    } catch (err) {
-      console.error('Error sincronizando ciclo 8:00 AM con Supabase:', err);
-    }
-  };
-
-  // Carga inicial, sincronización de avisos, temáticas, racha diaria y estado global 8:00 AM
-  useEffect(() => {
-    const inicializarDatosSupabase = async () => {
-      const [listaUsuariosDB] = await Promise.all([
-        cargarUsuariosDesdeSupabase(),
-        cargarAvisosDesdeSupabase(),
-        cargarTematicasDesdeSupabase()
-      ]);
-      const correoSesion = usuarioActivo?.correo?.trim()?.toLowerCase() || '';
-      await cargarForoDesdeSupabase(correoSesion);
-      await sincronizarCiclo8AMConSupabase();
-
-      if (usuarioActivo && Array.isArray(listaUsuariosDB)) {
-        const usuarioVerificado = listaUsuariosDB.find(
-          (u) => u.correo?.toLowerCase() === correoSesion
-        );
-        if (!usuarioVerificado) {
-          localStorage.removeItem('sesion_compaprende_p3');
-          setRespuestasQuests({});
-          setEjemplosResueltosIds({});
-          setPuntosHistoricosQuests(0);
-          setUsuarioActivo(null);
-          setAlertaAcceso({
-            tipo: 'error',
-            texto:
-              'Acceso denegado: Su cuenta no figura registrada en la base de datos. Regístrese para poder ingresar.'
-          });
-        } else {
-          const usuarioConRachaActualizada = await sincronizarRachaUsuarioEnBD(usuarioVerificado);
-          const qGuardadas =
-            usuarioConRachaActualizada.quests_resueltas &&
-            typeof usuarioConRachaActualizada.quests_resueltas === 'object'
-              ? usuarioConRachaActualizada.quests_resueltas
-              : {};
-          const ejGuardados =
-            usuarioConRachaActualizada.ejemplos_resueltos &&
-            typeof usuarioConRachaActualizada.ejemplos_resueltos === 'object'
-              ? usuarioConRachaActualizada.ejemplos_resueltos
-              : {};
-          const ptsEj = Object.keys(ejGuardados).length * 50;
-          const ptsQ = Math.max(0, (Number(usuarioConRachaActualizada.puntos) || 0) - ptsEj);
-          setRespuestasQuests(qGuardadas);
-          setEjemplosResueltosIds(ejGuardados);
-          setPuntosHistoricosQuests(ptsQ);
-          setUsuarioActivo(usuarioConRachaActualizada);
-          cargarUsuariosDesdeSupabase();
-        }
-      }
-    };
-    inicializarDatosSupabase();
-
-    // Sincronización periódica cada 12s para que todos los estudiantes reciban al instante avisos, temáticas, foro y cualquier refresco IA del docente
-    const intervaloSyncBD = setInterval(async () => {
-      const actual = usuarioActivoRef.current;
-      const correoActual = actual?.correo?.trim()?.toLowerCase() || '';
-      if (actual && actual.ultima_fecha_racha !== obtenerFechaCaracasYYYYMMDD(0)) {
-        const actualizadoRacha = await sincronizarRachaUsuarioEnBD(actual);
-        setUsuarioActivo(actualizadoRacha);
-      }
-      cargarForoDesdeSupabase(correoActual);
-      cargarUsuariosDesdeSupabase();
-      cargarAvisosDesdeSupabase();
-      cargarTematicasDesdeSupabase();
-    }, 12000);
-    return () => clearInterval(intervaloSyncBD);
-  }, []);
-
-  // ==========================================================================
-  // TOUR INTERACTIVO Y DINÁMICO CON DRIVER.JS (SPOTLIGHT + CAMBIO DE SECCIÓN)
-  // ==========================================================================
-  const asegurarDriverJSCargado = () =>
-    new Promise((resolve) => {
-      if (typeof window !== 'undefined' && window.driver?.js?.driver) {
-        resolve(window.driver.js.driver);
-        return;
-      }
-      if (!document.getElementById('driver-js-css-cdn')) {
-        const link = document.createElement('link');
-        link.id = 'driver-js-css-cdn';
-        link.rel = 'stylesheet';
-        link.href = 'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css';
-        document.head.appendChild(link);
-      }
-      const scriptExistente = document.getElementById('driver-js-script-cdn');
-      if (scriptExistente) {
-        scriptExistente.addEventListener('load', () => resolve(window.driver?.js?.driver));
-        return;
-      }
-      const script = document.createElement('script');
-      script.id = 'driver-js-script-cdn';
-      script.src = 'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js';
-      script.onload = () => resolve(window.driver?.js?.driver);
-      script.onerror = () => resolve(null);
-      document.head.appendChild(script);
+    await fetch(`${SUPABASE_REST_URL}/compaprende_tematicas_foro?id=eq.${encodeURIComponent(idTematica)}`, {
+      method: 'DELETE',
+      headers: obtenerHeadersSupabase('return=minimal')
     });
-
-  const iniciarTourDriverJS = async () => {
-    const createDriver = await asegurarDriverJSCargado();
-    if (!createDriver) return;
-
-    if (driverTourRef.current) {
-      try {
-        driverTourRef.current.destroy();
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    const definicionPasos = [
-      {
-        seccion: 'principal',
-        focoEngranaje: false,
-        element: '#tour-bienvenida',
-        popover: {
-          title: '1. Bienvenido(a) a Codethics UNIMAR',
-          description:
-            'Codethics («Programa con IA y criterio propio») te guía en el uso ético de la Inteligencia Artificial aplicada a Programación III (Flutter, Dart y Bases de Datos).',
-          side: 'bottom',
-          align: 'start'
-        }
-      },
-      {
-        seccion: 'principal',
-        focoEngranaje: false,
-        element: '#tour-header-perfil',
-        popover: {
-          title: '2. Perfil Académico, Rol y Racha Diaria',
-          description:
-            'Aquí visualizas tu nombre, rol activo, tu Puntaje Ético acumulado (PTS) y tu Racha Diaria de días seguidos conectándote a Codethics.',
-          side: 'bottom',
-          align: 'end'
-        }
-      },
-      {
-        seccion: 'principal',
-        focoEngranaje: false,
-        element: '#tour-accesos-rapidos',
-        popover: {
-          title: '3. Módulos de Aprendizaje',
-          description:
-            'Desde estas tarjetas (o desde la barra superior) puedes saltar directamente a Ejemplos en Flutter, Noticias IA 24h, Quests de 150 PTS y el Foro Chat.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'principal',
-        focoEngranaje: false,
-        element: '#tour-leaderboard',
-        popover: {
-          title: '4. Leaderboard en Tiempo Real',
-          description:
-            'Compite sanamente con tus compañeros de Programación III. Cada Ejemplo resuelto suma +50 PTS y cada Quest correcta suma +150 PTS en Supabase.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'principal',
-        focoEngranaje: false,
-        element: '#tour-auditor-checklist',
-        popover: {
-          title: '5. Auditor Dart en Vivo y Checklist Ético',
-          description:
-            'Pega fragmentos sugeridos por IA para detectar malas prácticas (como usar !, llamar setState en build o olvidar dispose) y marca tu lista de verificación antes de entregar.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'ejemplos',
-        focoEngranaje: false,
-        element: '#tour-seccion-ejemplos',
-        popover: {
-          title: '6. Ejemplos Interactivos y Corrida en Frío',
-          description:
-            'Compara código riesgoso generado por IA contra código Flutter auditado, responde la pregunta guía, ordena los bloques lógicos (+50 PTS) y ejecuta la corrida en frío paso a paso.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'ejemplos',
-        focoEngranaje: false,
-        element: '#tour-boton-ayuda',
-        popover: {
-          title: '7. Botón de Ayuda « ! » (Ejemplos y Quests)',
-          description:
-            'En los apartados de Ejemplos y Quests verás este botón « ! » en la esquina superior derecha de los cuadros. Púlsalo para ver una explicación corta y básica de los comandos de Flutter.',
-          side: 'left',
-          align: 'start'
-        }
-      },
-      {
-        seccion: 'noticias',
-        focoEngranaje: false,
-        element: '#tour-seccion-noticias',
-        popover: {
-          title: '8. Temas de Interés y Noticias IA (08:00 AM)',
-          description:
-            'Cada día a las 08:00 AM se actualizan las noticias buenas y malas sobre la IA usada en entornos de programación (máximo 10 artículos sincronizados en Supabase).',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'quests',
-        focoEngranaje: false,
-        element: '#tour-seccion-quests',
-        popover: {
-          title: '9. Quests Diarias de 150 Puntos',
-          description:
-            'Resuelve misiones de IA aplicada a Flutter a nivel básico y medio. Se renuevan todos los días a las 08:00 AM para todos los usuarios y cada acierto suma +150 PTS a tu cuenta.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'foro',
-        focoEngranaje: false,
-        element: '#tour-seccion-foro',
-        popover: {
-          title: '10. Foro Chat Estudiantil Sincronizado',
-          description:
-            'Participa en las 4 temáticas sobre IA en Flutter, adjunta código Dart, responde a tus compañeros y administra notas colaborativas guardadas directamente en Supabase.',
-          side: 'top',
-          align: 'center'
-        }
-      },
-      {
-        seccion: 'principal',
-        focoEngranaje: true,
-        element: '#tour-btn-engranaje',
-        popover: {
-          title: '11. Menú de Ajustes (Engranaje)',
-          description:
-            'Aquí puedes alternar entre Modo Claro y Modo Noche, repetir este tour interactivo con Driver.js cuando quieras o cerrar tu sesión de forma segura.',
-          side: 'bottom',
-          align: 'start'
-        }
-      }
-    ];
-
-    setSeccionActiva('principal');
-    setMenuEngranajeAbierto(false);
-    setTourActivo(true);
-
-    let driverInstance = null;
-
-    const irAPasoConSeccion = (indiceDestino) => {
-      if (indiceDestino < 0 || indiceDestino >= definicionPasos.length) {
-        if (driverInstance) driverInstance.destroy();
-        return;
-      }
-      const pasoTarget = definicionPasos[indiceDestino];
-      setSeccionActiva(pasoTarget.seccion);
-      setMenuEngranajeAbierto(Boolean(pasoTarget.focoEngranaje));
-      setIndicePasoTour(indiceDestino);
-      setTimeout(() => {
-        if (driverInstance) {
-          driverInstance.drive(indiceDestino);
-        }
-      }, 110);
-    };
-
-    driverInstance = createDriver({
-      showProgress: true,
-      animate: true,
-      smoothScroll: true,
-      allowClose: true,
-      overlayColor: 'rgba(2, 16, 36, 0.78)',
-      stagePadding: 8,
-      stageRadius: 10,
-      popoverClass: 'compaprende-driver-popover',
-      nextBtnText: 'Siguiente →',
-      prevBtnText: '← Anterior',
-      doneBtnText: '¡Finalizar Tour!',
-      progressText: 'Paso {{current}} de {{total}}',
-      onNextClick: () => {
-        const idxActual = driverInstance.getActiveIndex() ?? 0;
-        if (idxActual + 1 < definicionPasos.length) {
-          irAPasoConSeccion(idxActual + 1);
-        } else {
-          driverInstance.destroy();
-        }
-      },
-      onPrevClick: () => {
-        const idxActual = driverInstance.getActiveIndex() ?? 0;
-        if (idxActual - 1 >= 0) {
-          irAPasoConSeccion(idxActual - 1);
-        }
-      },
-      onDestroyed: () => {
-        setTourActivo(false);
-        setMenuEngranajeAbierto(false);
-      },
-      steps: definicionPasos
-    });
-
-    driverTourRef.current = driverInstance;
-    setTimeout(() => {
-      driverInstance.drive(0);
-    }, 120);
-  };
-
-  useEffect(() => {
-    try {
-      if (usuarioActivo) {
-        localStorage.setItem('sesion_compaprende_p3', JSON.stringify(usuarioActivo));
-        const yaVioTour = localStorage.getItem('tour_visto_compaprende_driver_p3');
-        if (!yaVioTour) {
-          localStorage.setItem('tour_visto_compaprende_driver_p3', 'si');
-          setTimeout(() => {
-            iniciarTourDriverJS();
-          }, 350);
-        }
-      } else {
-        localStorage.removeItem('sesion_compaprende_p3');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [usuarioActivo]);
-
-  // Función que guarda automáticamente el progreso de puntos, quests y ejemplos en Supabase
-  const guardarProgresoUsuarioEnSupabase = async (
-    nuevosPuntosTotales,
-    nuevosAportesTexto,
-    nuevasQuestsMap,
-    nuevosEjemplosMap
-  ) => {
-    const usuarioTarget = usuarioActivoRef.current || usuarioActivo;
-    if (!usuarioTarget || !usuarioTarget.correo) return;
-    try {
-      setEstadoSincronizacionBD('Guardando progreso en Supabase...');
-      const filtroUsuario = usuarioTarget.id
-        ? `id=eq.${encodeURIComponent(usuarioTarget.id)}`
-        : `correo=ilike.${encodeURIComponent(usuarioTarget.correo.trim())}`;
-      const payloadProgreso = {
-        puntos: nuevosPuntosTotales,
-        aportes: nuevosAportesTexto,
-        quests_resueltas: nuevasQuestsMap,
-        ejemplos_resueltos: nuevosEjemplosMap
-      };
-
-      const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_usuarios?${filtroUsuario}`,
-        {
-          method: 'PATCH',
-          headers: obtenerHeadersSupabase('return=representation'),
-          body: JSON.stringify(payloadProgreso)
-        }
-      );
-
-      if (!resp.ok) {
-        const detalleErr = await resp.text();
-        throw new Error(detalleErr || `HTTP ${resp.status}`);
-      }
-
-      const actualizado = await resp.json();
-      const filaActualizada = Array.isArray(actualizado) ? actualizado[0] : null;
-      const correoComparar = usuarioTarget.correo.trim().toLowerCase();
-
-      setUsuarioActivo((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...(filaActualizada || {}),
-              ...payloadProgreso
-            }
-          : prev
-      );
-
-      setUsuarios((prev) =>
-        prev.map((u) =>
-          (usuarioTarget.id && u.id === usuarioTarget.id) ||
-          u.correo?.trim()?.toLowerCase() === correoComparar
-            ? filaActualizada || {
-                ...u,
-                ...payloadProgreso
-              }
-            : u
-        )
-      );
-
-      setEstadoSincronizacionBD('Progreso guardado en Supabase');
-      cargarUsuariosDesdeSupabase();
-    } catch (err) {
-      console.error('Error guardando progreso en Supabase:', err);
-      setEstadoSincronizacionBD('Error al guardar progreso en Supabase');
-    }
-  };
-
-  // Guardar llave de Gemini API cuando el usuario la configure
-  const guardarClaveGeminiAPI = (nuevaClave) => {
-    const limpia = (nuevaClave || '').trim();
-    setGeminiApiKey(limpia);
-    setInputGeminiKey(limpia);
-    try {
-      if (limpia) {
-        localStorage.setItem('compaprende_gemini_api_key', limpia);
-        setEstadoGeminiIA('Gemini API Conectada (Ciclo 08:00 AM en vivo)');
-      } else {
-        localStorage.removeItem('compaprende_gemini_api_key');
-        setEstadoGeminiIA('Modo Respaldo Gemini 08:00 AM Activo');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Persistencia local complementaria a Supabase
-  useEffect(() => {
-    try {
-      localStorage.setItem('compaprende_noticias_gemini_24h', JSON.stringify(articulosNoticias));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [articulosNoticias]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('compaprende_quests_gemini_24h', JSON.stringify(questsActivas));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [questsActivas]);
-
-  // Reloj sincronizado con las 08:00 AM todos los días (misma hora para todos los usuarios)
-  useEffect(() => {
-    const intervalo = setInterval(() => {
-      const { cicloId8AM, segundosHasta8AM, semillaDia8AM } = calcularCicloDiario8AM();
-      setSegundosRestantes24h(segundosHasta8AM);
-      // Cuando el reloj cruza exactamente las 08:00:00 AM, sincroniza/dispara la renovación global en Supabase
-      if (segundosHasta8AM >= 86399) {
-        ejecutarRotacionCompleta8AMEnSupabase(cicloId8AM, semillaDia8AM);
-      }
-    }, 1000);
-    return () => clearInterval(intervalo);
-  }, []);
-
-  // Obtiene las Quests acordes a la semana incremental actual (Semana 1 = solo Flutter Básico)
-  const obtenerPoolQuestsIncremental = (semanaActiva = planIncrementalActual.semana) => {
-    const todas = [...QUESTS_PROGRAMACION_III, ...POOL_NUEVAS_QUESTS_IA];
-    if (semanaActiva === 1) {
-      return todas.filter((q) => (q.semanaIncremental || 1) === 1);
-    }
-    return todas.filter((q) => (q.semanaIncremental || 1) <= semanaActiva);
-  };
-
-  // Rotación integral de las 08:00 AM que invoca el Agente Verificador y fija el mismo estado global para todos los estudiantes
-  const ejecutarRotacionCompleta8AMEnSupabase = async (cicloId8AM, semillaDia = 0) => {
-    try {
-      const respEdge = await fetch(SUPABASE_EDGE_AGENTE_IA_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'todo',
-          semilla: semillaDia,
-          guardarEnBD: true
-        })
-      });
-      if (respEdge.ok) {
-        const dataEdge = await respEdge.json();
-        if (dataEdge?.ok) {
-          const listaNoticiasOficial = Array.isArray(dataEdge.articulosNoticias)
-            ? dataEdge.articulosNoticias.slice(0, 10)
-            : Array.isArray(dataEdge.noticias)
-            ? dataEdge.noticias.slice(0, 10)
-            : articulosNoticias;
-          const questsActualizadas =
-            Array.isArray(dataEdge.quests) && dataEdge.quests.length > 0
-              ? normalizarListaQuests3Opciones(dataEdge.quests, semillaDia || 1)
-              : questsActivas;
-          const ejemplosActualizados =
-            Array.isArray(dataEdge.ejemplos) && dataEdge.ejemplos.length > 0
-              ? dataEdge.ejemplos
-              : ejemplosActivos;
-          setArticulosNoticias(listaNoticiasOficial);
-          setQuestsActivas(questsActualizadas);
-          setEjemplosActivos(ejemplosActualizados);
-          await guardarEstadoCiclo24hEnSupabase(
-            cicloId8AM,
-            listaNoticiasOficial,
-            questsActualizadas,
-            ejemplosActualizados,
-            semillaDia || Date.now()
-          );
-          setEstadoGeminiIA(
-            `Fuentes oficiales verificadas 08:00 AM (${planIncrementalActual.etiquetaNivel})`
-          );
-          return;
-        }
-      }
-    } catch (err) {
-      console.error('Error invocando Edge Function 08:00 AM:', err);
+    setIdTematicaConfirmarQuitar(null);
+    const restantes = tematicasForo.filter((t) => t.id !== idTematica);
+    setTematicasForo(restantes);
+    if (tematicaForoActiva === idTematica && restantes.length > 0) {
+      setTematicaForoActiva(restantes[0].id);
     }
   };
 
   // ==========================================================================
-  // BOTÓN EXCLUSIVO DEL DOCENTE / ADMIN: REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
-  // Actualiza simultáneamente Quests, Noticias y Ejemplos para toda la sección
+  // REGISTRO CON CAPTCHA ANTI-BOTS + CIFRADO DE CONTRASEÑAS Y CÉDULAS
   // ==========================================================================
-  const ejecutarRefrescoGlobalDocenteIA = async () => {
-    if (!esDocenteOAdmin) return;
-    setRefrescandoTodoIA(true);
-    setBuscandoNoticiaIA(true);
-    setActualizandoQuestIA(true);
-    setActualizandoEjemploIA(true);
-    setAvisoRefrescoDocente('');
-    setEstadoGeminiIA('Actualizando Quests, Noticias y Ejemplos con IA para todos los estudiantes...');
-
-    const { cicloId8AM, segundosHasta8AM } = calcularCicloDiario8AM();
-    const nuevaSemillaGlobal = Date.now();
-
-    try {
-      const respEdge = await fetch(SUPABASE_EDGE_AGENTE_IA_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'todo',
-          semilla: nuevaSemillaGlobal,
-          guardarEnBD: true
-        })
-      });
-
-      if (respEdge.ok) {
-        const dataEdge = await respEdge.json();
-        if (dataEdge?.ok) {
-          const nuevasNoticias10 = Array.isArray(dataEdge.articulosNoticias)
-            ? dataEdge.articulosNoticias.slice(0, 10)
-            : Array.isArray(dataEdge.noticias)
-            ? dataEdge.noticias.slice(0, 10)
-            : articulosNoticias;
-          const nuevasQuestsFijas =
-            Array.isArray(dataEdge.quests) && dataEdge.quests.length > 0
-              ? normalizarListaQuests3Opciones(dataEdge.quests, nuevaSemillaGlobal)
-              : questsActivas;
-          const nuevosEjemplosFijos =
-            Array.isArray(dataEdge.ejemplos) && dataEdge.ejemplos.length > 0
-              ? dataEdge.ejemplos
-              : ejemplosActivos;
-
-          setArticulosNoticias(nuevasNoticias10);
-          setQuestsActivas(nuevasQuestsFijas);
-          setEjemplosActivos(nuevosEjemplosFijos);
-          setIndiceEjemplo(0);
-          setOpcionGuiaElegida(null);
-          setBloquesSeleccionados([]);
-          setMensajeValidacionBloques(null);
-          setPasoCorridaActual(0);
-          setSegundosRestantes24h(segundosHasta8AM);
-
-          await guardarEstadoCiclo24hEnSupabase(
-            cicloId8AM,
-            nuevasNoticias10,
-            nuevasQuestsFijas,
-            nuevosEjemplosFijos,
-            nuevaSemillaGlobal
-          );
-
-          setEstadoGeminiIA('Quests, Noticias y Ejemplos sincronizados para todos los estudiantes');
-          setAvisoRefrescoDocente(
-            '¡Actualización completada! Todos los estudiantes ven ahora exactamente las mismas Quests, Noticias y Ejemplos.'
-          );
-        }
-      }
-    } catch (err) {
-      console.error('Error en refresco global docente IA:', err);
-      setAvisoRefrescoDocente('Ocurrió un error temporal al refrescar el contenido con IA.');
-    } finally {
-      setRefrescandoTodoIA(false);
-      setBuscandoNoticiaIA(false);
-      setActualizandoQuestIA(false);
-      setActualizandoEjemploIA(false);
-    }
-  };
-
-  // ==========================================================================
-  // 1. AGENTE VERIFICADOR 24H (08:00 AM) PARA NOTICIAS REALES EN SUPABASE
-  // ==========================================================================
-  const ejecutarActualizacionAgenteIA = async () => {
-    setBuscandoNoticiaIA(true);
-    setEstadoGeminiIA(
-      'Consultando fuentes oficiales en vivo (Flutter, Dart, Google Devs y GitHub Advisories)...'
-    );
-    const { segundosHasta8AM } = calcularCicloDiario8AM();
-
-    try {
-      const respEdge = await fetch(SUPABASE_EDGE_AGENTE_IA_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'noticias',
-          semilla: Date.now() + indicePoolIA * 31 + 5,
-          guardarEnBD: true
-        })
-      });
-      if (respEdge.ok) {
-        const dataEdge = await respEdge.json();
-        const listaRecibida = Array.isArray(dataEdge?.articulosNoticias)
-          ? dataEdge.articulosNoticias
-          : Array.isArray(dataEdge?.noticias)
-          ? [...dataEdge.noticias, ...articulosNoticias]
-          : [];
-        if (dataEdge?.ok && listaRecibida.length > 0) {
-          setArticulosNoticias(listaRecibida.slice(0, 10));
-          setIndicePoolIA((prev) => prev + 2);
-          setSegundosRestantes24h(segundosHasta8AM);
-          setEstadoGeminiIA('Noticias oficiales verificadas actualizadas en Supabase');
-          setBuscandoNoticiaIA(false);
-          return;
-        }
-      }
-    } catch (err) {
-      console.error('Error consultando Edge Function IA para noticias verificadas:', err);
-      setEstadoGeminiIA('Error temporal de red al consultar fuentes oficiales');
-    }
-    setBuscandoNoticiaIA(false);
-  };
-
-  // ==========================================================================
-  // 2. AGENTE VERIFICADOR 24H PARA CASOS PRÁCTICOS / EJEMPLOS DE FLUTTER
-  // ==========================================================================
-  const ejecutarRotacionEjemploIA24h = async () => {
-    setActualizandoEjemploIA(true);
-    setEstadoGeminiIA('Generando nuevo caso práctico verificado en docs.flutter.dev / dart.dev...');
-    const { segundosHasta8AM } = calcularCicloDiario8AM();
-
-    try {
-      const casoActualRef = ejemplosActivos[indiceEjemplo] || ejemplosActivos[0];
-      const respEdge = await fetch(SUPABASE_EDGE_AGENTE_IA_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'ejemplos',
-          semilla: Date.now() + indicePoolEjemplosIA * 19 + 3,
-          guardarEnBD: true,
-          titulosExcluidos: [casoActualRef?.codigoBase, casoActualRef?.titulo].filter(Boolean)
-        })
-      });
-      if (respEdge.ok) {
-        const dataEdge = await respEdge.json();
-        if (dataEdge?.ok && Array.isArray(dataEdge.ejemplos) && dataEdge.ejemplos.length > 0) {
-          setEjemplosActivos(dataEdge.ejemplos);
-          setIndicePoolEjemplosIA((prev) => prev + 1);
-          setIndiceEjemplo(0);
-          setOpcionGuiaElegida(null);
-          setBloquesSeleccionados([]);
-          setMensajeValidacionBloques(null);
-          setPasoCorridaActual(0);
-          setSegundosRestantes24h(segundosHasta8AM);
-          setEstadoGeminiIA('Nuevo caso práctico verificado cargado en CASO 01');
-          setActualizandoEjemploIA(false);
-          return;
-        }
-      }
-    } catch (err) {
-      console.error('Error consultando Edge Function para Casos Prácticos:', err);
-    }
-    setActualizandoEjemploIA(false);
-  };
-
-  // ==========================================================================
-  // 3. AGENTE VERIFICADOR 24H PARA QUESTS (150 PTS C/U, SIN REPETIR, 3 OPCIONES ALEATORIAS)
-  // ==========================================================================
-  const ejecutarRotacionQuestIA24h = async () => {
-    setActualizandoQuestIA(true);
-    setEstadoGeminiIA(
-      `Cargando 4 Quests nuevas verificadas (${planIncrementalActual.etiquetaNivel}, respuestas A/B/C aleatorias)...`
-    );
-    const { segundosHasta8AM } = calcularCicloDiario8AM();
-    const nuevaSemilla = Date.now() + indicePoolQuestsIA * 29 + 11;
-
-    try {
-      const respEdge = await fetch(SUPABASE_EDGE_AGENTE_IA_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'quests',
-          semilla: nuevaSemilla,
-          guardarEnBD: true
-        })
-      });
-      if (respEdge.ok) {
-        const dataEdge = await respEdge.json();
-        if (dataEdge?.ok && Array.isArray(dataEdge.quests) && dataEdge.quests.length > 0) {
-          setQuestsActivas(normalizarListaQuests3Opciones(dataEdge.quests));
-          setIndicePoolQuestsIA((prev) => prev + 1);
-          setSegundosRestantes24h(segundosHasta8AM);
-          setEstadoGeminiIA(
-            `4 Quests nuevas verificadas en docs oficiales (${planIncrementalActual.etiquetaNivel})`
-          );
-          setActualizandoQuestIA(false);
-          return;
-        }
-      }
-    } catch (err) {
-      console.error('Error consultando Edge Function IA para Quests:', err);
-    }
-    setActualizandoQuestIA(false);
-  };
-
-  const formatearReloj24h = (totalSeg) => {
-    const h = String(Math.floor(totalSeg / 3600)).padStart(2, '0');
-    const m = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, '0');
-    const s = String(totalSeg % 60).padStart(2, '0');
-    return `${h}:${m}:${s}`;
-  };
-
-  // Manejador del Easter Egg (18 clics seguidos en 2026)
-  const manejarClicEasterEgg2026 = () => {
-    if (timerEasterEggRef.current) clearTimeout(timerEasterEggRef.current);
-    const nuevoConteo = clics2026 + 1;
-    if (nuevoConteo >= 18) {
-      setClics2026(0);
-      window.open('https://www.youtube.com/watch?v=vHSNZK4Je-Y', '_blank', 'noopener,noreferrer');
-    } else {
-      setClics2026(nuevoConteo);
-      timerEasterEggRef.current = setTimeout(() => setClics2026(0), 2500);
-    }
-  };
-
-  // Navegación del Tour Animado Simple
-  const irPasoTour = (nuevoIndice) => {
-    if (nuevoIndice < 0 || nuevoIndice >= PASOS_TOUR_JSON.length) {
-      setTourActivo(false);
-      setMenuEngranajeAbierto(false);
-      return;
-    }
-    const pasoObj = PASOS_TOUR_JSON[nuevoIndice];
-    setIndicePasoTour(nuevoIndice);
-    setSeccionActiva(pasoObj.seccion);
-    setMenuEngranajeAbierto(Boolean(pasoObj.focoEngranaje));
-  };
-
-  // ==========================================================================
-  // REGISTRO E INICIO DE SESIÓN CON VALIDACIÓN ESTRICTA DE CORREO Y CÉDULA ÚNICOS
-  // ==========================================================================
-  const manejarRegistro = async (e) => {
+  const manejarRegistro = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlertaAcceso({ tipo: '', texto: '' });
 
     const nombreLimpio = nombre.trim();
     const cedulaEntrada = cedula.trim().toUpperCase();
     const digitosCedula = extraerDigitosCedula(cedulaEntrada);
-    const cedulaFormateada = formatearCedulaEstandar(cedulaEntrada);
     const correoLimpio = correo.trim().toLowerCase();
 
-    // 1. Validaciones de campos obligatorios y formato
     if (!nombreLimpio || !cedulaEntrada || !correoLimpio || !clave || !confirmarClave) {
+      setAlertaAcceso({ tipo: 'error', texto: 'Todos los campos son obligatorios para completar el registro.' });
+      return;
+    }
+    if (!captchaValido || Date.now() - tiempoAperturaRegistroRef.current < 1000) {
       setAlertaAcceso({
         tipo: 'error',
-        texto: 'Todos los campos son obligatorios para completar el registro.'
+        texto: 'Debes completar correctamente la verificación anti-bots (CAPTCHA) antes de registrarte.'
       });
+      setSemillaCaptcha((s) => s + 1);
       return;
     }
     if (nombreLimpio.length < 3) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Ingrese su nombre y apellido válidos (mínimo 3 caracteres).'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu nombre y apellido válidos (mínimo 3 caracteres).' });
       return;
     }
     const regexCedula = /^[VEJ]-?\d{1,3}(\.?\d{3}){1,2}$|^[VEJ]?-?\d{6,9}$/i;
     if (!regexCedula.test(cedulaEntrada) || digitosCedula.length < 6 || digitosCedula.length > 9) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Formato de cédula inválido. Ingrese entre 6 y 9 dígitos (ej. V-29.412.880).'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'Formato de cédula inválido. Ingresa entre 6 y 9 dígitos (ej. V-29.412.880).' });
       return;
     }
     const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!regexCorreo.test(correoLimpio)) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Ingrese una dirección de correo electrónico válida.'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa una dirección de correo electrónico válida.' });
       return;
     }
     if (clave.length < 6) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'La contraseña debe tener al menos 6 caracteres.'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'La contraseña debe tener al menos 6 caracteres.' });
       return;
     }
     if (clave !== confirmarClave) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Las contraseñas ingresadas no coinciden.'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'Las contraseñas ingresadas no coinciden.' });
       return;
     }
 
     setCargandoAuth(true);
     try {
-      // 2. Consultar todos los correos y cédulas en vivo para impedir duplicados incluso con distinto formato (V-29.000.000 vs 29000000)
-      const respExiste = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_usuarios?select=id,correo,cedula`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
-      );
-
-      if (!respExiste.ok) {
-        throw new Error('No se pudo verificar la disponibilidad en la base de datos.');
-      }
-
+      const respExiste = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?select=id,correo,cedula`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (!respExiste.ok) throw new Error('Error verificando disponibilidad.');
       const existentes = await respExiste.json();
-      if (Array.isArray(existentes) && existentes.length > 0) {
-        const correoDuplicado = existentes.some(
-          (u) => String(u.correo || '').trim().toLowerCase() === correoLimpio
-        );
-        const cedulaDuplicada = existentes.some(
-          (u) => extraerDigitosCedula(u.cedula) === digitosCedula
-        );
+      const blindNuevo = obtenerIndiceCiegoCedula(cedulaEntrada);
 
-        if (correoDuplicado && cedulaDuplicada) {
+      if (Array.isArray(existentes)) {
+        const correoDuplicado = existentes.some((u) => String(u.correo || '').trim().toLowerCase() === correoLimpio);
+        const cedulaDuplicada = existentes.some((u) => obtenerIndiceCiegoCedula(u.cedula) === blindNuevo);
+
+        if (correoDuplicado || cedulaDuplicada) {
           setAlertaAcceso({
             tipo: 'error',
-            texto:
-              'Registro rechazado: Tanto el correo electrónico como la cédula ingresada ya pertenecen a cuentas existentes. Inicie sesión.'
+            texto: correoDuplicado && cedulaDuplicada
+              ? 'Registro rechazado: Tanto el correo como la cédula ya pertenecen a cuentas registradas.'
+              : correoDuplicado
+              ? 'Registro rechazado: Este correo electrónico ya se encuentra registrado.'
+              : 'Registro rechazado: Esta cédula de identidad ya está asignada a otra cuenta.'
           });
-          setCargandoAuth(false);
-          return;
-        }
-        if (correoDuplicado) {
-          setAlertaAcceso({
-            tipo: 'error',
-            texto:
-              'Registro rechazado: No puedes crear 2 cuentas con el mismo correo electrónico. Este correo ya se encuentra registrado.'
-          });
-          setCargandoAuth(false);
-          return;
-        }
-        if (cedulaDuplicada) {
-          setAlertaAcceso({
-            tipo: 'error',
-            texto:
-              'Registro rechazado: No pueden existir 2 cuentas con la misma cédula asignada. Esta cédula de identidad ya está registrada.'
-          });
+          setSemillaCaptcha((s) => s + 1);
           setCargandoAuth(false);
           return;
         }
       }
 
-      // 3. Insertar automáticamente como rol 'usuario' (estudiante) e iniciar su racha diaria en 1
+      // Cifrar tanto la cédula como la contraseña antes de transmitir y guardar en la BD
+      const cedulaCifrada = cifrarCedulaUsuario(cedulaEntrada);
+      const claveCifrada = cifrarClaveUsuario(clave);
       const hoyRegistro = obtenerFechaCaracasYYYYMMDD(0);
+
       const payloadNuevoUsuario = {
         nombre: nombreLimpio,
-        cedula: cedulaFormateada,
+        cedula: cedulaCifrada,
         correo: correoLimpio,
-        clave,
+        clave: claveCifrada,
         rol: 'usuario',
         materia: 'Programación III (Flutter y BD Básica)',
         puntos: 0,
         racha_dias: 1,
         mejor_racha: 1,
         ultima_fecha_racha: hoyRegistro,
-        aportes: '0 Quests + 0 Ejemplos IA',
+        aportes: '0 Quests + 0 Ejemplos',
         quests_resueltas: {},
         ejemplos_resueltos: {}
       };
@@ -4042,128 +2998,96 @@ export default function App() {
 
       if (!respInsert.ok) {
         const detalleError = await respInsert.text();
+        setSemillaCaptcha((s) => s + 1);
         if (/correo/i.test(detalleError)) {
-          setAlertaAcceso({
-            tipo: 'error',
-            texto:
-              'Registro rechazado: Este correo electrónico ya está asignado a otra cuenta en la base de datos.'
-          });
+          setAlertaAcceso({ tipo: 'error', texto: 'Este correo electrónico ya está registrado en la base de datos.' });
           setCargandoAuth(false);
           return;
         }
         if (/cedula/i.test(detalleError)) {
-          setAlertaAcceso({
-            tipo: 'error',
-            texto:
-              'Registro rechazado: Esta cédula de identidad ya está asignada a otra cuenta en la base de datos.'
-          });
+          setAlertaAcceso({ tipo: 'error', texto: 'Esta cédula de identidad ya está registrada en la base de datos.' });
           setCargandoAuth(false);
           return;
         }
-        throw new Error(detalleError || 'No fue posible guardar el registro.');
+        throw new Error(detalleError);
       }
 
       const insertado = await respInsert.json();
-      const nuevoUsuarioDB =
-        Array.isArray(insertado) && insertado[0]
-          ? insertado[0]
-          : { id: Date.now(), ...payloadNuevoUsuario };
-
+      const nuevoUsuarioDB = Array.isArray(insertado) && insertado[0] ? insertado[0] : { id: Date.now(), ...payloadNuevoUsuario };
       setUsuarios((prev) => [...prev, nuevoUsuarioDB]);
       setVistaAcceso('login');
       setNombre('');
       setCedula('');
       setClave('');
       setConfirmarClave('');
+      setSemillaCaptcha((s) => s + 1);
       setAlertaAcceso({
         tipo: 'exito',
-        texto:
-          '¡Cuenta creada exitosamente con rol de Estudiante! Ingrese ahora su correo y contraseña para iniciar sesión.'
+        texto: '¡Cuenta creada con contraseña y cédula cifradas! Ahora inicia sesión con tu correo y contraseña.'
       });
     } catch (err) {
       console.error('Error en registro:', err);
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Error al verificar o guardar el registro. Revise su conexión e intente nuevamente.'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'No se pudo completar el registro. Intenta nuevamente.' });
     } finally {
       setCargandoAuth(false);
     }
   };
 
-  const manejarLogin = async (e) => {
+  const manejarLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlertaAcceso({ tipo: '', texto: '' });
-
     const correoLimpio = correo.trim().toLowerCase();
-    if (!correoLimpio || !clave) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'Debe ingresar su correo electrónico y su contraseña.'
-      });
-      return;
-    }
 
-    const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!regexCorreo.test(correoLimpio)) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'El formato del correo electrónico ingresado no es válido.'
-      });
+    if (!correoLimpio || !clave) {
+      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu correo electrónico y tu contraseña.' });
       return;
     }
 
     setCargandoAuth(true);
     try {
-      // Consulta en tiempo real a Supabase para verificar si el usuario está registrado
       const resp = await fetch(
-        `${SUPABASE_REST_URL}/compaprende_usuarios?correo=ilike.${encodeURIComponent(
-          correoLimpio
-        )}&select=*`,
-        {
-          method: 'GET',
-          headers: obtenerHeadersSupabase()
-        }
+        `${SUPABASE_REST_URL}/compaprende_usuarios?correo=ilike.${encodeURIComponent(correoLimpio)}&select=*`,
+        { method: 'GET', headers: obtenerHeadersSupabase() }
       );
-
-      if (!resp.ok) {
-        throw new Error('Error al consultar las credenciales en Supabase.');
-      }
-
+      if (!resp.ok) throw new Error('Error consultando credenciales.');
       const resultados = await resp.json();
 
-      // Validación estricta: Si NO se encuentra registrado en la base de datos, NO permite entrar
       if (!Array.isArray(resultados) || resultados.length === 0) {
         setAlertaAcceso({
           tipo: 'error',
-          texto: `Acceso denegado: El correo "${correoLimpio}" NO se encuentra registrado en la base de datos. Regístrese primero en la pestaña "2. REGISTRARSE" para poder entrar.`
+          texto: `El correo "${correoLimpio}" no está registrado. Crea tu cuenta primero en la pestaña "Crear cuenta".`
         });
         setCargandoAuth(false);
         return;
       }
 
       const usuarioDB = resultados[0];
-
-      // Validación estricta de contraseña contra la base de datos
-      if (usuarioDB.clave !== clave) {
-        setAlertaAcceso({
-          tipo: 'error',
-          texto: 'Contraseña incorrecta. Verifique sus credenciales e intente nuevamente.'
-        });
+      if (!verificarClaveUsuario(clave, usuarioDB.clave)) {
+        setAlertaAcceso({ tipo: 'error', texto: 'Contraseña incorrecta. Verifica tus datos e intenta de nuevo.' });
         setCargandoAuth(false);
         return;
       }
 
-      // Sincronizar racha diaria en la base de datos y restaurar el progreso del usuario
+      // Si existía un registro legado sin cifrar, migrarlo automáticamente a formato cifrado
+      const requiereMigrarClave = !String(usuarioDB.clave || '').startsWith('sha256$');
+      const requiereMigrarCedula = usuarioDB.cedula && !String(usuarioDB.cedula).startsWith('ced_enc$');
+      if (requiereMigrarClave || requiereMigrarCedula) {
+        const patchSeguridad: any = {};
+        if (requiereMigrarClave) patchSeguridad.clave = cifrarClaveUsuario(clave);
+        if (requiereMigrarCedula) patchSeguridad.cedula = cifrarCedulaUsuario(usuarioDB.cedula);
+        try {
+          await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?id=eq.${encodeURIComponent(usuarioDB.id)}`, {
+            method: 'PATCH',
+            headers: obtenerHeadersSupabase('return=minimal'),
+            body: JSON.stringify(patchSeguridad)
+          });
+          Object.assign(usuarioDB, patchSeguridad);
+        } catch {}
+      }
+
       const usuarioConRacha = await sincronizarRachaUsuarioEnBD(usuarioDB);
-      const qGuardadas =
-        usuarioConRacha.quests_resueltas && typeof usuarioConRacha.quests_resueltas === 'object'
-          ? usuarioConRacha.quests_resueltas
-          : {};
-      const ejGuardados =
-        usuarioConRacha.ejemplos_resueltos && typeof usuarioConRacha.ejemplos_resueltos === 'object'
-          ? usuarioConRacha.ejemplos_resueltos
-          : {};
+      const qGuardadas = usuarioConRacha.quests_resueltas && typeof usuarioConRacha.quests_resueltas === 'object' ? usuarioConRacha.quests_resueltas : {};
+      const ejGuardados = usuarioConRacha.ejemplos_resueltos && typeof usuarioConRacha.ejemplos_resueltos === 'object' ? usuarioConRacha.ejemplos_resueltos : {};
       const ptsEj = Object.keys(ejGuardados).length * 50;
       const ptsQ = Math.max(0, (Number(usuarioConRacha.puntos) || 0) - ptsEj);
 
@@ -4172,70 +3096,190 @@ export default function App() {
       setPuntosHistoricosQuests(ptsQ);
       setUsuarioActivo(usuarioConRacha);
       setClave('');
+
       await Promise.all([
         cargarUsuariosDesdeSupabase(),
+        cargarQuestsDesdeSupabase(),
+        cargarEjemplosDesdeSupabase(),
         cargarForoDesdeSupabase(usuarioConRacha.correo),
         cargarAvisosDesdeSupabase(),
         cargarTematicasDesdeSupabase()
       ]);
     } catch (err) {
-      console.error('Error en login Supabase:', err);
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: 'No fue posible verificar su cuenta con la base de datos Supabase. Intente nuevamente.'
-      });
+      console.error('Error en login:', err);
+      setAlertaAcceso({ tipo: 'error', texto: 'No fue posible iniciar sesión. Verifica tu conexión.' });
     } finally {
       setCargandoAuth(false);
     }
   };
 
-  // Auditor en vivo de código Flutter / Dart
+  // Tour Interactivo con Driver.js (Sin apartado de Noticias ni IA)
+  const iniciarTourDriverJS = () => {
+    const createDriver = (window as any)?.driver?.js?.driver;
+    if (!createDriver) return;
+    if (driverTourRef.current) {
+      try {
+        driverTourRef.current.destroy();
+      } catch {}
+    }
+
+    const definicionPasos = [
+      {
+        seccion: 'principal',
+        element: '#tour-bienvenida',
+        popover: {
+          title: '1. Portal Estudiantil Codethics',
+          description: 'Bienvenido a tu comunidad de Ingeniería de Sistemas. Aquí conectas teoría, práctica, foro colaborativo y retos evaluados por tu docente.',
+          side: 'bottom',
+          align: 'start'
+        }
+      },
+      {
+        seccion: 'principal',
+        element: '#tour-header-perfil',
+        popover: {
+          title: '2. Puntos, Racha Diaria y Mi Espacio',
+          description: 'En la barra superior ves tus puntos acumulados, tu racha de días consecutivos conectado y tu perfil con cédula cifrada.',
+          side: 'bottom',
+          align: 'end'
+        }
+      },
+      {
+        seccion: 'principal',
+        element: '#tour-accesos-rapidos',
+        popover: {
+          title: '3. Aprender Haciendo',
+          description: 'Salta directo a los Ejemplos interactivos y a las Quests publicadas por el profesor.',
+          side: 'bottom',
+          align: 'center'
+        }
+      },
+      {
+        seccion: 'principal',
+        element: '#tour-leaderboard',
+        popover: {
+          title: '4. Leaderboard en Tiempo Real',
+          description: 'Consulta la clasificación de estudiantes según las Quests y Ejemplos resueltos.',
+          side: 'top',
+          align: 'center'
+        }
+      },
+      {
+        seccion: 'ejemplos',
+        element: '#tour-seccion-ejemplos',
+        popover: {
+          title: '5. Ejemplos Prácticos Paso a Paso',
+          description: 'Analiza los casos creados por el docente, responde con el botón obligatorio «RESPONDER», ordena los bloques (+50 pts) y revisa la corrida en frío.',
+          side: 'top',
+          align: 'center'
+        }
+      },
+      {
+        seccion: 'quests',
+        element: '#tour-seccion-quests',
+        popover: {
+          title: '6. Quests y Progreso',
+          description: 'Resuelve los retos publicados por el profesor para subir de nivel y sumar puntos en el ranking.',
+          side: 'top',
+          align: 'center'
+        }
+      },
+      {
+        seccion: 'foro',
+        element: '#tour-seccion-foro',
+        popover: {
+          title: '7. Foro Estudiantil',
+          description: 'Comparte dudas, fragmentos de código Dart/SQL y respuestas por temáticas.',
+          side: 'top',
+          align: 'center'
+        }
+      }
+    ];
+
+    setSeccionActiva('principal');
+    setMenuEngranajeAbierto(false);
+
+    let driverInstance: any = null;
+    const irAPaso = (idx: number) => {
+      if (idx < 0 || idx >= definicionPasos.length) {
+        if (driverInstance) driverInstance.destroy();
+        return;
+      }
+      setSeccionActiva(definicionPasos[idx].seccion);
+      setTimeout(() => {
+        if (driverInstance) driverInstance.drive(idx);
+      }, 110);
+    };
+
+    driverInstance = createDriver({
+      showProgress: true,
+      animate: true,
+      smoothScroll: true,
+      allowClose: true,
+      overlayColor: 'rgba(23, 29, 53, 0.72)',
+      stagePadding: 8,
+      stageRadius: 12,
+      popoverClass: 'compaprende-driver-popover',
+      nextBtnText: 'Siguiente →',
+      prevBtnText: '← Anterior',
+      doneBtnText: '¡Listo!',
+      progressText: 'Paso {{current}} de {{total}}',
+      onNextClick: () => {
+        const actual = driverInstance.getActiveIndex() ?? 0;
+        if (actual + 1 < definicionPasos.length) irAPaso(actual + 1);
+        else driverInstance.destroy();
+      },
+      onPrevClick: () => {
+        const actual = driverInstance.getActiveIndex() ?? 0;
+        if (actual - 1 >= 0) irAPaso(actual - 1);
+      },
+      steps: definicionPasos
+    });
+
+    driverTourRef.current = driverInstance;
+    setTimeout(() => driverInstance.drive(0), 120);
+  };
+
+  // Inspector estático Dart en Inicio
   const ejecutarAuditoriaFlutter = () => {
-    const lista = [];
+    const lista: any[] = [];
     if (/[\w\]\)']\s*!(?!=)/.test(codigoAuditor)) {
       lista.push({
-        regla: 'Abuso del operador nulo forzado (!)',
-        detalle:
-          'Se detectó el operador (!). Si el valor llega null en ejecución, Flutter lanzará "Null check operator used on a null value". Usa ?? o variables String?.'
+        regla: 'Uso riesgoso del operador nulo forzado (!)',
+        detalle: 'Si el valor llega null en ejecución, Flutter lanzará una excepción. Reemplázalo por tipos anulables y ??.'
       });
     }
     if (/Widget\s+build[\s\S]*setState\s*\(/.test(codigoAuditor)) {
       lista.push({
         regla: 'Llamada a setState() dentro de build()',
-        detalle:
-          'Invocar setState() dentro del método build() provoca un ciclo infinito de reconstrucción de pantalla. Mueve la inicialización a initState().'
+        detalle: 'Invocar setState() dentro de build() provoca un ciclo infinito de reconstrucción. Usa initState().'
       });
     }
     if (codigoAuditor.includes('TextEditingController') && !codigoAuditor.includes('dispose(')) {
       lista.push({
-        regla: 'TextEditingController sin método dispose()',
-        detalle:
-          'Instanciaste un controlador de texto pero no sobrescribiste @override void dispose() para liberar la memoria RAM.'
+        regla: 'TextEditingController sin dispose()',
+        detalle: 'Debes sobrescribir @override void dispose() para liberar la memoria del controlador.'
       });
     }
     if (codigoAuditor.includes('rawQuery') && codigoAuditor.includes('$')) {
       lista.push({
         regla: 'Consulta SQL concatenada en sqflite',
-        detalle:
-          'Evita interpolar variables con $ dentro de rawQuery. Utiliza db.query() con "where: \'campo = ?\'" y "whereArgs".'
+        detalle: 'Evita interpolar variables con $ en rawQuery. Usa db.query() con "?" y whereArgs.'
       });
     }
     if (lista.length === 0) {
       lista.push({
-        regla: 'Sin vulnerabilidades críticas detectadas',
-        detalle: 'El fragmento cumple con las pautas básicas de Null Safety, ciclo de vida y consultas parametrizadas.'
+        regla: 'Sin vulnerabilidades detectadas',
+        detalle: 'El fragmento cumple con las buenas prácticas de Null Safety, ciclo de vida y SQL parametrizado.'
       });
     }
     setHallazgosAuditor(lista);
   };
 
-  // Funciones del Foro Chat (con guardado automático en Supabase)
-  const publicarMensajeForo = async (texto, codigo, limpiarCampos) => {
+  // Foro Chat
+  const publicarMensajeForo = async (texto: string, codigo: string, limpiarCampos: () => void) => {
     if (!texto.trim()) return;
-    const horaActual = new Date().toLocaleTimeString('es-VE', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    const horaActual = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
     const etiquetaRolForo =
       rolUsuarioActual === 'docente'
         ? 'Docente de Programación III'
@@ -4261,9 +3305,7 @@ export default function App() {
     }));
     limpiarCampos();
 
-    // Guardado automático en la tabla compaprende_foro de Supabase
     try {
-      setEstadoSincronizacionBD('Guardando comentario en Supabase...');
       await fetch(`${SUPABASE_REST_URL}/compaprende_foro`, {
         method: 'POST',
         headers: obtenerHeadersSupabase('return=representation'),
@@ -4281,19 +3323,14 @@ export default function App() {
         })
       });
       await cargarForoDesdeSupabase(usuarioActivo?.correo || '');
-      setEstadoSincronizacionBD('Comentario guardado en Supabase');
     } catch (err) {
-      console.error('Error guardando mensaje en Supabase:', err);
-      setEstadoSincronizacionBD('Error al guardar comentario');
+      console.error('Error publicando en foro:', err);
     }
   };
 
-  const enviarRespuestaForo = async (idMensaje) => {
+  const enviarRespuestaForo = async (idMensaje: string) => {
     if (!textoRespuesta.trim()) return;
-    const horaActual = new Date().toLocaleTimeString('es-VE', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    const horaActual = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
     const nuevaResp = {
       id: 'r-' + Date.now(),
       autor: usuarioActivo ? usuarioActivo.nombre : 'Estudiante',
@@ -4301,15 +3338,12 @@ export default function App() {
       texto: textoRespuesta.trim(),
       codigo: mostrarCodigoRespuesta ? codigoRespuesta.trim() : ''
     };
-
-    const mensajeActual = (mensajesForo[tematicaForoActiva] || []).find(
-      (m) => m.id === idMensaje
-    );
+    const mensajeActual = (mensajesForo[tematicaForoActiva] || []).find((m) => m.id === idMensaje);
     const nuevasRespuestas = [...(mensajeActual?.respuestas || []), nuevaResp];
 
     setMensajesForo((prev) => ({
       ...prev,
-      [tematicaForoActiva]: prev[tematicaForoActiva].map((m) =>
+      [tematicaForoActiva]: (prev[tematicaForoActiva] || []).map((m) =>
         m.id === idMensaje ? { ...m, respuestas: nuevasRespuestas } : m
       )
     }));
@@ -4318,96 +3352,85 @@ export default function App() {
     setCodigoRespuesta('');
     setMostrarCodigoRespuesta(false);
 
-    // Guardado automático de la respuesta en Supabase
     try {
-      setEstadoSincronizacionBD('Guardando respuesta en Supabase...');
-      await fetch(
-        `${SUPABASE_REST_URL}/compaprende_foro?id=eq.${encodeURIComponent(idMensaje)}`,
-        {
-          method: 'PATCH',
-          headers: obtenerHeadersSupabase('return=representation'),
-          body: JSON.stringify({ respuestas: nuevasRespuestas })
-        }
-      );
-      await cargarForoDesdeSupabase(usuarioActivo?.correo || '');
-      setEstadoSincronizacionBD('Respuesta guardada en Supabase');
-    } catch (err) {
-      console.error('Error guardando respuesta en Supabase:', err);
-      setEstadoSincronizacionBD('Error al guardar respuesta');
-    }
+      await fetch(`${SUPABASE_REST_URL}/compaprende_foro?id=eq.${encodeURIComponent(idMensaje)}`, {
+        method: 'PATCH',
+        headers: obtenerHeadersSupabase('return=representation'),
+        body: JSON.stringify({ respuestas: nuevasRespuestas })
+      });
+    } catch {}
   };
 
-  const guardarNotaAdministrada = async (idMensaje) => {
+  const guardarNotaAdministrada = async (idMensaje: string) => {
     const notaLimpia = textoAdministrarNota.trim();
     setMensajesForo((prev) => ({
       ...prev,
-      [tematicaForoActiva]: prev[tematicaForoActiva].map((m) =>
+      [tematicaForoActiva]: (prev[tematicaForoActiva] || []).map((m) =>
         m.id === idMensaje ? { ...m, notaAdministrada: notaLimpia } : m
       )
     }));
     setIdComentarioAdministrando(null);
     setTextoAdministrarNota('');
-
-    // Guardado automático de la nota administrada en Supabase
     try {
-      setEstadoSincronizacionBD('Actualizando nota en Supabase...');
-      await fetch(
-        `${SUPABASE_REST_URL}/compaprende_foro?id=eq.${encodeURIComponent(idMensaje)}`,
-        {
-          method: 'PATCH',
-          headers: obtenerHeadersSupabase('return=representation'),
-          body: JSON.stringify({ nota_administrada: notaLimpia })
-        }
-      );
-      await cargarForoDesdeSupabase(usuarioActivo?.correo || '');
-      setEstadoSincronizacionBD('Nota guardada en Supabase');
-    } catch (err) {
-      console.error('Error guardando nota administrada en Supabase:', err);
-      setEstadoSincronizacionBD('Error al guardar nota');
+      await fetch(`${SUPABASE_REST_URL}/compaprende_foro?id=eq.${encodeURIComponent(idMensaje)}`, {
+        method: 'PATCH',
+        headers: obtenerHeadersSupabase('return=representation'),
+        body: JSON.stringify({ nota_administrada: notaLimpia })
+      });
+    } catch {}
+  };
+
+  const manejarClicEasterEgg2026 = () => {
+    if (timerEasterEggRef.current) clearTimeout(timerEasterEggRef.current);
+    const nuevo = clics2026 + 1;
+    if (nuevo >= 18) {
+      setClics2026(0);
+      window.open('https://www.youtube.com/watch?v=vHSNZK4Je-Y', '_blank', 'noopener,noreferrer');
+    } else {
+      setClics2026(nuevo);
+      timerEasterEggRef.current = setTimeout(() => setClics2026(0), 2500);
     }
   };
 
-  // Cálculo de puntos éticos (Quests + Ejemplos resueltos por bloques)
+  // ==========================================================================
+  // CÁLCULO DE PUNTOS, NIVEL, RACHA Y LEADERBOARD CON CÉDULAS PROTEGIDAS
+  // ==========================================================================
   const puntosEjemplos = Object.keys(ejemplosResueltosIds).length * 50;
   const puntosQuests = puntosHistoricosQuests + puntosEjemplos;
 
-  // Construcción dinámica de la Leaderboard sincronizada con Supabase ordenando de mayor a menor puntaje
   const cantidadQuestsCorrectasVisibles = Object.entries(respuestasQuests).filter(([idQ, resp]) => {
-    const todasLasQuests = [...QUESTS_PROGRAMACION_III, ...questsActivas];
-    const q = todasLasQuests.find((item) => item.id === idQ);
-    const op = q?.opciones.find((o) => o.id === resp);
+    const q = questsActivas.find((item) => item.id === idQ);
+    const op = q?.opciones?.find((o: any) => o.id === resp);
     return Boolean(op?.correcta);
   }).length;
-  const cantidadQuestsCorrectas = Math.max(
-    cantidadQuestsCorrectasVisibles,
-    Math.round(puntosHistoricosQuests / 150)
-  );
-
-  const aportesUsuarioActual = `${cantidadQuestsCorrectas} Quests + ${
-    Object.keys(ejemplosResueltosIds).length
-  } Ejemplos IA`;
-
-  const baseRankingUsuarios =
-    usuarios.length > 0 ? usuarios : LEADERBOARD_ESTUDIANTES_BASE;
+  const cantidadQuestsCorrectas = Math.max(cantidadQuestsCorrectasVisibles, Math.round(puntosHistoricosQuests / 150));
+  const aportesUsuarioActual = `${cantidadQuestsCorrectas} Quests + ${Object.keys(ejemplosResueltosIds).length} Ejemplos`;
 
   const rachaDiasActual = Math.max(1, Number(usuarioActivo?.racha_dias) || 1);
   const mejorRachaActual = Math.max(rachaDiasActual, Number(usuarioActivo?.mejor_racha) || 1);
 
+  // Nivel progresivo cada 500 pts (exactamente como en el diseño Figma: NIVEL 01..99 y barra / 500 pts)
+  const nivelActualNumero = Math.floor(puntosQuests / 500) + 1;
+  const etiquetaNivelFigma = `NIVEL ${String(nivelActualNumero).padStart(2, '0')}`;
+  const metaSiguienteNivel = nivelActualNumero * 500;
+  const puntosFaltantesNivel = Math.max(0, metaSiguienteNivel - puntosQuests);
+  const porcentajeBarraNivel = Math.min(100, Math.round(((puntosQuests % 500) / 500) * 100));
+  const questsPendientesCount = questsActivas.filter((q) => !respuestasQuests[q.id]).length;
+
+  const baseRankingUsuarios = usuarios.length > 0 ? usuarios : LEADERBOARD_ESTUDIANTES_BASE;
   const listaLeaderboardOrdenada = [
     ...baseRankingUsuarios
       .filter(
         (u) =>
           (!u.rol || String(u.rol).toLowerCase() === 'usuario') &&
-          (!usuarioActivo ||
-            (u.correo?.toLowerCase() !== usuarioActivo.correo?.toLowerCase() &&
-              u.cedula !== usuarioActivo.cedula))
+          (!usuarioActivo || u.correo?.toLowerCase() !== usuarioActivo.correo?.toLowerCase())
       )
       .map((u) => ({
-        id: u.id || u.correo || u.cedula,
+        id: u.id || u.correo || u.nombre,
         nombre: u.nombre,
-        cedula: u.cedula,
-        racha: Math.max(1, Number(u.racha_dias) || 1),
-        aportes: u.aportes || '0 Quests + 0 Ejemplos IA',
+        cedulaMostrar: enmascararCedulaPublica(u.cedula, esAdmin),
+        racha: Math.max(1, Number(u.racha_dias) || Number(u.racha) || 1),
+        aportes: String(u.aportes || '0 Quests + 0 Ejemplos').replace(/\s*IA\b/g, ''),
         puntos: Number(u.puntos) || 0,
         esUsuarioActual: false
       })),
@@ -4416,7 +3439,7 @@ export default function App() {
           {
             id: usuarioActivo.id || 'usuario-activo',
             nombre: usuarioActivo.nombre,
-            cedula: usuarioActivo.cedula,
+            cedulaMostrar: descifrarCedulaUsuario(usuarioActivo.cedula),
             racha: rachaDiasActual,
             aportes: aportesUsuarioActual,
             puntos: puntosQuests,
@@ -4426,45 +3449,94 @@ export default function App() {
       : [])
   ].sort((a, b) => b.puntos - a.puntos);
 
-  // Paleta institucional pulida de Codethics (contraste limpio, bordes suaves y elevación sutil)
   const tema = {
-    fondoVeteado: modoNoche
-      ? 'radial-gradient(circle at 14% 18%, rgba(30, 136, 229, 0.18) 0%, transparent 45%), radial-gradient(circle at 86% 78%, rgba(0, 86, 179, 0.22) 0%, transparent 50%), linear-gradient(165deg, #050F1E 0%, #091931 54%, #061224 100%)'
-      : 'radial-gradient(circle at 12% 16%, rgba(144, 202, 249, 0.42) 0%, transparent 44%), radial-gradient(circle at 88% 82%, rgba(30, 136, 229, 0.15) 0%, transparent 48%), linear-gradient(165deg, #EAF3FC 0%, #F7FAFF 54%, #E2EFFB 100%)',
-    tarjeta: modoNoche ? 'rgba(11, 27, 52, 0.94)' : 'rgba(255, 255, 255, 0.97)',
-    tarjetaSecundaria: modoNoche ? '#102544' : '#F0F6FE',
-    textoPrincipal: modoNoche ? '#F8FAFC' : '#00224B',
-    textoSecundario: modoNoche ? '#B8D4F8' : '#234876',
-    borde: modoNoche ? 'rgba(96, 165, 250, 0.34)' : '#C5DDF8',
-    azulOscuro: '#00224B',
-    azulMedio: '#0056B3',
-    azulClaro: '#E8F2FE'
+    tarjeta: modoNoche ? '#161b30' : '#ffffff',
+    tarjetaSecundaria: modoNoche ? '#1d233d' : '#fafafd',
+    textoPrincipal: modoNoche ? '#f3f5fc' : '#171d35',
+    textoSecundario: modoNoche ? '#9da5c0' : '#6a7187',
+    borde: modoNoche ? '#283152' : '#e7e9f2'
   };
 
-  // Validación reactiva en tiempo real para impedir correos o cédulas duplicadas durante el registro
+  // Validaciones reactivas en vivo de Correo y Cédula (mediante Blind Index cifrado)
   const digitosCedulaEnVivo = extraerDigitosCedula(cedula);
-  const usuarioDuplicadoCedulaEnVivo =
-    digitosCedulaEnVivo.length >= 6
-      ? usuarios.find((u) => extraerDigitosCedula(u.cedula) === digitosCedulaEnVivo)
-      : null;
-  const cedulaYaRegistradaEnVivo = Boolean(usuarioDuplicadoCedulaEnVivo);
-
+  const blindCedulaEnVivo = digitosCedulaEnVivo.length >= 6 ? obtenerIndiceCiegoCedula(cedula) : '';
+  const cedulaYaRegistradaEnVivo = Boolean(
+    blindCedulaEnVivo && usuarios.some((u) => obtenerIndiceCiegoCedula(u.cedula) === blindCedulaEnVivo)
+  );
   const correoLimpioEnVivo = correo.trim().toLowerCase();
   const formatoCorreoValidoEnVivo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpioEnVivo);
-  const usuarioDuplicadoCorreoEnVivo =
-    correoLimpioEnVivo.length >= 4
-      ? usuarios.find((u) => String(u.correo || '').trim().toLowerCase() === correoLimpioEnVivo)
-      : null;
-  const correoYaRegistradoEnVivo = Boolean(usuarioDuplicadoCorreoEnVivo);
+  const correoYaRegistradoEnVivo = Boolean(
+    correoLimpioEnVivo.length >= 4 &&
+      usuarios.some((u) => String(u.correo || '').trim().toLowerCase() === correoLimpioEnVivo)
+  );
   const clavesNoCoincidenEnVivo = confirmarClave.length > 0 && clave !== confirmarClave;
   const bloqueoFormularioRegistro =
     cargandoAuth ||
+    !captchaValido ||
     cedulaYaRegistradaEnVivo ||
     correoYaRegistradoEnVivo ||
     clavesNoCoincidenEnVivo;
 
+  // Resultados de búsqueda rápida en la barra superior (⌘K) — Ejemplos, Quests y Foro (Sin Noticias)
+  const terminoBusqueda = busquedaGlobalTop.trim().toLowerCase();
+  const resultadosBusquedaRapida =
+    terminoBusqueda.length >= 2
+      ? [
+          ...ejemplosActivos
+            .filter((ej) => `${ej.titulo} ${ej.unidad} ${ej.contexto}`.toLowerCase().includes(terminoBusqueda))
+            .slice(0, 3)
+            .map((ej, idx) => ({
+              id: `b-ej-${ej.id}`,
+              tipo: 'Ejemplo',
+              titulo: ej.titulo,
+              sub: ej.unidad,
+              accion: () => {
+                const pos = ejemplosActivos.findIndex((x) => x.id === ej.id);
+                if (pos >= 0) setIndiceEjemplo(pos);
+                cambiarSeccionConTransicion('ejemplos');
+              }
+            })),
+          ...questsActivas
+            .filter((q) => `${q.titulo} ${q.nivel} ${q.escenario}`.toLowerCase().includes(terminoBusqueda))
+            .slice(0, 3)
+            .map((q) => ({
+              id: `b-q-${q.id}`,
+              tipo: 'Quest',
+              titulo: q.titulo,
+              sub: `+${q.puntos} pts · ${q.nivel}`,
+              accion: () => cambiarSeccionConTransicion('quests')
+            })),
+          ...tematicasForo
+            .filter((t) => `${t.titulo} ${t.descripcion}`.toLowerCase().includes(terminoBusqueda))
+            .slice(0, 2)
+            .map((t) => ({
+              id: `b-f-${t.id}`,
+              tipo: 'Foro',
+              titulo: t.titulo,
+              sub: t.descripcion,
+              accion: () => {
+                setTematicaForoActiva(t.id);
+                cambiarSeccionConTransicion('foro');
+              }
+            }))
+        ]
+      : [];
+
+  // Conversaciones recientes aplanadas para la tarjeta "La duda de uno, el avance de todos." en Inicio
+  const conversacionesRecientesHome = Object.entries(mensajesForo)
+    .flatMap(([idTem, lista]) => {
+      const metaTem = tematicasForo.find((t) => t.id === idTem);
+      return (lista || []).map((m) => ({
+        ...m,
+        idTematica: idTem,
+        nombreTematica: (metaTem?.titulo || 'COMUNIDAD').toUpperCase()
+      }));
+    })
+    .slice(-2)
+    .reverse();
+
   // ==========================================================================
-  // VISTA 1: REGISTRO E INICIO DE SESIÓN OBLIGATORIO (BULMA 1.0 + SUPABASE)
+  // VISTA 1: ACCESO AL PORTAL (ESTÉTICA FIGMA + CAPTCHA ANTI-BOTS + CIFRADO)
   // ==========================================================================
   if (!usuarioActivo) {
     return (
@@ -4472,3265 +3544,4206 @@ export default function App() {
         data-theme="light"
         style={{
           minHeight: '100vh',
-          backgroundColor: '#E3F0FC',
-          backgroundImage:
-            'radial-gradient(circle at 12% 18%, rgba(144, 202, 249, 0.6) 0%, transparent 42%), radial-gradient(circle at 88% 80%, rgba(30, 136, 229, 0.24) 0%, transparent 48%), linear-gradient(160deg, #DCEBFA 0%, #F4F9FF 52%, #D4E7FA 100%)',
-          backgroundAttachment: 'fixed',
+          backgroundColor: '#f6f7fb',
+          color: '#171d35',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between'
         }}
       >
         <style>{`
-          .codethics-auth-card .label {
-            color: #002855 !important;
-            font-size: 0.8rem !important;
-            font-weight: 800 !important;
+          .nexo-auth-card .label {
+            color: #171d35 !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
             margin-bottom: 0.3rem !important;
           }
-          .codethics-auth-card .input {
-            background-color: #FFFFFF !important;
-            color: #002855 !important;
-            border-color: #90CAF9;
-            font-weight: 600;
-            box-shadow: inset 0 1px 2px rgba(0, 40, 85, 0.05);
+          .nexo-auth-card .input {
+            background-color: #f6f7fb !important;
+            color: #171d35 !important;
+            border: 1px solid #e7e9f2 !important;
+            border-radius: 10px !important;
+            font-weight: 500;
+            box-shadow: none !important;
+            height: 2.65rem;
           }
-          .codethics-auth-card .input::placeholder {
-            color: #6B8BAE !important;
+          .nexo-auth-card .input:focus {
+            background-color: #ffffff !important;
+            border-color: #5146e5 !important;
+            box-shadow: 0 0 0 3px rgba(81, 70, 229, 0.14) !important;
           }
-          .codethics-auth-card .input:focus {
-            border-color: #0056B3 !important;
-            box-shadow: 0 0 0 0.16em rgba(30, 136, 229, 0.25) !important;
+          .nexo-auth-card .input.is-danger {
+            border-color: #dc2626 !important;
+            background-color: #fef2f2 !important;
           }
-          .codethics-auth-card .input.is-danger {
-            border-color: #D32F2F !important;
-            background-color: #FFF8F8 !important;
-          }
-          .codethics-auth-card .input.is-success {
-            border-color: #1B8A5A !important;
-          }
-          .codethics-auth-tabs.tabs.is-toggle li a {
-            border-color: #90CAF9;
-            background-color: #EBF4FF;
-            color: #002855;
-            font-weight: 800;
-            font-size: 0.82rem;
-          }
-          .codethics-auth-tabs.tabs.is-toggle li.is-active a {
-            background-color: #002855 !important;
-            border-color: #002855 !important;
-            color: #FFFFFF !important;
+          .nexo-auth-card .input.is-success {
+            border-color: #465f23 !important;
           }
         `}</style>
 
-        {/* Encabezado Hero Superior con Bulma + Logo Oficial Codethics */}
-        <header className="codethics-hero-header" style={{ padding: '0.95rem 1.5rem' }}>
-          <div
-            className="container is-max-widescreen"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.9rem'
-            }}
-          >
+        {/* Barra superior de bienvenida estilo Figma */}
+        <header
+          style={{
+            backgroundColor: '#ffffff',
+            borderBottom: '1px solid #e8eaf2',
+            minHeight: '76px',
+            padding: '12px 32px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img
+              src="/favicon-codethics.png"
+              alt="Codethics"
+              width={36}
+              height={36}
+              style={{ width: '36px', height: '36px', borderRadius: '9px', objectFit: 'contain' }}
+            />
             <div>
-              <div className="tags has-addons" style={{ marginBottom: '0.3rem' }}>
-                <span className="tag is-info is-dark" style={{ fontWeight: 800, letterSpacing: '0.5px' }}>
-                  UNIMAR
-                </span>
-                <span
-                  className="tag"
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.14)',
-                    color: '#E1EFFE',
-                    fontWeight: 700
-                  }}
-                >
-                  Ingeniería de Sistemas · Programación III
-                </span>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#171d35', lineHeight: 1.1, letterSpacing: '-0.5px' }}>
+                Codethics
               </div>
-              <h1
-                className="title is-4"
-                style={{ color: '#FFFFFF', fontWeight: 900, margin: 0, letterSpacing: '-0.2px' }}
-              >
-                Codethics — Programa con IA y criterio propio
-              </h1>
+              <div style={{ fontSize: '9.5px', fontWeight: 600, color: '#6a7187', letterSpacing: '0.6px', marginTop: '2px' }}>
+                INGENIERÍA DE SISTEMAS · UNIMAR
+              </div>
             </div>
-            <LogoCodethicsBanner height={46} />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span
+              style={{
+                backgroundColor: '#f0eeff',
+                color: '#5146e5',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                fontSize: '11.5px',
+                fontWeight: 600
+              }}
+            >
+              🔒 Contraseñas y cédulas cifradas (SHA-256)
+            </span>
+            <span
+              style={{
+                backgroundColor: '#f0f5da',
+                color: '#485b22',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                fontSize: '11.5px',
+                fontWeight: 600
+              }}
+            >
+              🛡️ Registro protegido con CAPTCHA
+            </span>
           </div>
         </header>
 
-        {/* Tarjeta Central Bulma 1.0 de Acceso */}
-        <main className="section" style={{ padding: '2rem 1rem', flex: 1, display: 'flex', alignItems: 'center' }}>
+        {/* Cuerpo dividido: Hero Figma a la izquierda + Tarjeta de Acceso a la derecha */}
+        <main
+          style={{
+            maxWidth: '1144px',
+            width: '100%',
+            margin: '0 auto',
+            padding: '32px 20px',
+            flex: 1,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: '28px',
+            alignItems: 'center'
+          }}
+        >
+          {/* Columna izquierda inspirada en el Hero del Figma */}
           <div
-            className="card codethics-bulma-card codethics-auth-card codethics-anim-derecha"
             style={{
-              maxWidth: '510px',
-              width: '100%',
-              margin: '0 auto',
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #C5DDF8',
-              boxShadow: '0 20px 48px rgba(0, 34, 75, 0.14)',
-              overflow: 'hidden'
+              backgroundColor: '#201b55',
+              borderRadius: '20px',
+              padding: '32px',
+              color: '#ffffff',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '22px'
             }}
           >
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                padding: '1.15rem 1.5rem 0.9rem',
-                borderBottom: '1px solid #DCEBFA',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '0.45rem'
-              }}
-            >
-              <LogoCodethicsBanner height={56} sinMarco />
-              <div className="tags has-addons" style={{ marginBottom: 0 }}>
-                <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
-                  Flutter &amp; Bases de Datos
-                </span>
-                <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#003876' }}>
-                  🔥 Rachas Diarias Activas
-                </span>
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #002855 0%, #004494 100%)',
-                padding: '1.05rem 1.5rem',
-                borderBottom: '3px solid #1E88E5'
-              }}
-            >
-              <p style={{ color: '#90CAF9', fontSize: '0.72rem', fontWeight: 800, margin: 0, letterSpacing: '0.5px' }}>
-                PLATAFORMA ACADÉMICA AUDITADA · ACCESO VERIFICADO
+            <div>
+              <span
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: '#38316e',
+                  color: '#d9d6ff',
+                  fontSize: '10px',
+                  fontWeight: 600,
+                  padding: '5px 12px',
+                  borderRadius: '12px',
+                  letterSpacing: '0.5px',
+                  marginBottom: '16px'
+                }}
+              >
+                APRENDER HACIENDO · PROGRAMACIÓN III
+              </span>
+              <h1 style={{ fontSize: '32px', fontWeight: 700, lineHeight: 1.2, color: '#ffffff', margin: '0 0 12px 0' }}>
+                Menos teoría suelta.
+                <br />
+                Más ideas en acción.
+              </h1>
+              <p style={{ fontSize: '13.5px', color: '#cbc8e8', lineHeight: 1.55, margin: 0 }}>
+                Ejemplos prácticos guiados por tu profesor, foro estudiantil colaborativo, sistema de rachas diarias y retos con puntos en tiempo real.
               </p>
-              <h2 className="title is-5" style={{ color: '#FFFFFF', fontWeight: 900, margin: '0.2rem 0 0 0' }}>
-                {vistaAcceso === 'login'
-                  ? 'Iniciar Sesión en Codethics'
-                  : 'Registro de Estudiante (Validación Única)'}
-              </h2>
             </div>
 
-            <div className="card-content" style={{ padding: '1.35rem 1.5rem 1.5rem' }}>
-              {/* Pestañas Bulma Toggle */}
-              <div className="tabs is-toggle is-fullwidth codethics-auth-tabs" style={{ marginBottom: '1.15rem' }}>
-                <ul>
-                  <li className={vistaAcceso === 'login' ? 'is-active' : ''}>
-                    <a
-                      href="#login"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setVistaAcceso('login');
-                        setAlertaAcceso({ tipo: '', texto: '' });
-                      }}
-                    >
-                      <span>1. INICIAR SESIÓN</span>
-                    </a>
-                  </li>
-                  <li className={vistaAcceso === 'registro' ? 'is-active' : ''}>
-                    <a
-                      href="#registro"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setVistaAcceso('registro');
-                        setAlertaAcceso({ tipo: '', texto: '' });
-                      }}
-                    >
-                      <span>2. CREAR CUENTA</span>
-                    </a>
-                  </li>
-                </ul>
+            {/* Ventana de código del diseño Figma */}
+            <div className="nexo-editor-window">
+              <div className="nexo-editor-topbar">
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.winDot1} alt="" width={7} height={7} />
+                </span>
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.winDot2} alt="" width={7} height={7} />
+                </span>
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.winDot3} alt="" width={7} height={7} />
+                </span>
+                <span style={{ color: '#bdb8e0', fontSize: '11px', fontWeight: 500, marginLeft: '8px' }}>
+                  comunidad.dart
+                </span>
               </div>
+              <div style={{ padding: '14px 16px', fontSize: '12.5px', lineHeight: 1.75 }}>
+                <div>
+                  <span style={{ color: '#777293', marginRight: '12px', fontSize: '11px' }}>01</span>
+                  <span style={{ color: '#c6b9ff', fontWeight: 500 }}>{`const siguientePaso = {`}</span>
+                </div>
+                <div>
+                  <span style={{ color: '#777293', marginRight: '12px', fontSize: '11px' }}>02</span>
+                  <span style={{ color: '#dde0f9' }}>{`  aprender: "Flutter + SQL",`}</span>
+                </div>
+                <div>
+                  <span style={{ color: '#777293', marginRight: '12px', fontSize: '11px' }}>03</span>
+                  <span style={{ color: '#dde0f9' }}>{`  compartir: true,`}</span>
+                </div>
+                <div>
+                  <span style={{ color: '#777293', marginRight: '12px', fontSize: '11px' }}>04</span>
+                  <span style={{ color: '#caef76' }}>{`  comunidad: "Codethics"`}</span>
+                </div>
+                <div>
+                  <span style={{ color: '#777293', marginRight: '12px', fontSize: '11px' }}>05</span>
+                  <span style={{ color: '#a19bc4' }}>{`};  // construyamos juntos`}</span>
+                </div>
+              </div>
+            </div>
+          </div>
 
-              {alertaAcceso.texto && (
-                <div
-                  className={`notification ${
-                    alertaAcceso.tipo === 'error' ? 'is-danger is-light' : 'is-link'
-                  }`}
+          {/* Tarjeta derecha de Inicio de Sesión y Registro con CAPTCHA */}
+          <div
+            className="nexo-card nexo-auth-card codethics-anim-derecha"
+            style={{
+              padding: '28px',
+              borderRadius: '20px',
+              boxShadow: '0 16px 40px rgba(23, 29, 53, 0.06)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '10px' }}>
+              <div>
+                <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#171d35', margin: 0 }}>
+                  {vistaAcceso === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta estudiantil'}
+                </h2>
+                <p style={{ fontSize: '12.5px', color: '#6a7187', margin: '3px 0 0 0' }}>
+                  {vistaAcceso === 'login'
+                    ? 'Ingresa a tu espacio académico en Codethics.'
+                    : 'Tus credenciales y cédula se cifran antes de guardarse.'}
+                </p>
+              </div>
+              <img
+                src="/logo-codethics.png"
+                alt="Codethics"
+                style={{ height: '38px', width: 'auto', objectFit: 'contain' }}
+              />
+            </div>
+
+            {/* Selector de pestañas estilo Figma */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '6px',
+                backgroundColor: '#f6f7fb',
+                padding: '5px',
+                borderRadius: '11px',
+                marginBottom: '18px'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setVistaAcceso('login');
+                  setAlertaAcceso({ tipo: '', texto: '' });
+                }}
+                style={{
+                  height: '36px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: vistaAcceso === 'login' ? '#ffffff' : 'transparent',
+                  color: vistaAcceso === 'login' ? '#5146e5' : '#6a7187',
+                  fontWeight: 600,
+                  fontSize: '12.5px',
+                  boxShadow: vistaAcceso === 'login' ? '0 2px 8px rgba(23, 29, 53, 0.06)' : 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVistaAcceso('registro');
+                  setAlertaAcceso({ tipo: '', texto: '' });
+                  tiempoAperturaRegistroRef.current = Date.now();
+                  setSemillaCaptcha((s) => s + 1);
+                }}
+                style={{
+                  height: '36px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: vistaAcceso === 'registro' ? '#ffffff' : 'transparent',
+                  color: vistaAcceso === 'registro' ? '#5146e5' : '#6a7187',
+                  fontWeight: 600,
+                  fontSize: '12.5px',
+                  boxShadow: vistaAcceso === 'registro' ? '0 2px 8px rgba(23, 29, 53, 0.06)' : 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                Crear cuenta
+              </button>
+            </div>
+
+            {alertaAcceso.texto && (
+              <div
+                style={{
+                  backgroundColor: alertaAcceso.tipo === 'error' ? '#fef2f2' : '#f0eeff',
+                  color: alertaAcceso.tipo === 'error' ? '#991b1b' : '#201b55',
+                  border: `1px solid ${alertaAcceso.tipo === 'error' ? '#fecaca' : '#c6b9ff'}`,
+                  borderRadius: '10px',
+                  padding: '10px 13px',
+                  marginBottom: '14px',
+                  fontSize: '12.5px',
+                  fontWeight: 600
+                }}
+              >
+                {alertaAcceso.texto}
+              </div>
+            )}
+
+            {vistaAcceso === 'login' ? (
+              <form onSubmit={manejarLogin}>
+                <div className="field">
+                  <label className="label">Correo electrónico</label>
+                  <div className="control">
+                    <input
+                      className="input"
+                      type="email"
+                      value={correo}
+                      onChange={(e) => setCorreo(e.target.value)}
+                      placeholder="estudiante@unimar.edu.ve"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="field" style={{ marginBottom: '18px' }}>
+                  <label className="label">Contraseña</label>
+                  <div className="control">
+                    <input
+                      className="input"
+                      type="password"
+                      value={clave}
+                      onChange={(e) => setClave(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={cargandoAuth}
                   style={{
-                    padding: '0.8rem 1rem',
-                    marginBottom: '1rem',
-                    fontSize: '0.84rem',
-                    fontWeight: 700,
-                    borderLeft:
-                      alertaAcceso.tipo === 'error' ? '4px solid #D32F2F' : '4px solid #90CAF9'
+                    width: '100%',
+                    height: '44px',
+                    backgroundColor: '#5146e5',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    fontSize: '13.5px',
+                    cursor: 'pointer'
                   }}
                 >
-                  {alertaAcceso.texto}
+                  {cargandoAuth ? 'Verificando acceso...' : 'Entrar al portal →'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={manejarRegistro}>
+                <div className="field">
+                  <label className="label">Nombre y apellido</label>
+                  <input
+                    className="input"
+                    type="text"
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Ej. Fernando Beltrán"
+                    required
+                  />
                 </div>
-              )}
 
-              {vistaAcceso === 'login' ? (
-                <form onSubmit={manejarLogin}>
-                  <div className="field">
-                    <label className="label">Correo Institucional o Personal Registrado</label>
-                    <div className="control">
-                      <input
-                        className="input"
-                        type="email"
-                        value={correo}
-                        onChange={(e) => setCorreo(e.target.value)}
-                        placeholder="estudiante@unimar.edu.ve"
-                        required
-                      />
-                    </div>
-                  </div>
+                <div className="field">
+                  <label className="label">Cédula de identidad (se guarda cifrada en BD)</label>
+                  <input
+                    className={`input ${
+                      cedulaYaRegistradaEnVivo ? 'is-danger' : digitosCedulaEnVivo.length >= 6 ? 'is-success' : ''
+                    }`}
+                    type="text"
+                    value={cedula}
+                    onChange={(e) => setCedula(e.target.value)}
+                    placeholder="Ej. V-29.412.880"
+                    required
+                  />
+                  {cedulaYaRegistradaEnVivo ? (
+                    <p className="help is-danger" style={{ fontWeight: 600 }}>
+                      Esta cédula ya pertenece a otra cuenta registrada.
+                    </p>
+                  ) : digitosCedulaEnVivo.length >= 6 ? (
+                    <p className="help" style={{ color: '#465f23', fontWeight: 600 }}>
+                      ✓ Cédula disponible · Se almacenará cifrada ({formatearCedulaEstandar(cedula)}).
+                    </p>
+                  ) : null}
+                </div>
 
-                  <div className="field" style={{ marginBottom: '1.2rem' }}>
-                    <label className="label">Contraseña de Acceso</label>
-                    <div className="control">
-                      <input
-                        className="input"
-                        type="password"
-                        value={clave}
-                        onChange={(e) => setClave(e.target.value)}
-                        placeholder="Ingrese su contraseña"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={cargandoAuth}
-                    className={`button is-link is-fullwidth ${cargandoAuth ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: '#002855',
-                      fontWeight: 800,
-                      letterSpacing: '0.3px',
-                      height: '2.85rem'
-                    }}
-                  >
-                    INGRESAR A CODETHICS
-                  </button>
-
-                  <p
-                    className="help"
-                    style={{
-                      color: '#003876',
-                      textAlign: 'center',
-                      marginTop: '0.65rem',
-                      fontWeight: 700,
-                      fontSize: '0.76rem'
-                    }}
-                  >
-                    Acceso exclusivo para estudiantes, docentes y administradores registrados.
-                  </p>
-                </form>
-              ) : (
-                <form onSubmit={manejarRegistro}>
-                  <div className="field">
-                    <label className="label">Nombre y Apellido Completo</label>
-                    <div className="control">
-                      <input
-                        className="input"
-                        type="text"
-                        value={nombre}
-                        onChange={(e) => setNombre(e.target.value)}
-                        placeholder="Ej. Fernando Beltrán"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="field">
-                    <label className="label">Cédula de Identidad (Única por Estudiante)</label>
-                    <div className="control">
-                      <input
-                        className={`input ${
-                          cedulaYaRegistradaEnVivo
-                            ? 'is-danger'
-                            : digitosCedulaEnVivo.length >= 6
-                            ? 'is-success'
-                            : ''
-                        }`}
-                        type="text"
-                        value={cedula}
-                        onChange={(e) => setCedula(e.target.value)}
-                        placeholder="Ej. V-29.000.000"
-                        required
-                      />
-                    </div>
-                    {cedulaYaRegistradaEnVivo ? (
-                      <p className="help is-danger" style={{ fontWeight: 800 }}>
-                        ⚠️ Ya existe una cuenta registrada con esta cédula ({formatearCedulaEstandar(cedula)}). No se permiten 2 cuentas con la misma cédula.
-                      </p>
-                    ) : digitosCedulaEnVivo.length >= 6 ? (
-                      <p className="help is-success" style={{ fontWeight: 700 }}>
-                        ✓ Cédula disponible ({formatearCedulaEstandar(cedula)}).
-                      </p>
-                    ) : (
-                      <p className="help" style={{ color: '#4A6B8C', fontWeight: 600 }}>
-                        Ingresa entre 6 y 10 dígitos; se normaliza automáticamente al formato V-XX.XXX.XXX.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="field">
-                    <label className="label">Unidad Curricular y Rol Asignado</label>
-                    <div className="control">
-                      <input
-                        className="input is-static"
-                        type="text"
-                        value="Programación III (Flutter y BD) · Rol: Estudiante"
-                        readOnly
-                        style={{
-                          backgroundColor: '#EBF4FF',
-                          color: '#002855',
-                          fontWeight: 800,
-                          paddingLeft: '0.75rem',
-                          borderRadius: '6px',
-                          border: '1px solid #90CAF9'
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="field">
-                    <label className="label">Correo Electrónico (Único por Cuenta)</label>
-                    <div className="control">
-                      <input
-                        className={`input ${
-                          correoYaRegistradoEnVivo
-                            ? 'is-danger'
-                            : formatoCorreoValidoEnVivo
-                            ? 'is-success'
-                            : ''
-                        }`}
-                        type="email"
-                        value={correo}
-                        onChange={(e) => setCorreo(e.target.value)}
-                        placeholder="estudiante@unimar.edu.ve"
-                        required
-                      />
-                    </div>
-                    {correoYaRegistradoEnVivo ? (
-                      <p className="help is-danger" style={{ fontWeight: 800 }}>
-                        ⚠️ Este correo electrónico ya pertenece a una cuenta registrada. Inicia sesión o usa otro correo.
-                      </p>
-                    ) : formatoCorreoValidoEnVivo ? (
-                      <p className="help is-success" style={{ fontWeight: 700 }}>
-                        ✓ Correo disponible para registro.
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="columns is-mobile" style={{ marginBottom: '0.25rem' }}>
-                    <div className="column" style={{ paddingBottom: '0.35rem' }}>
-                      <div className="field">
-                        <label className="label">Contraseña</label>
-                        <div className="control">
-                          <input
-                            className="input"
-                            type="password"
-                            value={clave}
-                            onChange={(e) => setClave(e.target.value)}
-                            placeholder="Mín. 6 caracteres"
-                            required
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="column" style={{ paddingBottom: '0.35rem' }}>
-                      <div className="field">
-                        <label className="label">Confirmar</label>
-                        <div className="control">
-                          <input
-                            className={`input ${clavesNoCoincidenEnVivo ? 'is-danger' : ''}`}
-                            type="password"
-                            value={confirmarClave}
-                            onChange={(e) => setConfirmarClave(e.target.value)}
-                            placeholder="Repita clave"
-                            required
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {clavesNoCoincidenEnVivo && (
-                    <p className="help is-danger" style={{ fontWeight: 800, marginBottom: '0.75rem' }}>
-                      ⚠️ Las contraseñas ingresadas aún no coinciden.
+                <div className="field">
+                  <label className="label">Correo electrónico único</label>
+                  <input
+                    className={`input ${
+                      correoYaRegistradoEnVivo ? 'is-danger' : formatoCorreoValidoEnVivo ? 'is-success' : ''
+                    }`}
+                    type="email"
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    placeholder="estudiante@unimar.edu.ve"
+                    required
+                  />
+                  {correoYaRegistradoEnVivo && (
+                    <p className="help is-danger" style={{ fontWeight: 600 }}>
+                      Este correo electrónico ya se encuentra registrado.
                     </p>
                   )}
+                </div>
 
-                  <button
-                    type="submit"
-                    disabled={bloqueoFormularioRegistro}
-                    className={`button is-link is-fullwidth ${cargandoAuth ? 'is-loading' : ''}`}
-                    style={{
-                      backgroundColor: bloqueoFormularioRegistro ? '#6B8BAE' : '#0056B3',
-                      fontWeight: 800,
-                      height: '2.85rem',
-                      marginTop: '0.35rem'
-                    }}
-                  >
-                    {cedulaYaRegistradaEnVivo || correoYaRegistradoEnVivo
-                      ? 'CORRIGE DATOS DUPLICADOS PARA CONTINUAR'
-                      : 'COMPLETAR REGISTRO DE ESTUDIANTE'}
-                  </button>
-                </form>
-              )}
-            </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                  <div>
+                    <label className="label">Contraseña (SHA-256)</label>
+                    <input
+                      className="input"
+                      type="password"
+                      value={clave}
+                      onChange={(e) => setClave(e.target.value)}
+                      placeholder="Mín. 6 caracteres"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Confirmar</label>
+                    <input
+                      className={`input ${clavesNoCoincidenEnVivo ? 'is-danger' : ''}`}
+                      type="password"
+                      value={confirmarClave}
+                      onChange={(e) => setConfirmarClave(e.target.value)}
+                      placeholder="Repite la clave"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {clavesNoCoincidenEnVivo && (
+                  <p className="help is-danger" style={{ fontWeight: 600, marginBottom: '10px' }}>
+                    Las contraseñas ingresadas no coinciden.
+                  </p>
+                )}
+
+                {/* CAPTCHA Anti-Bots Obligatorio */}
+                <CaptchaVerificacionHumana
+                  semillaReinicio={semillaCaptcha}
+                  onEstadoCambio={(esValido) => setCaptchaValido(esValido)}
+                />
+
+                <button
+                  type="submit"
+                  disabled={bloqueoFormularioRegistro}
+                  style={{
+                    width: '100%',
+                    height: '44px',
+                    backgroundColor: bloqueoFormularioRegistro ? '#a5a8be' : '#5146e5',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: bloqueoFormularioRegistro ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  {cargandoAuth
+                    ? 'Cifrando y registrando...'
+                    : !captchaValido
+                    ? 'Resuelve el CAPTCHA para registrarte'
+                    : 'Completar registro de estudiante'}
+                </button>
+              </form>
+            )}
           </div>
         </main>
 
-        {/* Pie de página con Easter Egg en 2026 */}
+        {/* Pie de página estilo Figma con Easter Egg en 2026 */}
         <footer
           style={{
-            backgroundColor: '#001F42',
-            color: '#E1EFFE',
-            padding: '0.9rem',
-            textAlign: 'center',
-            fontSize: '0.8rem',
-            borderTop: '2px solid #0056B3'
+            maxWidth: '1144px',
+            width: '100%',
+            margin: '0 auto',
+            padding: '16px 20px 24px',
+            borderTop: '1px solid #e1e4ef',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            fontSize: '11.5px',
+            color: '#6a7187'
           }}
         >
-          Codethics — Programa con IA y criterio propio — Universidad de Margarita (UNIMAR) — Año{' '}
-          <span
-            onClick={manejarClicEasterEgg2026}
-            style={{ cursor: 'pointer', fontWeight: 800, userSelect: 'none' }}
-          >
-            2026
-          </span>
+          <div>
+            <strong style={{ color: '#171d35', fontSize: '14px', marginRight: '10px' }}>Codethics</strong>
+            Conocimiento que conecta · Universidad de Margarita (UNIMAR)
+          </div>
+          <div>
+            © Codethics{' '}
+            <span onClick={manejarClicEasterEgg2026} style={{ cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>
+              2026
+            </span>
+          </div>
         </footer>
       </div>
     );
   }
 
-  // Datos del ejemplo actual y del paso del tour actual
-  const ejemploActual =
-    ejemplosActivos[indiceEjemplo] || ejemplosActivos[0] || EJEMPLOS_PROGRAMACION_III[0];
-  const pasoTourActual = PASOS_TOUR_JSON[indicePasoTour] || PASOS_TOUR_JSON[0];
-
+  const ejemploActual = ejemplosActivos[indiceEjemplo] || ejemplosActivos[0] || EJEMPLOS_BASE_DOCENTE[0];
   const totalChecksMarcados = Object.values(checksEticos).filter(Boolean).length;
-  const configTransicionActual =
-    TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
+  const migaActual = TRANSICIONES_APARTADOS_JSON[seccionActiva]?.miga || 'Inicio';
+  const cedulaLegiblePropia = descifrarCedulaUsuario(usuarioActivo.cedula);
 
   // ==========================================================================
-  // VISTA 2: PLATAFORMA INTERNA AUTENTICADA CON BULMA 1.0 + ANIMACIONES JSON/DRIVER.JS
+  // VISTA 2: PORTAL ESTUDIANTIL AUTENTICADO ADAPTADO FIELMENTE AL FIGMA
   // ==========================================================================
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        backgroundColor: modoNoche ? '#061021' : '#E3F0FC',
-        backgroundImage: tema.fondoVeteado,
-        backgroundAttachment: 'fixed',
-        color: tema.textoPrincipal,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between'
-      }}
-    >
-      {/* Estilos institucionales Codethics × Bulma 1.0 + Popover Driver.js */}
+    <div className="nexo-shell">
       <style>{`
-        @keyframes aparecerTourSuave {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes bordeDestacadoTour {
-          0% { box-shadow: 0 0 0 0 rgba(144, 202, 249, 0.85); }
-          70% { box-shadow: 0 0 0 8px rgba(144, 202, 249, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(144, 202, 249, 0); }
-        }
         .driver-popover.compaprende-driver-popover {
-          background: linear-gradient(145deg, #002855 0%, #003876 100%);
+          background: #201b55;
           color: #FFFFFF;
-          border: 2px solid #90CAF9;
-          border-radius: 12px;
+          border: 1px solid #4b4478;
+          border-radius: 14px;
           padding: 18px 20px;
-          max-width: 410px;
-          box-shadow: 0 18px 40px rgba(0, 12, 32, 0.65);
+          max-width: 390px;
+          box-shadow: 0 20px 44px rgba(23, 29, 53, 0.45);
         }
         .driver-popover.compaprende-driver-popover .driver-popover-title {
           color: #FFFFFF;
-          font-size: 1.06rem;
-          font-weight: 900;
+          font-size: 1rem;
+          font-weight: 700;
           margin-bottom: 6px;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-description {
-          color: #E1EFFE;
-          font-size: 0.88rem;
+          color: #cbc8e8;
+          font-size: 0.85rem;
           line-height: 1.5;
           margin-bottom: 12px;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-progress-text {
-          color: #90CAF9;
-          font-size: 0.76rem;
-          font-weight: 800;
+          color: #caef76;
+          font-size: 0.75rem;
+          font-weight: 600;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-prev-btn {
-          background-color: #001B3A !important;
-          color: #90CAF9 !important;
-          border: 1px solid #90CAF9 !important;
-          border-radius: 6px !important;
+          background-color: #2c2753 !important;
+          color: #d9d6ff !important;
+          border: 1px solid #4b4478 !important;
+          border-radius: 7px !important;
           padding: 6px 12px !important;
-          font-size: 0.76rem !important;
-          font-weight: 800 !important;
+          font-size: 0.75rem !important;
+          font-weight: 600 !important;
           text-shadow: none !important;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-next-btn {
-          background-color: #1E88E5 !important;
-          color: #FFFFFF !important;
-          border: 1px solid #90CAF9 !important;
-          border-radius: 6px !important;
+          background-color: #caef76 !important;
+          color: #233511 !important;
+          border: none !important;
+          border-radius: 7px !important;
           padding: 6px 14px !important;
-          font-size: 0.76rem !important;
-          font-weight: 800 !important;
+          font-size: 0.75rem !important;
+          font-weight: 700 !important;
           text-shadow: none !important;
         }
         .driver-popover.compaprende-driver-popover .driver-popover-close-btn {
-          color: #90CAF9 !important;
+          color: #cbc8e8 !important;
           background: transparent !important;
           border: none !important;
         }
-        strong, b {
-          color: inherit !important;
-        }
-        thead th {
-          color: #FFFFFF !important;
-        }
-        .codethics-surface-card {
-          background-color: ${tema.tarjeta} !important;
-          border: 1px solid ${tema.borde} !important;
-          color: ${tema.textoPrincipal} !important;
-          box-shadow: ${
-            modoNoche
-              ? '0 10px 28px rgba(0, 8, 22, 0.45)'
-              : '0 10px 26px rgba(0, 40, 85, 0.08)'
-          } !important;
-        }
-        .codethics-nav-pill {
-          transition: all 0.18s ease !important;
-          font-weight: 800 !important;
-          letter-spacing: 0.2px;
-        }
-        .codethics-nav-pill:hover {
-          transform: translateY(-1px);
-        }
       `}</style>
 
-      {/* ENCABEZADO SUPERIOR HERO CODETHICS × BULMA */}
-      <header className="codethics-hero-header" style={{ padding: '0.85rem 1.5rem' }}>
-        <div
-          className="container is-max-widescreen"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem', flexWrap: 'wrap' }}>
-            <LogoCodethicsBanner height={46} />
-            <div>
-              <div className="tags has-addons" style={{ marginBottom: '0.2rem' }}>
-                <span className="tag is-info is-dark" style={{ fontWeight: 800, fontSize: '0.68rem' }}>
-                  UNIMAR
-                </span>
-                <span
-                  className="tag"
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.14)',
-                    color: '#E1EFFE',
-                    fontWeight: 700,
-                    fontSize: '0.68rem'
-                  }}
-                >
-                  Ingeniería de Sistemas
-                </span>
-              </div>
-              <h1 style={{ color: '#FFFFFF', fontSize: '1.1rem', fontWeight: 900, margin: 0 }}>
-                Codethics · Programación III (Flutter y Bases de Datos)
-              </h1>
-            </div>
-          </div>
+      {/* Fondo semitransparente móvil cuando el menú lateral se despliega */}
+      <div
+        className={`nexo-sidebar-backdrop ${menuLateralMovilAbierto ? 'is-open' : ''}`}
+        onClick={() => setMenuLateralMovilAbierto(false)}
+      />
 
-          <div
-            id="tour-header-perfil"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.95rem',
-              padding: '0.4rem 0.75rem',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(0, 24, 55, 0.42)',
-              border: '1px solid rgba(144, 202, 249, 0.35)'
-            }}
-          >
-            <div style={{ textAlign: 'right' }}>
-              <div
+      {/* ====================================================================
+          NAVEGACIÓN LATERAL IZQUIERDA (224px · EXACTA AL DISEÑO FIGMA 2006:292)
+          Sin el apartado de Noticias
+          ==================================================================== */}
+      <aside className={`nexo-sidebar ${menuLateralMovilAbierto ? 'is-open' : ''}`}>
+        <div>
+          {/* Marca e Ingeniería de Sistemas */}
+          <div style={{ padding: '0 12px', marginBottom: '34px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: '0.45rem',
-                  flexWrap: 'wrap'
+                  fontSize: '29px',
+                  fontWeight: 800,
+                  color: 'var(--nx-ink)',
+                  letterSpacing: '-0.8px',
+                  lineHeight: 1.15
                 }}
               >
-                <span
-                  className={`tag ${
-                    rolUsuarioActual === 'admin'
-                      ? 'is-warning'
-                      : rolUsuarioActual === 'docente'
-                      ? 'is-info'
-                      : 'is-link is-light'
-                  }`}
-                  style={{ fontWeight: 900, fontSize: '0.66rem', letterSpacing: '0.4px' }}
-                >
-                  {rolUsuarioActual === 'admin'
-                    ? 'ADMINISTRADOR'
-                    : rolUsuarioActual === 'docente'
-                    ? 'DOCENTE'
-                    : 'ESTUDIANTE'}
-                </span>
-                <p style={{ color: '#FFFFFF', fontSize: '0.88rem', fontWeight: 800, margin: 0 }}>
-                  {usuarioActivo.nombre}
-                </p>
-              </div>
-              <p style={{ color: '#90CAF9', fontSize: '0.73rem', margin: '0.12rem 0 0.22rem 0', fontWeight: 700 }}>
-                {usuarioActivo.cedula}
-                {rolUsuarioActual === 'usuario' ? ` · Puntaje Ético: ${puntosQuests} PTS` : ''}
-              </p>
-              <div
-                className="tags has-addons"
-                style={{ justifyContent: 'flex-end', marginBottom: 0 }}
-                title="Racha sincronizada automáticamente con Supabase por cada día consecutivo conectado"
-              >
-                <span
-                  className="tag"
-                  style={{
-                    backgroundColor: '#003876',
-                    color: '#FFFFFF',
-                    border: '1px solid #90CAF9',
-                    fontWeight: 900,
-                    fontSize: '0.7rem'
-                  }}
-                >
-                  🔥 Racha: {rachaDiasActual}{' '}
-                  {rachaDiasActual === 1 ? 'día seguido' : 'días seguidos'}
-                </span>
-                <span
-                  className="tag"
-                  style={{
-                    backgroundColor: '#001F42',
-                    color: '#90CAF9',
-                    border: '1px solid #1E88E5',
-                    fontWeight: 800,
-                    fontSize: '0.68rem'
-                  }}
-                >
-                  Récord: {mejorRachaActual}d
-                </span>
-              </div>
+                Codethics
+              </span>
             </div>
-            <LogoUnimarOficial size={50} />
+            <p
+              style={{
+                fontSize: '9px',
+                fontWeight: 600,
+                color: 'var(--nx-muted)',
+                letterSpacing: '0.55px',
+                margin: '4px 0 0 1px'
+              }}
+            >
+              INGENIERÍA DE SISTEMAS
+            </p>
           </div>
-        </div>
-      </header>
 
-      {/* BARRA DE NAVEGACIÓN STICKY CON BULMA + ENGRANAJE Y TRANSICIONES JSON/DRIVER.JS */}
-      <nav
-        className="codethics-subnav"
-        style={{
-          padding: '0.55rem 1.5rem',
-          position: 'sticky',
-          top: 0,
-          zIndex: 40
-        }}
-      >
-        <div
-          className="container is-max-widescreen"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.6rem'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            {/* Botón de Engranaje clásico restaurado */}
-            <div id="tour-btn-engranaje" style={{ position: 'relative' }}>
-              <button
-                type="button"
-                onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
-                title="Ajustes y Cerrar Sesión"
+          {/* Bloque TU COMUNIDAD */}
+          <p
+            style={{
+              fontSize: '10px',
+              fontWeight: 600,
+              color: 'var(--nx-muted)',
+              letterSpacing: '0.5px',
+              padding: '0 12px',
+              margin: '0 0 10px 0'
+            }}
+          >
+            TU COMUNIDAD
+          </p>
+
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => cambiarSeccionConTransicion('principal')}
+              className={`nexo-nav-item ${seccionActiva === 'principal' ? 'is-active' : ''}`}
+            >
+              <span className="nexo-svg-slot">
+                <img
+                  src={FIGMA_ICONS.home}
+                  alt=""
+                  width={20}
+                  height={20}
+                  className={seccionActiva === 'principal' ? '' : 'nexo-icon-home-inactive'}
+                />
+              </span>
+              <span>Inicio</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cambiarSeccionConTransicion('foro')}
+              className={`nexo-nav-item ${seccionActiva === 'foro' ? 'is-active' : ''}`}
+            >
+              <span className="nexo-svg-slot">
+                <img
+                  src={FIGMA_ICONS.forum}
+                  alt=""
+                  width={20}
+                  height={20}
+                  className={seccionActiva === 'foro' ? 'nexo-icon-tint-indigo' : ''}
+                />
+              </span>
+              <span>Foro estudiantil</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cambiarSeccionConTransicion('ejemplos')}
+              className={`nexo-nav-item ${seccionActiva === 'ejemplos' ? 'is-active' : ''}`}
+            >
+              <span className="nexo-svg-slot">
+                <img
+                  src={FIGMA_ICONS.code}
+                  alt=""
+                  width={20}
+                  height={20}
+                  className={seccionActiva === 'ejemplos' ? 'nexo-icon-tint-indigo' : ''}
+                />
+              </span>
+              <span>Ejemplos</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cambiarSeccionConTransicion('quests')}
+              className={`nexo-nav-item ${seccionActiva === 'quests' ? 'is-active' : ''}`}
+              style={{ justifyContent: 'space-between' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+                <span className="nexo-svg-slot">
+                  <img
+                    src={FIGMA_ICONS.quest}
+                    alt=""
+                    width={20}
+                    height={20}
+                    className={seccionActiva === 'quests' ? 'nexo-icon-tint-indigo' : ''}
+                  />
+                </span>
+                <span>Quests</span>
+              </span>
+              <span
                 style={{
-                  backgroundColor: menuEngranajeAbierto ? '#1E88E5' : '#002855',
-                  border: '2px solid #90CAF9',
+                  backgroundColor: '#eaf6bc',
+                  color: '#3b521d',
+                  fontSize: '12px',
+                  fontWeight: 600,
                   borderRadius: '6px',
-                  padding: '0.48rem 0.6rem',
-                  cursor: 'pointer',
-                  display: 'flex',
+                  minWidth: '24px',
+                  height: '22px',
+                  padding: '0 6px',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}
               >
-                <IconoEngranajeSVG size={18} color="#FFFFFF" />
-              </button>
+                {questsPendientesCount > 0 ? questsPendientesCount : questsActivas.length}
+              </span>
+            </button>
 
-              {/* Menú Desplegable clásico del Engranaje */}
-              {menuEngranajeAbierto && (
+            {esAdmin && (
+              <button
+                type="button"
+                onClick={() => cambiarSeccionConTransicion('admin_bd')}
+                className={`nexo-nav-item ${seccionActiva === 'admin_bd' ? 'is-active' : ''}`}
+              >
+                <span className="nexo-svg-slot">
+                  <img
+                    src={FIGMA_ICONS.code}
+                    alt=""
+                    width={20}
+                    height={20}
+                    className={seccionActiva === 'admin_bd' ? 'nexo-icon-tint-indigo' : ''}
+                  />
+                </span>
+                <span>Base de datos</span>
+              </button>
+            )}
+          </nav>
+
+          {/* Separador de utilidades del diseño Figma */}
+          <div style={{ height: '1px', backgroundColor: 'var(--nx-border)', margin: '22px 12px 16px' }} />
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                cambiarSeccionConTransicion('principal');
+                setTimeout(() => {
+                  document.getElementById('tour-leaderboard')?.scrollIntoView({ behavior: 'smooth' });
+                }, 120);
+              }}
+              className="nexo-nav-item"
+            >
+              <span className="nexo-svg-slot">
+                <img src={FIGMA_ICONS.book} alt="" width={20} height={20} />
+              </span>
+              <span>Ranking y auditor</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuLateralMovilAbierto(false);
+                iniciarTourDriverJS();
+              }}
+              className="nexo-nav-item"
+            >
+              <span className="nexo-svg-slot">
+                <img src={FIGMA_ICONS.help} alt="" width={20} height={20} />
+              </span>
+              <span>Guía del portal</span>
+            </button>
+          </div>
+
+          {/* Tarjeta "Mejor, en equipo." exacta al Figma (2006:338) */}
+          <div
+            style={{
+              backgroundColor: 'var(--nx-invite-bg)',
+              borderRadius: '14px',
+              padding: '18px 16px',
+              marginTop: '28px'
+            }}
+          >
+            <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--nx-ink)', margin: '0 0 6px 0', lineHeight: '22px' }}>
+              Mejor, en equipo.
+            </p>
+            <p style={{ fontSize: '12px', color: 'var(--nx-muted)', margin: '0 0 14px 0', lineHeight: '17px' }}>
+              Una buena pregunta puede ser el inicio de una gran idea.
+            </p>
+            <button
+              type="button"
+              onClick={() => cambiarSeccionConTransicion('foro')}
+              style={{
+                width: '100%',
+                height: '40px',
+                backgroundColor: 'var(--nx-surface)',
+                color: 'var(--nx-accent)',
+                border: '1px solid var(--nx-border)',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Ir a la comunidad
+            </button>
+          </div>
+        </div>
+
+        {/* Cierre inferior de la navegación lateral */}
+        <div style={{ padding: '24px 12px 0' }}>
+          <p style={{ fontSize: '9px', fontWeight: 600, color: 'var(--nx-muted)', letterSpacing: '0.5px', margin: '0 0 4px 0' }}>
+            HECHO PARA COMPARTIR
+          </p>
+          <p style={{ fontSize: '11px', color: 'var(--nx-muted)', lineHeight: '16px', margin: 0 }}>
+            Aprendizaje abierto.
+            <br />
+            Conexiones reales.
+          </p>
+        </div>
+      </aside>
+
+      {/* ====================================================================
+          ÁREA PRINCIPAL DERECHA (BARRA SUPERIOR 2006:293 + LIENZO + FOOTER)
+          ==================================================================== */}
+      <div className="nexo-main-area">
+        <div>
+          {/* Barra superior sticky exacta al nodo 2006:293 de Figma */}
+          <header className="nexo-topbar">
+            {/* Miga de pan izquierda + botón menú móvil */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <button
+                type="button"
+                className="nexo-mobile-toggle"
+                onClick={() => setMenuLateralMovilAbierto(!menuLateralMovilAbierto)}
+                aria-label="Abrir navegación"
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '9px',
+                  border: '1px solid var(--nx-border)',
+                  backgroundColor: 'var(--nx-surface)',
+                  color: 'var(--nx-ink)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ☰
+              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                <span style={{ color: 'var(--nx-muted)', fontWeight: 400 }}>Comunidad /</span>
+                <span style={{ color: 'var(--nx-ink)', fontWeight: 600 }}>{migaActual}</span>
+              </div>
+            </div>
+
+            {/* Buscador central "Busca temas, ejemplos o preguntas…" con atajo ⌘K */}
+            <div
+              ref={contBusquedaGlobalRef}
+              className="nexo-search-box"
+              style={{ position: 'relative', flex: 1, maxWidth: '470px' }}
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--nx-bg)',
+                  border: focoBusquedaGlobal ? '1px solid var(--nx-accent)' : '1px solid transparent',
+                  borderRadius: '10px',
+                  height: '44px',
+                  padding: '0 10px 0 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px'
+                }}
+              >
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.search} alt="" width={20} height={20} />
+                </span>
+                <input
+                  ref={inputBusquedaGlobalRef}
+                  type="text"
+                  value={busquedaGlobalTop}
+                  onFocus={() => setFocoBusquedaGlobal(true)}
+                  onChange={(e) => {
+                    setBusquedaGlobalTop(e.target.value);
+                    setFocoBusquedaGlobal(true);
+                  }}
+                  placeholder="Busca temas, ejemplos o preguntas…"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    border: 'none',
+                    outline: 'none',
+                    backgroundColor: 'transparent',
+                    color: 'var(--nx-ink)',
+                    fontSize: '13px',
+                    fontFamily: 'inherit'
+                  }}
+                />
+                <span
+                  style={{
+                    backgroundColor: 'var(--nx-surface)',
+                    border: '1px solid var(--nx-border)',
+                    borderRadius: '5px',
+                    padding: '2px 7px',
+                    fontSize: '11px',
+                    fontWeight: 500,
+                    color: 'var(--nx-muted)',
+                    flexShrink: 0
+                  }}
+                >
+                  ⌘ K
+                </span>
+              </div>
+
+              {focoBusquedaGlobal && terminoBusqueda.length >= 2 && (
                 <div
+                  className="nexo-card"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 8px)',
                     left: 0,
-                    width: '265px',
-                    maxWidth: 'calc(100vw - 24px)',
-                    backgroundColor: '#002855',
-                    border: '2px solid #90CAF9',
-                    borderRadius: '8px',
-                    padding: '0.85rem',
-                    boxShadow: '0 10px 25px rgba(0, 15, 40, 0.45)',
-                    zIndex: 99
+                    right: 0,
+                    padding: '8px',
+                    boxShadow: '0 16px 36px rgba(23, 29, 53, 0.14)',
+                    zIndex: 90
                   }}
                 >
-                  <p style={{ color: '#90CAF9', fontSize: '0.72rem', fontWeight: '800', margin: '0 0 0.6rem 0' }}>
-                    AJUSTES DE LA PLATAFORMA
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setModoNoche(!modoNoche)}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem',
-                      marginBottom: '0.5rem',
-                      backgroundColor: modoNoche ? '#1E88E5' : '#FFFFFF',
-                      color: modoNoche ? '#FFFFFF' : '#002855',
-                      fontWeight: '800',
-                      fontSize: '0.78rem',
-                      border: 'none',
-                      borderRadius: '5px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    MODO NOCHE: {modoNoche ? 'ACTIVADO' : 'DESACTIVADO'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuEngranajeAbierto(false);
-                      iniciarTourDriverJS();
-                    }}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem',
-                      marginBottom: '0.5rem',
-                      backgroundColor: '#0056B3',
-                      color: '#FFFFFF',
-                      fontWeight: '800',
-                      fontSize: '0.78rem',
-                      border: '1px solid #90CAF9',
-                      borderRadius: '5px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    INICIAR TOUR INTERACTIVO
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (driverTourRef.current) {
-                        try {
-                          driverTourRef.current.destroy();
-                        } catch (e) {
-                          console.error(e);
-                        }
-                      }
-                      setMenuEngranajeAbierto(false);
-                      setTourActivo(false);
-                      setSeccionActiva('principal');
-                      setRespuestasQuests({});
-                      setSeleccionBorradorQuests({});
-                      setSeleccionBorradorGuia(null);
-                      setGuiasConfirmadasPorEjemplo({});
-                      setEjemplosResueltosIds({});
-                      setPuntosHistoricosQuests(0);
-                      setOpcionGuiaElegida(null);
-                      setBloquesSeleccionados([]);
-                      setMensajeValidacionBloques(null);
-                      setUsuarioActivo(null);
-                    }}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem',
-                      backgroundColor: '#E1EFFE',
-                      color: '#002855',
-                      fontWeight: '800',
-                      fontSize: '0.78rem',
-                      border: 'none',
-                      borderRadius: '5px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    CERRAR SESIÓN
-                  </button>
+                  {resultadosBusquedaRapida.length === 0 ? (
+                    <p style={{ margin: 0, padding: '10px', fontSize: '12.5px', color: 'var(--nx-muted)' }}>
+                      No se encontraron resultados para «{busquedaGlobalTop}».
+                    </p>
+                  ) : (
+                    resultadosBusquedaRapida.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          r.accion();
+                          setBusquedaGlobalTop('');
+                          setFocoBusquedaGlobal(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '9px 10px',
+                          border: 'none',
+                          borderRadius: '8px',
+                          backgroundColor: 'transparent',
+                          color: 'var(--nx-ink)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '10px'
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '13px', fontWeight: 600 }}>{r.titulo}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--nx-muted)' }}>{r.sub}</div>
+                        </div>
+                        <span
+                          style={{
+                            backgroundColor: '#f0eeff',
+                            color: '#5146e5',
+                            fontSize: '10px',
+                            fontWeight: 600,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            flexShrink: 0
+                          }}
+                        >
+                          {r.tipo}
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Pestañas principales con transición animada exclusivamente en JSON */}
-            {[
-              { id: 'principal', texto: 'PÁGINA PRINCIPAL' },
-              { id: 'ejemplos', texto: 'EJEMPLOS' },
-              { id: 'noticias', texto: 'TEMAS DE INTERÉS / NOTICIAS' },
-              { id: 'quests', texto: 'QUESTS' },
-              { id: 'foro', texto: 'FORO CHAT' },
-              ...(esAdmin ? [{ id: 'admin_bd', texto: 'BASE DE DATOS (ADMIN)' }] : [])
-            ].map((tab) => {
-              const esActiva = seccionActiva === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => cambiarSeccionConTransicion(tab.id)}
-                  className="button is-small codethics-nav-pill"
-                  style={{
-                    height: '2.2rem',
-                    padding: '0 1rem',
-                    fontSize: '0.76rem',
-                    borderRadius: '9px',
-                    border: esActiva ? '1.5px solid #FFFFFF' : '1px solid rgba(144, 202, 249, 0.36)',
-                    backgroundColor: esActiva ? '#FFFFFF' : 'rgba(0, 26, 58, 0.65)',
-                    color: esActiva ? '#00224B' : '#E8F2FE',
-                    boxShadow: esActiva ? '0 6px 16px rgba(0, 18, 42, 0.26)' : 'none'
-                  }}
-                >
-                  {tab.texto}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {infoTransicionActiva && (
-          <div style={{ marginTop: '0.5rem' }}>
-            <div className="codethics-barra-transicion" />
-          </div>
-        )}
-      </nav>
-
-      {/* CONTENIDO PRINCIPAL DE CADA APARTADO CON COREOGRAFÍA JSON ESCALONADA */}
-      <main className="container is-max-widescreen" style={{ width: '100%', padding: '1.5rem 1rem 2rem', flex: 1 }}>
-        <div
-          key={`${seccionActiva}-${claveAnimacionSeccion}`}
-          className={`codethics-cascada ${
-            direccionAnimacionJSON === 'derecha' ? 'codethics-anim-derecha' : 'codethics-anim-izquierda'
-          }`}
-        >
-        {/* ==================================================================
-            APARTADO 1: PÁGINA PRINCIPAL (EXPLOTANDO BULMA 1.0 AL MÁXIMO)
-            ================================================================== */}
-        {seccionActiva === 'principal' && (
-          <div>
-            {/* Hero / Tarjeta de Bienvenida + Level KPI Strip de Bulma */}
-            <div
-              id="tour-bienvenida"
-              className="card codethics-bulma-card codethics-surface-card"
-              style={{ marginBottom: '1.25rem', overflow: 'hidden' }}
-            >
-              <div className="card-content" style={{ padding: '1.4rem 1.5rem' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    flexWrap: 'wrap',
-                    gap: '1rem',
-                    marginBottom: '1.15rem'
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: '260px' }}>
-                    <div className="tags has-addons" style={{ marginBottom: '0.4rem' }}>
-                      <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
-                        CODETHICS
-                      </span>
-                      <span className="tag is-info" style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}>
-                        PANEL ACADÉMICO · PROGRAMACIÓN III
-                      </span>
-                    </div>
-                    <h2
-                      style={{
-                        color: tema.textoPrincipal,
-                        fontSize: '1.45rem',
-                        fontWeight: 900,
-                        margin: '0 0 0.35rem 0',
-                        letterSpacing: '-0.2px'
-                      }}
-                    >
-                      Bienvenido(a) a Codethics, {usuarioActivo.nombre}
-                    </h2>
-                    <p style={{ color: tema.textoSecundario, fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
-                      <strong>Programa con IA y criterio propio:</strong> audita fragmentos sugeridos por IA, domina el ciclo de vida en{' '}
-                      <strong>Flutter (Dart)</strong> y aplica consultas parametrizadas seguras en <strong>bases de datos</strong>.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Bulma Level KPIs */}
-                <div
-                  className="level"
-                  style={{
-                    backgroundColor: modoNoche ? 'rgba(0, 24, 55, 0.72)' : '#EBF4FF',
-                    border: `1px solid ${tema.borde}`,
-                    borderRadius: '10px',
-                    padding: '0.85rem 1rem',
-                    marginBottom: 0
-                  }}
-                >
-                  <div className="level-item has-text-centered">
-                    <div>
-                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
-                        Racha Activa
-                      </p>
-                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
-                        🔥 {rachaDiasActual} {rachaDiasActual === 1 ? 'día' : 'días'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="level-item has-text-centered">
-                    <div>
-                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
-                        Puntaje Ético
-                      </p>
-                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
-                        {puntosQuests} PTS
-                      </p>
-                    </div>
-                  </div>
-                  <div className="level-item has-text-centered">
-                    <div>
-                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
-                        Quests Superadas
-                      </p>
-                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
-                        {cantidadQuestsCorrectas} (+150 c/u)
-                      </p>
-                    </div>
-                  </div>
-                  <div className="level-item has-text-centered">
-                    <div>
-                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
-                        Casos Validados
-                      </p>
-                      <p className="title is-5" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
-                        {Object.keys(ejemplosResueltosIds).length} / 5 (+50 c/u)
-                      </p>
-                    </div>
-                  </div>
-                  <div className="level-item has-text-centered">
-                    <div>
-                      <p className="heading" style={{ color: tema.textoSecundario, fontWeight: 800, marginBottom: '0.15rem' }}>
-                        Próximo Ciclo IA
-                      </p>
-                      <p className="title is-6" style={{ color: tema.textoPrincipal, fontWeight: 900, margin: 0 }}>
-                        ⏱️ {formatearReloj24h(segundosRestantes24h)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* CARTELERA DE AVISOS DEL DOCENTE EN PÁGINA PRINCIPAL (VISIBLE PARA TODOS LOS ESTUDIANTES; CREAR, EDITAR Y QUITAR POR DOCENTE/ADMIN) */}
-            {(esDocenteOAdmin || avisosInicio.length > 0) && (
-              <article
-                className="message is-link codethics-bulma-card"
+            {/* Indicadores derechos: Puntos + Racha + Campana Avisos + Mi Espacio + Rueda de Ajustes */}
+            <div id="tour-header-perfil" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              {/* Píldora de puntos exacta al Figma (#f0f5da / #485b22) */}
+              <button
+                type="button"
+                onClick={() => cambiarSeccionConTransicion('quests')}
+                title="Ver mis quests y puntos"
                 style={{
-                  backgroundColor: '#00224B',
-                  border: '1px solid rgba(144, 202, 249, 0.42)',
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                  marginBottom: '1.35rem',
-                  boxShadow: '0 12px 28px rgba(0, 28, 64, 0.16)'
+                  backgroundColor: '#f0f5da',
+                  color: '#485b22',
+                  border: 'none',
+                  borderRadius: '18px',
+                  height: '36px',
+                  padding: '0 14px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
                 }}
               >
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.questPill} alt="" width={18} height={18} />
+                </span>
+                <span>{puntosQuests} pts</span>
+              </button>
+
+              {/* Píldora de Racha Diaria sincronizada con BD */}
+              <div
+                title={`Racha activa: ${rachaDiasActual} día(s) seguidos · Récord personal: ${mejorRachaActual}d`}
+                style={{
+                  backgroundColor: '#fff4e5',
+                  color: '#9a4d0c',
+                  border: '1px solid #fde3c0',
+                  borderRadius: '18px',
+                  height: '36px',
+                  padding: '0 12px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '12.5px',
+                  fontWeight: 600
+                }}
+              >
+                <span>🔥 {rachaDiasActual}d</span>
+              </div>
+
+              {/* Campana de Avisos del Docente */}
+              <button
+                type="button"
+                title={avisosInicio.length > 0 ? `${avisosInicio.length} aviso(s) del docente` : 'Avisos de la cátedra'}
+                onClick={() => {
+                  cambiarSeccionConTransicion('principal');
+                  if (esDocenteOAdmin && avisosInicio.length === 0) setMostrarFormAviso(true);
+                  setTimeout(() => {
+                    document.getElementById('cartelera-avisos-docente')?.scrollIntoView({ behavior: 'smooth' });
+                  }, 100);
+                }}
+                style={{
+                  position: 'relative',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: 'transparent',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                <span className="nexo-svg-slot">
+                  <img src={FIGMA_ICONS.bell} alt="" width={20} height={20} />
+                </span>
+                {avisosInicio.length > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '7px',
+                      right: '7px',
+                      width: '8px',
+                      height: '8px',
+                      borderRadius: '50%',
+                      backgroundColor: '#5146e5'
+                    }}
+                  />
+                )}
+              </button>
+
+              {/* Botón Mi espacio + Rueda de Ajustes desplegable */}
+              <div id="tour-btn-engranaje" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <div
-                  className="message-header"
+                  onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
+                  title={`${usuarioActivo.nombre} · ${cedulaLegiblePropia}`}
                   style={{
-                    background: 'linear-gradient(125deg, #001B3D 0%, #003572 100%)',
-                    borderBottom: '1px solid rgba(144, 202, 249, 0.28)',
-                    padding: '1rem 1.35rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
+                    backgroundColor: 'var(--nx-surface)',
+                    border: '1px solid var(--nx-border)',
+                    borderRadius: '10px',
+                    height: '44px',
+                    padding: '0 14px',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.75rem'
+                    gap: '9px',
+                    cursor: 'pointer'
                   }}
                 >
-                  <div>
-                    <div className="tags has-addons" style={{ marginBottom: '0.25rem' }}>
-                      <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.68rem' }}>
-                        CARTELERA DOCENTE
-                      </span>
-                      <span
-                        className="tag"
-                        style={{
-                          backgroundColor: '#001833',
-                          color: '#90CAF9',
-                          fontWeight: 800,
-                          fontSize: '0.68rem'
-                        }}
-                      >
-                        Visible para todos los estudiantes ({avisosInicio.length}{' '}
-                        {avisosInicio.length === 1 ? 'aviso activo' : 'avisos activos'})
-                      </span>
+                  <span className="nexo-svg-slot">
+                    <img src={FIGMA_ICONS.user} alt="" width={20} height={20} />
+                  </span>
+                  <div style={{ lineHeight: 1.15 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--nx-ink)' }}>
+                      {usuarioActivo.nombre.split(' ')[0] || 'Mi espacio'}
                     </div>
-                    <h3 style={{ color: '#FFFFFF', fontSize: '1.1rem', fontWeight: 900, margin: 0 }}>
-                      📢 Avisos Oficiales de la Cátedra — Programación III
-                    </h3>
+                    <div style={{ fontSize: '10px', fontWeight: 600, color: '#5146e5' }}>
+                      {rolUsuarioActual === 'admin' ? 'ADMIN' : rolUsuarioActual === 'docente' ? 'DOCENTE' : 'MI ESPACIO'}
+                    </div>
                   </div>
-
-                  {esDocenteOAdmin && (
-                    <div className="buttons" style={{ marginBottom: 0 }}>
-                      <button
-                        type="button"
-                        className="button is-small is-light"
-                        onClick={() => {
-                          if (mostrarFormAviso) {
-                            cancelarFormularioAvisoDocente();
-                          } else {
-                            setIdAvisoEditando(null);
-                            setTituloNuevoAviso('');
-                            setContenidoNuevoAviso('');
-                            setImportanciaNuevoAviso('informativo');
-                            setMostrarFormAviso(true);
-                          }
-                        }}
-                        style={{ fontWeight: 900, color: '#00224B', borderRadius: '8px' }}
-                      >
-                        {mostrarFormAviso ? 'OCULTAR EDITOR DE AVISO' : '+ PUBLICAR NUEVO AVISO'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={refrescandoTodoIA}
-                        onClick={ejecutarRefrescoGlobalDocenteIA}
-                        className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                        style={{ fontWeight: 900, color: '#00224B', borderRadius: '8px' }}
-                      >
-                        🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
-                      </button>
-                    </div>
-                  )}
                 </div>
 
-                <div className="message-body" style={{ backgroundColor: '#002855', color: '#FFFFFF', border: 'none', padding: '1.15rem 1.25rem' }}>
-                  {avisoRefrescoDocente && esDocenteOAdmin && (
-                    <div
-                      className="notification is-info is-light"
-                      style={{
-                        padding: '0.65rem 0.95rem',
-                        marginBottom: '0.9rem',
-                        fontSize: '0.82rem',
-                        fontWeight: 800,
-                        color: '#002855'
-                      }}
-                    >
-                      {avisoRefrescoDocente}
-                    </div>
-                  )}
+                <button
+                  type="button"
+                  onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
+                  title="Ajustes y sesión"
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid #38316e',
+                    backgroundColor: menuEngranajeAbierto ? '#5146e5' : '#201b55',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <IconoEngranajeSVG size={18} color="#FFFFFF" />
+                </button>
 
-                  {esDocenteOAdmin && mostrarFormAviso && (
-                    <form
-                      onSubmit={publicarAvisoDocente}
-                      className="box"
-                      style={{
-                        backgroundColor: '#001B3A',
-                        border: '1px solid #90CAF9',
-                        borderRadius: '10px',
-                        padding: '1rem',
-                        marginBottom: avisosInicio.length > 0 ? '1rem' : 0
-                      }}
-                    >
-                      <p style={{ color: '#90CAF9', fontSize: '0.76rem', fontWeight: 900, marginBottom: '0.6rem' }}>
-                        {idAvisoEditando !== null
-                          ? '✏️ EDITANDO AVISO PUBLICADO EN LA PÁGINA PRINCIPAL'
-                          : '➕ NUEVO AVISO VISIBLE PARA TODOS LOS ESTUDIANTES'}
-                      </p>
-                      <div className="columns is-variable is-2" style={{ marginBottom: '0.25rem' }}>
-                        <div className="column is-8-tablet">
-                          <input
-                            className="input is-small"
-                            type="text"
-                            value={tituloNuevoAviso}
-                            onChange={(e) => setTituloNuevoAviso(e.target.value)}
-                            placeholder="Título del aviso (ej. Entrega Práctica de StatefulWidget y SQLite)..."
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              color: '#002855',
-                              fontWeight: 700,
-                              height: '2.35rem'
-                            }}
-                            required
-                          />
-                        </div>
-                        <div className="column is-4-tablet">
-                          <div className="select is-small is-fullwidth">
-                            <select
-                              value={importanciaNuevoAviso}
-                              onChange={(e) => setImportanciaNuevoAviso(e.target.value)}
-                              style={{
-                                backgroundColor: '#FFFFFF',
-                                color: '#002855',
-                                fontWeight: 800,
-                                height: '2.35rem'
-                              }}
-                            >
-                              <option value="informativo">Aviso Informativo</option>
-                              <option value="importante">Aviso Importante</option>
-                              <option value="evaluacion">Fecha de Evaluación</option>
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="field" style={{ marginBottom: '0.65rem' }}>
-                        <textarea
-                          className="textarea is-small"
-                          rows={3}
-                          value={contenidoNuevoAviso}
-                          onChange={(e) => setContenidoNuevoAviso(e.target.value)}
-                          placeholder="Escribe aquí el comunicado o instrucciones que verán todos los estudiantes al iniciar sesión..."
-                          style={{
-                            backgroundColor: '#FFFFFF',
-                            color: '#002855',
-                            fontWeight: 600,
-                            fontSize: '0.85rem'
-                          }}
-                          required
-                        />
-                      </div>
-                      <div className="buttons" style={{ marginBottom: 0 }}>
-                        <button
-                          type="submit"
-                          disabled={guardandoAviso}
-                          className={`button is-info is-small ${guardandoAviso ? 'is-loading' : ''}`}
-                          style={{ fontWeight: 900 }}
-                        >
-                          {idAvisoEditando !== null
-                            ? 'GUARDAR CAMBIOS DEL AVISO'
-                            : 'PUBLICAR AVISO PARA TODOS LOS ESTUDIANTES'}
-                        </button>
-                        {idAvisoEditando !== null && (
-                          <button
-                            type="button"
-                            className="button is-light is-small"
-                            onClick={cancelarFormularioAvisoDocente}
-                            style={{ fontWeight: 800, color: '#002855' }}
-                          >
-                            CANCELAR EDICIÓN
-                          </button>
-                        )}
-                      </div>
-                    </form>
-                  )}
-
-                  {avisosInicio.length === 0 && esDocenteOAdmin && !mostrarFormAviso && (
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#E1EFFE', fontWeight: 600 }}>
-                      Actualmente no hay avisos publicados en la Página Principal. Pulsa «+ PUBLICAR NUEVO AVISO» para fijar un comunicado visible para toda la sección.
-                    </p>
-                  )}
-
-                  {avisosInicio.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-                      {avisosInicio.map((av) => {
-                        const imp = String(av.importancia || 'informativo').toLowerCase();
-                        const claseTagImp =
-                          imp === 'evaluacion'
-                            ? 'is-danger'
-                            : imp === 'importante'
-                            ? 'is-warning'
-                            : 'is-info';
-                        const confirmandoQuitar = idAvisoConfirmarQuitar === av.id;
-                        return (
-                          <div
-                            key={av.id}
-                            style={{
-                              backgroundColor: '#003876',
-                              borderLeft:
-                                imp === 'evaluacion'
-                                  ? '5px solid #FF5252'
-                                  : imp === 'importante'
-                                  ? '5px solid #FFD54F'
-                                  : '5px solid #90CAF9',
-                              borderRadius: '8px',
-                              padding: '0.9rem 1.05rem',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'flex-start',
-                              gap: '0.85rem',
-                              flexWrap: 'wrap'
-                            }}
-                          >
-                            <div style={{ flex: 1, minWidth: '230px' }}>
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  gap: '0.5rem',
-                                  alignItems: 'center',
-                                  flexWrap: 'wrap',
-                                  marginBottom: '0.3rem'
-                                }}
-                              >
-                                <span className={`tag ${claseTagImp}`} style={{ fontWeight: 900, fontSize: '0.68rem' }}>
-                                  {imp.toUpperCase()}
-                                </span>
-                                <span style={{ fontSize: '0.75rem', color: '#90CAF9', fontWeight: 800 }}>
-                                  Docente: {av.autor_nombre || 'Flavio'}
-                                </span>
-                              </div>
-                              <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.98rem', fontWeight: 900, color: '#FFFFFF' }}>
-                                {av.titulo}
-                              </h4>
-                              <p style={{ margin: 0, fontSize: '0.86rem', color: '#FFFFFF', lineHeight: 1.48, whiteSpace: 'pre-line' }}>
-                                {av.contenido}
-                              </p>
-                            </div>
-
-                            {esDocenteOAdmin && (
-                              <div className="buttons are-small" style={{ marginBottom: 0 }}>
-                                <button
-                                  type="button"
-                                  className="button is-light"
-                                  onClick={() => iniciarEdicionAvisoDocente(av)}
-                                  style={{ fontWeight: 800, color: '#002855' }}
-                                >
-                                  ✏️ EDITAR
-                                </button>
-                                {confirmandoQuitar ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="button is-danger"
-                                      onClick={() => eliminarAvisoDocente(av.id)}
-                                      style={{ fontWeight: 900 }}
-                                    >
-                                      CONFIRMAR QUITAR
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="button is-dark"
-                                      onClick={() => setIdAvisoConfirmarQuitar(null)}
-                                      style={{ fontWeight: 800 }}
-                                    >
-                                      CANCELAR
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="button is-dark"
-                                    onClick={() => setIdAvisoConfirmarQuitar(av.id)}
-                                    style={{
-                                      backgroundColor: '#001F42',
-                                      color: '#FFFFFF',
-                                      border: '1px solid #90CAF9',
-                                      fontWeight: 800
-                                    }}
-                                  >
-                                    🗑️ QUITAR AVISO
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </article>
-            )}
-
-            {/* Tarjetas Bulma Columns de acceso directo a los apartados */}
-            <div id="tour-accesos-rapidos" className="columns is-multiline is-variable is-3" style={{ marginBottom: '0.75rem' }}>
-              {[
-                {
-                  id: 'ejemplos',
-                  badge: '+50 PTS / CASO',
-                  colorTag: 'is-info',
-                  titulo: '1. Ejemplos en Flutter',
-                  desc: '5 casos interactivos de ciclo de vida, Null Safety, dispose() y sqflite por bloques.'
-                },
-                {
-                  id: 'noticias',
-                  badge: 'MÁX. 10 FUENTES',
-                  colorTag: 'is-primary',
-                  titulo: '2. Noticias Flutter + IA',
-                  desc: 'Boletín verificado cada 24 horas sobre avances y riesgos de la IA en programación.'
-                },
-                {
-                  id: 'quests',
-                  badge: '+150 PTS / QUEST',
-                  colorTag: 'is-success',
-                  titulo: '3. Quests Prácticas',
-                  desc: 'Misiones diarias sincronizadas para toda la sección con 3 opciones de auditoría.'
-                },
-                {
-                  id: 'foro',
-                  badge: `${tematicasForo.length} TEMÁTICAS`,
-                  colorTag: 'is-link',
-                  titulo: '4. Foro Chat Estudiantil',
-                  desc: 'Salas de debate administradas por el docente con respuestas y código Dart opcional.'
-                }
-              ].map((item) => (
-                <div key={item.id} className="column is-3-desktop is-6-tablet" style={{ display: 'flex' }}>
+                {menuEngranajeAbierto && (
                   <div
-                    className="card codethics-bulma-card codethics-bulma-card-hover codethics-surface-card"
                     style={{
-                      width: '100%',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between'
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      right: 0,
+                      width: '270px',
+                      maxWidth: 'calc(100vw - 24px)',
+                      backgroundColor: '#201b55',
+                      border: '1px solid #4b4478',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      boxShadow: '0 16px 36px rgba(23, 29, 53, 0.42)',
+                      zIndex: 99
                     }}
                   >
-                    <div className="card-content" style={{ padding: '1.15rem 1.2rem 0.9rem' }}>
-                      <span className={`tag ${item.colorTag}`} style={{ fontWeight: 900, fontSize: '0.68rem', marginBottom: '0.5rem' }}>
-                        {item.badge}
-                      </span>
-                      <h3 style={{ color: tema.textoPrincipal, fontSize: '1.02rem', fontWeight: 900, margin: '0 0 0.4rem 0' }}>
-                        {item.titulo}
-                      </h3>
-                      <p style={{ color: tema.textoSecundario, fontSize: '0.83rem', margin: 0, lineHeight: 1.45 }}>
-                        {item.desc}
+                    <div style={{ borderBottom: '1px solid #38316e', paddingBottom: '10px', marginBottom: '10px' }}>
+                      <p style={{ color: '#ffffff', fontSize: '13px', fontWeight: 700, margin: 0 }}>
+                        {usuarioActivo.nombre}
+                      </p>
+                      <p style={{ color: '#cbc8e8', fontSize: '11px', margin: '2px 0 0 0' }}>
+                        🔒 Cédula cifrada: {cedulaLegiblePropia}
+                      </p>
+                      <p style={{ color: '#caef76', fontSize: '11px', fontWeight: 600, margin: '3px 0 0 0' }}>
+                        🔥 Racha actual: {rachaDiasActual}d (Récord: {mejorRachaActual}d)
                       </p>
                     </div>
-                    <div style={{ padding: '0 1.2rem 1.15rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => cambiarSeccionConTransicion(item.id)}
-                        className="button is-link is-small is-fullwidth"
-                        style={{
-                          backgroundColor: '#002855',
-                          fontWeight: 800,
-                          borderRadius: '8px'
-                        }}
-                      >
-                        ABRIR APARTADO →
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
 
-            {/* LEADERBOARD BULMA TABLE: TOP ESTUDIANTES CON MÁS PUNTOS ÉTICOS */}
-            <div
-              id="tour-leaderboard"
-              className="card codethics-bulma-card codethics-surface-card"
-              style={{ marginBottom: '1.4rem', overflow: 'hidden' }}
-            >
-              <div className="card-content" style={{ padding: '1.3rem 1.4rem' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.75rem',
-                    marginBottom: '0.95rem'
-                  }}
-                >
-                  <div>
-                    <span
-                      className="tag is-dark"
-                      style={{
-                        backgroundColor: '#002855',
-                        color: '#90CAF9',
-                        fontWeight: 800,
-                        fontSize: '0.7rem',
-                        marginBottom: '0.3rem'
-                      }}
-                    >
-                      RANKING EN TIEMPO REAL — SINCRONIZADO CON SUPABASE
-                    </span>
-                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.18rem', fontWeight: 900, margin: 0 }}>
-                      🏆 Leaderboard: Top Estudiantes con Más Puntos Éticos
-                    </h3>
-                  </div>
-                  <div className="tags has-addons" style={{ marginBottom: 0 }}>
-                    <span className="tag is-dark" style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}>
-                      Tu Puntaje Actual
-                    </span>
-                    <span className="tag is-info" style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 900 }}>
-                      {puntosQuests} PTS
-                    </span>
-                  </div>
-                </div>
-
-                <div className="table-container" style={{ marginBottom: 0 }}>
-                  <table
-                    className="table is-fullwidth is-hoverable"
-                    style={{ backgroundColor: 'transparent', fontSize: '0.84rem', marginBottom: 0 }}
-                  >
-                    <thead>
-                      <tr style={{ backgroundColor: '#002855' }}>
-                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Posición</th>
-                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Estudiante</th>
-                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Cédula</th>
-                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Racha Diaria</th>
-                        <th style={{ padding: '0.7rem 0.85rem', color: '#FFFFFF' }}>Actividad Validada</th>
-                        <th style={{ padding: '0.7rem 0.85rem', textAlign: 'right', color: '#FFFFFF' }}>Puntaje Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {listaLeaderboardOrdenada.map((est, index) => (
-                        <tr
-                          key={est.id}
-                          style={{
-                            backgroundColor: est.esUsuarioActual
-                              ? '#1E88E5'
-                              : index % 2 === 0
-                              ? tema.tarjetaSecundaria
-                              : tema.tarjeta,
-                            color: est.esUsuarioActual ? '#FFFFFF' : tema.textoPrincipal,
-                            fontWeight: est.esUsuarioActual ? 900 : 600
-                          }}
-                        >
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>
-                            {index === 0 ? '🥇 #1 (LÍDER)' : index === 1 ? '🥈 #2' : index === 2 ? '🥉 #3' : `#${index + 1}`}
-                          </td>
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>
-                            {est.nombre} {est.esUsuarioActual ? '(TÚ)' : ''}
-                          </td>
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>{est.cedula}</td>
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde, fontWeight: 800 }}>
-                            🔥 {est.racha || 1} {(est.racha || 1) === 1 ? 'día' : 'días'}
-                          </td>
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde }}>{est.aportes}</td>
-                          <td style={{ padding: '0.68rem 0.85rem', borderColor: tema.borde, textAlign: 'right', fontWeight: 900 }}>
-                            {est.puntos} PTS
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            {/* Auditor en Vivo de Código Flutter + Checklist Pre-Entrega con Bulma Progress */}
-            <div id="tour-auditor-checklist" className="columns is-variable is-4">
-              <div className="column is-6-desktop" style={{ display: 'flex' }}>
-                <div className="card codethics-bulma-card codethics-surface-card" style={{ width: '100%' }}>
-                  <div className="card-content" style={{ padding: '1.25rem 1.35rem' }}>
-                    <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#003876', marginBottom: '0.4rem' }}>
-                      INSPECTOR ESTÁTICO DART
-                    </span>
-                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.06rem', fontWeight: 900, margin: '0 0 0.35rem 0' }}>
-                      Auditor Rápido de Código Flutter / Dart
-                    </h3>
-                    <p style={{ color: tema.textoSecundario, fontSize: '0.82rem', margin: '0 0 0.75rem 0' }}>
-                      Pega un fragmento sugerido por IA para verificar si abusa del operador (!), llama a setState en build() o concatena SQL.
-                    </p>
-                    <textarea
-                      rows={6}
-                      value={codigoAuditor}
-                      onChange={(e) => setCodigoAuditor(e.target.value)}
-                      className="codethics-code-block"
-                      style={{
-                        width: '100%',
-                        fontSize: '0.8rem',
-                        padding: '0.7rem',
-                        marginBottom: '0.7rem'
-                      }}
-                    />
                     <button
                       type="button"
-                      onClick={ejecutarAuditoriaFlutter}
-                      className="button is-link is-small"
+                      onClick={() => setModoNoche(!modoNoche)}
                       style={{
-                        backgroundColor: '#0056B3',
-                        fontWeight: 800,
-                        borderRadius: '7px'
+                        width: '100%',
+                        padding: '9px 10px',
+                        marginBottom: '6px',
+                        backgroundColor: modoNoche ? '#5146e5' : '#ffffff',
+                        color: modoNoche ? '#ffffff' : '#171d35',
+                        fontWeight: 600,
+                        fontSize: '12px',
+                        border: 'none',
+                        borderRadius: '8px',
+                        cursor: 'pointer'
                       }}
                     >
-                      AUDITAR FRAGMENTO DART
+                      Modo oscuro: {modoNoche ? 'Activado' : 'Desactivado'}
                     </button>
 
-                    {hallazgosAuditor.length > 0 && (
-                      <div style={{ marginTop: '0.85rem' }}>
-                        {hallazgosAuditor.map((h, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              backgroundColor: tema.tarjetaSecundaria,
-                              borderLeft: '4px solid #0056B3',
-                              padding: '0.65rem 0.8rem',
-                              borderRadius: '6px',
-                              marginBottom: '0.45rem'
-                            }}
-                          >
-                            <p style={{ fontWeight: 800, fontSize: '0.82rem', margin: '0 0 0.2rem 0', color: tema.textoPrincipal }}>
-                              {h.regla}
-                            </p>
-                            <p style={{ fontSize: '0.78rem', margin: 0, color: tema.textoSecundario }}>{h.detalle}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Lista de Verificación Ética Pre-Entrega con Barra de Progreso Bulma */}
-              <div className="column is-6-desktop" style={{ display: 'flex' }}>
-                <div className="card codethics-bulma-card codethics-surface-card" style={{ width: '100%' }}>
-                  <div className="card-content" style={{ padding: '1.25rem 1.35rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                      <span className="tag is-success is-light" style={{ fontWeight: 800, color: '#0F5132' }}>
-                        CONTROL PRE-ENTREGA
-                      </span>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 900, color: tema.textoPrincipal }}>
-                        {totalChecksMarcados} / 5 completados ({Math.round((totalChecksMarcados / 5) * 100)}%)
-                      </span>
-                    </div>
-                    <h3 style={{ color: tema.textoPrincipal, fontSize: '1.06rem', fontWeight: 900, margin: '0 0 0.35rem 0' }}>
-                      Lista de Verificación Ética antes de Entregar
-                    </h3>
-                    <progress
-                      className={`progress is-small ${totalChecksMarcados === 5 ? 'is-success' : 'is-link'}`}
-                      value={totalChecksMarcados}
-                      max={5}
-                      style={{ marginBottom: '0.8rem' }}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuEngranajeAbierto(false);
+                        iniciarTourDriverJS();
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        marginBottom: '6px',
+                        backgroundColor: '#38316e',
+                        color: '#d9d6ff',
+                        fontWeight: 600,
+                        fontSize: '12px',
+                        border: 'none',
+                        borderRadius: '8px',
+                        cursor: 'pointer'
+                      }}
                     >
-                      {Math.round((totalChecksMarcados / 5) * 100)}%
-                    </progress>
+                      Iniciar guía del portal
+                    </button>
 
-                    {[
-                      { k: 'c1', t: 'Comprendo y puedo explicar cada StatefulWidget y método de mi entrega.' },
-                      { k: 'c2', t: 'Reemplacé los operadores (!) riesgosos de la IA por tipos anulables y ??.' },
-                      { k: 'c3', t: 'Liberé todos los TextEditingController dentro del método dispose().' },
-                      { k: 'c4', t: 'Verifiqué if (!mounted) return; después de las operaciones con await.' },
-                      { k: 'c5', t: 'Usé consultas con "?" y whereArgs en las pruebas básicas de base de datos.' }
-                    ].map((item) => (
-                      <label
-                        key={item.k}
-                        className="checkbox"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (driverTourRef.current) {
+                          try {
+                            driverTourRef.current.destroy();
+                          } catch {}
+                        }
+                        setMenuEngranajeAbierto(false);
+                        setSeccionActiva('principal');
+                        setRespuestasQuests({});
+                        setSeleccionBorradorQuests({});
+                        setSeleccionBorradorGuia(null);
+                        setGuiasConfirmadasPorEjemplo({});
+                        setEjemplosResueltosIds({});
+                        setPuntosHistoricosQuests(0);
+                        setBloquesSeleccionados([]);
+                        setMensajeValidacionBloques(null);
+                        setUsuarioActivo(null);
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        backgroundColor: '#caef76',
+                        color: '#233511',
+                        fontWeight: 700,
+                        fontSize: '12px',
+                        border: 'none',
+                        borderRadius: '8px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Cerrar sesión
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {infoTransicionActiva && <div className="codethics-barra-transicion" />}
+
+          {/* CONTENIDO PRINCIPAL DEL APARTADO ACTIVO */}
+          <main className="nexo-content-wrap">
+            <div
+              key={`${seccionActiva}-${claveAnimacionSeccion}`}
+              className={`codethics-cascada ${
+                direccionAnimacionJSON === 'derecha' ? 'codethics-anim-derecha' : 'codethics-anim-izquierda'
+              }`}
+            >
+              {/* ==============================================================
+                  APARTADO 1: INICIO (FIEL AL DISEÑO FIGMA 2006:291, SIN NOTICIAS)
+                  ============================================================== */}
+              {seccionActiva === 'principal' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+                  {/* Bienvenida (2006:294) */}
+                  <div id="tour-bienvenida">
+                    <h1
+                      style={{
+                        fontSize: 'clamp(24px, 3vw, 32px)',
+                        fontWeight: 700,
+                        color: 'var(--nx-ink)',
+                        lineHeight: 1.25,
+                        margin: '0 0 6px 0'
+                      }}
+                    >
+                      Tu próxima gran idea empieza aquí.
+                    </h1>
+                    <p style={{ fontSize: '14px', color: 'var(--nx-muted)', margin: 0 }}>
+                      Aprende a tu ritmo, comparte lo que sabes y construye con tu comunidad,{' '}
+                      <strong style={{ color: 'var(--nx-ink)' }}>{usuarioActivo.nombre}</strong>.
+                    </p>
+                  </div>
+
+                  {/* Cartelera de Avisos Oficiales del Docente (visible si hay avisos o si es Docente/Admin) */}
+                  {(esDocenteOAdmin || avisosInicio.length > 0) && (
+                    <section
+                      id="cartelera-avisos-docente"
+                      className="nexo-card"
+                      style={{ padding: '20px 24px', borderLeft: '4px solid #5146e5' }}
+                    >
+                      <div
                         style={{
                           display: 'flex',
+                          justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: '0.65rem',
-                          padding: '0.55rem 0.7rem',
-                          marginBottom: '0.45rem',
-                          backgroundColor: tema.tarjetaSecundaria,
-                          border: checksEticos[item.k] ? '1px solid #1E88E5' : '1px solid transparent',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          fontSize: '0.82rem',
-                          color: tema.textoPrincipal,
-                          fontWeight: 600
+                          flexWrap: 'wrap',
+                          gap: '10px',
+                          marginBottom: avisosInicio.length > 0 || mostrarFormAviso ? '14px' : 0
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checksEticos[item.k]}
-                          onChange={() => setChecksEticos({ ...checksEticos, [item.k]: !checksEticos[item.k] })}
-                        />
-                        <span>{item.t}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================================
-            APARTADO 2: EJEMPLOS (BULMA 1.0 + AGENTE IA 24H, BLOQUES Y CORRIDA EN FRÍO)
-            ================================================================== */}
-        {seccionActiva === 'ejemplos' && (
-          <div id="tour-seccion-ejemplos">
-            {/* Hero Banner Bulma del Agente IA de 24 Horas para Ejemplos */}
-            <div
-              className="box codethics-banner-modulo"
-              style={{
-                color: '#FFFFFF',
-                padding: '1.25rem 1.45rem',
-                marginBottom: '1.1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.85rem'
-              }}
-            >
-              <div>
-                <div className="tags has-addons" style={{ marginBottom: '0.3rem' }}>
-                  <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
-                    PRÁCTICA GUIADA FLUTTER
-                  </span>
-                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
-                    +50 PTS POR SECUENCIA VALIDADA
-                  </span>
-                </div>
-                <h2 style={{ fontSize: '1.18rem', fontWeight: 900, margin: '0 0 0.2rem 0', color: '#FFFFFF' }}>
-                  Casos Prácticos de Flutter y Base de Datos Renovados por IA
-                </h2>
-                <p style={{ color: '#E1EFFE', fontSize: '0.83rem', margin: 0 }}>
-                  Compara código riesgoso vs. auditado, ordena los bloques lógicos y verifica la corrida en frío paso a paso.
-                </p>
-              </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <p style={{ color: '#90CAF9', fontSize: '0.74rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
-                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)}
-                </p>
-                {esDocenteOAdmin ? (
-                  <button
-                    type="button"
-                    disabled={refrescandoTodoIA}
-                    onClick={ejecutarRefrescoGlobalDocenteIA}
-                    className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{ fontWeight: 900, color: '#002855' }}
-                  >
-                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
-                  </button>
-                ) : (
-                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
-                    ✓ Ejemplos sincronizados para toda la sección
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Selector Bulma Buttons de los 5 ejemplos activos */}
-            <div className="buttons" style={{ marginBottom: '1rem' }}>
-              {ejemplosActivos.map((ej, idx) => {
-                const seleccionado = indiceEjemplo === idx;
-                const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
-                return (
-                  <button
-                    key={ej.id}
-                    type="button"
-                    onClick={() => {
-                      setIndiceEjemplo(idx);
-                      setOpcionGuiaElegida(null);
-                      setSeleccionBorradorGuia(null);
-                      setBloquesSeleccionados([]);
-                      setMensajeValidacionBloques(null);
-                      setPasoCorridaActual(0);
-                    }}
-                    className="button is-small"
-                    style={{
-                      borderRadius: '8px',
-                      border: seleccionado ? '2px solid #1E88E5' : `1px solid ${tema.borde}`,
-                      backgroundColor: seleccionado ? '#002855' : tema.tarjeta,
-                      color: seleccionado ? '#FFFFFF' : tema.textoPrincipal,
-                      fontWeight: 800
-                    }}
-                  >
-                    CASO 0{idx + 1} {resuelto ? '✓ (+50 PTS)' : ''}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              className="card codethics-bulma-card codethics-surface-card"
-              style={{ position: 'relative' }}
-            >
-              <div className="card-content" style={{ padding: '1.35rem 1.45rem' }}>
-                <BotonAyudaIA
-                  id="tour-boton-ayuda"
-                  texto={[
-                    ejemploActual.unidad,
-                    ejemploActual.titulo,
-                    ejemploActual.contexto,
-                    ejemploActual.codigoRiesgosoIA,
-                    ejemploActual.codigoEticoAuditado,
-                    ejemploActual.preguntaGuia
-                  ].join(' ')}
-                />
-                <p style={{ color: '#0056B3', fontSize: '0.75rem', fontWeight: 800, margin: 0, paddingRight: '2.6rem' }}>
-                  {ejemploActual.unidad}
-                </p>
-                <h2 style={{ color: tema.textoPrincipal, fontSize: '1.24rem', fontWeight: 900, margin: '0.2rem 0 0.5rem 0', paddingRight: '2.4rem', lineHeight: 1.32 }}>
-                  {ejemploActual.titulo}
-                </h2>
-                {ejemploActual.urlVerificacion && (
-                  <div style={{ marginBottom: '0.65rem', maxWidth: '100%' }}>
-                    <a
-                      href={ejemploActual.urlVerificacion}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="tag is-dark codethics-tag-wrap"
-                      style={{
-                        backgroundColor: '#002855',
-                        color: '#90CAF9',
-                        fontWeight: 800,
-                        textDecoration: 'none',
-                        border: '1px solid #1E88E5',
-                        borderRadius: '6px'
-                      }}
-                    >
-                      VERIFICADO EN DOCS OFICIALES: {ejemploActual.fuenteOficial || 'Flutter / Dart Docs'} ↗
-                    </a>
-                  </div>
-                )}
-                <p style={{ color: tema.textoSecundario, fontSize: '0.88rem', marginBottom: '1.1rem', lineHeight: 1.5 }}>
-                  {ejemploActual.contexto}
-                </p>
-
-                {/* Comparador Lado a Lado con Bulma Columns */}
-                <div className="columns is-variable is-3" style={{ marginBottom: '1.1rem' }}>
-                  <div className="column is-6-desktop" style={{ position: 'relative' }}>
-                    <div style={{ position: 'relative' }}>
-                      <BotonAyudaIA texto={ejemploActual.codigoRiesgosoIA} />
-                      <div
-                        style={{
-                          backgroundColor: '#003876',
-                          color: '#FFFFFF',
-                          padding: '0.5rem 2.2rem 0.5rem 0.85rem',
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          borderRadius: '8px 8px 0 0'
-                        }}
-                      >
-                        ⚠️ CÓDIGO GENERADO POR IA SIN AUDITORÍA (RIESGOSO)
-                      </div>
-                      <pre
-                        className="codethics-code-block"
-                        style={{
-                          padding: '0.85rem',
-                          borderRadius: '0 0 8px 8px',
-                          fontSize: '0.78rem',
-                          overflowX: 'auto',
-                          margin: 0
-                        }}
-                      >
-                        {ejemploActual.codigoRiesgosoIA}
-                      </pre>
-                    </div>
-                  </div>
-                  <div className="column is-6-desktop" style={{ position: 'relative' }}>
-                    <div style={{ position: 'relative' }}>
-                      <BotonAyudaIA texto={ejemploActual.codigoEticoAuditado} />
-                      <div
-                        style={{
-                          backgroundColor: '#002855',
-                          color: '#90CAF9',
-                          padding: '0.5rem 2.2rem 0.5rem 0.85rem',
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          borderRadius: '8px 8px 0 0'
-                        }}
-                      >
-                        ✓ CÓDIGO FLUTTER AUDITADO (ESTÁNDAR CODETHICS)
-                      </div>
-                      <pre
-                        className="codethics-code-block"
-                        style={{
-                          padding: '0.85rem',
-                          borderRadius: '0 0 8px 8px',
-                          fontSize: '0.78rem',
-                          overflowX: 'auto',
-                          margin: 0
-                        }}
-                      >
-                        {ejemploActual.codigoEticoAuditado}
-                      </pre>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Paso 1: Pregunta Orientadora con botón obligatorio «RESPONDER» y bloqueo anti-trampa */}
-                {(() => {
-                  const confirmadaGuia = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
-                  const yaRespondioGuia = Boolean(confirmadaGuia);
-                  return (
-                    <div
-                      style={{
-                        position: 'relative',
-                        backgroundColor: tema.tarjetaSecundaria,
-                        border: `1px solid ${tema.borde}`,
-                        padding: '1.1rem',
-                        borderRadius: '12px',
-                        marginBottom: '1rem'
-                      }}
-                    >
-                      <BotonAyudaIA
-                        texto={[ejemploActual.preguntaGuia, ...(ejemploActual.opcionesGuia || []).map((o) => o.texto)].join(' ')}
-                      />
-                      <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: '0 2rem 0.65rem 0' }}>
-                        PASO 1 — PREGUNTA ORIENTADORA: {ejemploActual.preguntaGuia}
-                      </p>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                        {ejemploActual.opcionesGuia.map((op) => {
-                          const marcadaEnBorrador = !yaRespondioGuia && seleccionBorradorGuia === op.id;
-                          const fueLaEnviada = yaRespondioGuia && confirmadaGuia.id === op.id;
-                          let bgOp = '#FFFFFF';
-                          let colorOp = '#00224B';
-                          let bordeOp = '1px solid #90CAF9';
-
-                          if (marcadaEnBorrador) {
-                            bgOp = '#00224B';
-                            colorOp = '#FFFFFF';
-                            bordeOp = '2px solid #1E88E5';
-                          } else if (fueLaEnviada) {
-                            bgOp = op.esCorrecta ? '#0D5C3B' : '#A61B1B';
-                            colorOp = '#FFFFFF';
-                            bordeOp = op.esCorrecta ? '2px solid #34D399' : '2px solid #FCA5A5';
-                          } else if (yaRespondioGuia && op.esCorrecta) {
-                            bordeOp = '2px solid #0D5C3B';
-                          }
-
-                          return (
-                            <button
-                              key={op.id}
-                              type="button"
-                              disabled={yaRespondioGuia}
-                              className="codethics-option-btn"
-                              onClick={() => {
-                                if (!yaRespondioGuia) setSeleccionBorradorGuia(op.id);
-                              }}
-                              style={{
-                                textAlign: 'left',
-                                padding: '0.65rem 0.95rem',
-                                borderRadius: '9px',
-                                border: bordeOp,
-                                backgroundColor: bgOp,
-                                color: colorOp,
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                cursor: yaRespondioGuia ? 'default' : 'pointer',
-                                opacity: yaRespondioGuia && !fueLaEnviada && !op.esCorrecta ? 0.72 : 1
-                              }}
-                            >
-                              {op.id.toUpperCase()}) {op.texto}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {!yaRespondioGuia ? (
-                        <div style={{ marginTop: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            disabled={!seleccionBorradorGuia}
-                            onClick={() => {
-                              const objetoOp = ejemploActual.opcionesGuia.find(
-                                (o) => o.id === seleccionBorradorGuia
-                              );
-                              if (!objetoOp) return;
-                              setGuiasConfirmadasPorEjemplo({
-                                ...guiasConfirmadasPorEjemplo,
-                                [ejemploActual.id]: objetoOp
-                              });
-                              setOpcionGuiaElegida(objetoOp);
-                            }}
-                            className="button is-link is-small"
+                        <div>
+                          <span
                             style={{
-                              backgroundColor: seleccionBorradorGuia ? '#00224B' : '#7B93B2',
-                              fontWeight: 800,
-                              borderRadius: '8px',
-                              padding: '0 1.15rem'
+                              backgroundColor: '#f0eeff',
+                              color: '#5146e5',
+                              fontSize: '10px',
+                              fontWeight: 600,
+                              padding: '4px 10px',
+                              borderRadius: '999px'
                             }}
                           >
-                            RESPONDER
-                          </button>
-                          <span style={{ fontSize: '0.77rem', color: tema.textoSecundario, fontWeight: 600 }}>
-                            Selecciona una opción y pulsa «RESPONDER» para verificarla.
+                            CARTELERA DOCENTE · PROGRAMACIÓN III
                           </span>
+                          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '6px 0 0 0' }}>
+                            Avisos oficiales de la cátedra
+                          </h3>
                         </div>
-                      ) : (
-                        <div
-                          className="notification is-info is-light"
+
+                        {esDocenteOAdmin && (
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (mostrarFormAviso) cancelarFormularioAvisoDocente();
+                                else {
+                                  setIdAvisoEditando(null);
+                                  setTituloNuevoAviso('');
+                                  setContenidoNuevoAviso('');
+                                  setImportanciaNuevoAviso('informativo');
+                                  setMostrarFormAviso(true);
+                                }
+                              }}
+                              style={{
+                                backgroundColor: '#5146e5',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '8px 14px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {mostrarFormAviso ? 'Ocultar formulario' : '+ Publicar aviso'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                cambiarSeccionConTransicion('ejemplos');
+                                abrirNuevoFormularioEjemploDocente();
+                              }}
+                              style={{
+                                backgroundColor: '#f0eeff',
+                                color: '#5146e5',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '8px 13px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              + Agregar ejemplo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                cambiarSeccionConTransicion('quests');
+                                abrirNuevoFormularioQuestDocente();
+                              }}
+                              style={{
+                                backgroundColor: '#eaf5c8',
+                                color: '#233511',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '8px 13px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              + Agregar quest
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {esDocenteOAdmin && mostrarFormAviso && (
+                        <form
+                          onSubmit={publicarAvisoDocente}
                           style={{
-                            marginTop: '0.7rem',
-                            marginBottom: 0,
-                            padding: '0.7rem 0.9rem',
-                            borderRadius: '8px',
-                            fontSize: '0.82rem',
-                            fontWeight: 800,
-                            color: '#00224B'
+                            backgroundColor: 'var(--nx-surface-subtle)',
+                            border: '1px solid var(--nx-border)',
+                            borderRadius: '12px',
+                            padding: '16px',
+                            marginBottom: avisosInicio.length > 0 ? '14px' : 0
                           }}
                         >
-                          {confirmadaGuia.retroalimentacion}
+                          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={tituloNuevoAviso}
+                              onChange={(e) => setTituloNuevoAviso(e.target.value)}
+                              placeholder="Título del aviso para los estudiantes..."
+                              required
+                            />
+                            <select
+                              className="input is-small"
+                              value={importanciaNuevoAviso}
+                              onChange={(e) => setImportanciaNuevoAviso(e.target.value)}
+                            >
+                              <option value="informativo">Informativo</option>
+                              <option value="importante">Importante</option>
+                              <option value="evaluacion">Evaluación</option>
+                            </select>
+                          </div>
+                          <textarea
+                            className="textarea is-small"
+                            rows={2}
+                            value={contenidoNuevoAviso}
+                            onChange={(e) => setContenidoNuevoAviso(e.target.value)}
+                            placeholder="Escribe el comunicado visible en Inicio..."
+                            style={{ marginBottom: '10px' }}
+                            required
+                          />
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="submit"
+                              disabled={guardandoAviso}
+                              style={{
+                                backgroundColor: '#5146e5',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '7px 14px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {idAvisoEditando !== null ? 'Guardar cambios' : 'Publicar aviso'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelarFormularioAvisoDocente}
+                              style={{
+                                backgroundColor: 'transparent',
+                                color: 'var(--nx-muted)',
+                                border: '1px solid var(--nx-border)',
+                                borderRadius: '8px',
+                                padding: '7px 12px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {avisosInicio.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {avisosInicio.map((av) => {
+                            const imp = String(av.importancia || 'informativo').toLowerCase();
+                            return (
+                              <div
+                                key={av.id}
+                                style={{
+                                  backgroundColor: 'var(--nx-surface-subtle)',
+                                  border: '1px solid var(--nx-border)',
+                                  borderRadius: '10px',
+                                  padding: '12px 16px',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'flex-start',
+                                  gap: '12px',
+                                  flexWrap: 'wrap'
+                                }}
+                              >
+                                <div style={{ flex: 1, minWidth: '220px' }}>
+                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '4px' }}>
+                                    <span
+                                      style={{
+                                        backgroundColor: imp === 'evaluacion' ? '#fee2e2' : imp === 'importante' ? '#fef3c7' : '#f0eeff',
+                                        color: imp === 'evaluacion' ? '#991b1b' : imp === 'importante' ? '#92400e' : '#5146e5',
+                                        fontSize: '10px',
+                                        fontWeight: 700,
+                                        padding: '2px 8px',
+                                        borderRadius: '6px'
+                                      }}
+                                    >
+                                      {imp.toUpperCase()}
+                                    </span>
+                                    <span style={{ fontSize: '11px', color: 'var(--nx-muted)' }}>
+                                      Por Prof. {av.autor_nombre || 'Flavio'}
+                                    </span>
+                                  </div>
+                                  <h4 style={{ margin: '0 0 3px 0', fontSize: '14.5px', fontWeight: 600, color: 'var(--nx-ink)' }}>
+                                    {av.titulo}
+                                  </h4>
+                                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--nx-muted)', whiteSpace: 'pre-line' }}>
+                                    {av.contenido}
+                                  </p>
+                                </div>
+
+                                {esDocenteOAdmin && (
+                                  <div style={{ display: 'flex', gap: '6px' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIdAvisoEditando(av.id);
+                                        setTituloNuevoAviso(av.titulo || '');
+                                        setContenidoNuevoAviso(av.contenido || '');
+                                        setImportanciaNuevoAviso(av.importancia || 'informativo');
+                                        setMostrarFormAviso(true);
+                                      }}
+                                      style={{
+                                        backgroundColor: '#f0eeff',
+                                        color: '#5146e5',
+                                        border: 'none',
+                                        borderRadius: '7px',
+                                        padding: '5px 10px',
+                                        fontSize: '11.5px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      Editar
+                                    </button>
+                                    {idAvisoConfirmarQuitar === av.id ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => eliminarAvisoDocente(av.id)}
+                                        style={{
+                                          backgroundColor: '#dc2626',
+                                          color: '#ffffff',
+                                          border: 'none',
+                                          borderRadius: '7px',
+                                          padding: '5px 10px',
+                                          fontSize: '11.5px',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Confirmar quitar
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setIdAvisoConfirmarQuitar(av.id)}
+                                        style={{
+                                          backgroundColor: '#fee2e2',
+                                          color: '#991b1b',
+                                          border: 'none',
+                                          borderRadius: '7px',
+                                          padding: '5px 10px',
+                                          fontSize: '11.5px',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Quitar
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Destacado de la comunidad (Exacto al nodo 2006:295 de Figma) */}
+                  <section id="tour-accesos-rapidos" className="nexo-hero-community">
+                    <div>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          backgroundColor: '#38316e',
+                          color: '#d9d6ff',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          padding: '5px 12px',
+                          borderRadius: '12px',
+                          letterSpacing: '0.4px',
+                          marginBottom: '14px'
+                        }}
+                      >
+                        APRENDER HACIENDO
+                      </span>
+                      <h2
+                        style={{
+                          fontSize: 'clamp(26px, 3vw, 34px)',
+                          fontWeight: 700,
+                          lineHeight: 1.2,
+                          color: '#ffffff',
+                          margin: '0 0 10px 0'
+                        }}
+                      >
+                        Menos teoría suelta.
+                        <br />
+                        Más ideas en acción.
+                      </h2>
+                      <p style={{ fontSize: '13px', color: '#cbc8e8', margin: '0 0 22px 0' }}>
+                        Ejemplos reales, dudas compartidas y retos diseñados por tu docente que te hacen crecer.
+                      </p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => cambiarSeccionConTransicion('ejemplos')}
+                          style={{
+                            backgroundColor: '#caef76',
+                            color: '#233511',
+                            border: 'none',
+                            borderRadius: '9px',
+                            height: '40px',
+                            padding: '0 16px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <span>Explorar ejemplos</span>
+                          <span className="nexo-svg-slot">
+                            <img src={FIGMA_ICONS.arrowAccess} alt="" width={18} height={18} />
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => cambiarSeccionConTransicion('quests')}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#eeeafe',
+                            fontSize: '13px',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            padding: 0
+                          }}
+                        >
+                          Conocer las quests →
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Ventana del editor exacta a 2006:377 */}
+                    <div className="nexo-editor-window">
+                      <div className="nexo-editor-topbar">
+                        <span className="nexo-svg-slot">
+                          <img src={FIGMA_ICONS.winDot1} alt="" width={7} height={7} />
+                        </span>
+                        <span className="nexo-svg-slot">
+                          <img src={FIGMA_ICONS.winDot2} alt="" width={7} height={7} />
+                        </span>
+                        <span className="nexo-svg-slot">
+                          <img src={FIGMA_ICONS.winDot3} alt="" width={7} height={7} />
+                        </span>
+                        <span style={{ color: '#bdb8e0', fontSize: '11px', fontWeight: 500, marginLeft: '8px' }}>
+                          comunidad.dart
+                        </span>
+                      </div>
+                      <div style={{ padding: '14px 16px', fontSize: '13px', lineHeight: 1.75 }}>
+                        <div>
+                          <span style={{ color: '#777293', marginRight: '14px', fontSize: '11px' }}>01</span>
+                          <span style={{ color: '#c6b9ff', fontWeight: 500 }}>{`const siguientePaso = {`}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#777293', marginRight: '14px', fontSize: '11px' }}>02</span>
+                          <span style={{ color: '#dde0f9' }}>{`  aprender: "algo nuevo",`}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#777293', marginRight: '14px', fontSize: '11px' }}>03</span>
+                          <span style={{ color: '#dde0f9' }}>{`  compartir: true,`}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#777293', marginRight: '14px', fontSize: '11px' }}>04</span>
+                          <span style={{ color: '#caef76' }}>{`  comunidad: "Codethics"`}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#777293', marginRight: '14px', fontSize: '11px' }}>05</span>
+                          <span style={{ color: '#a19bc4' }}>{`};  // construyamos juntos`}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Rejilla Bento de 2 columnas del Figma: Izquierda (Ejemplos destacados + Foro) / Derecha (Quests y progreso) */}
+                  <div className="nexo-bento-home">
+                    {/* Columna izquierda */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '30px', minWidth: 0 }}>
+                      {/* Ejemplos destacados (2006:296) */}
+                      <section>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'baseline',
+                            marginBottom: '16px',
+                            gap: '12px'
+                          }}
+                        >
+                          <div>
+                            <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                              Del concepto al código
+                            </h2>
+                            <p style={{ fontSize: '13px', color: 'var(--nx-muted)', margin: 0 }}>
+                              Ejemplos publicados por tu profesor para entender, probar y hacer tuyos.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => cambiarSeccionConTransicion('ejemplos')}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: 'var(--nx-accent)',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              flexShrink: 0
+                            }}
+                          >
+                            Ver todos →
+                          </button>
+                        </div>
+
+                        <div className="nexo-grid-2">
+                          {ejemplosActivos.slice(0, 2).map((ej, idx) => {
+                            const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
+                            return (
+                              <div
+                                key={ej.id}
+                                onClick={() => {
+                                  setIndiceEjemplo(idx);
+                                  cambiarSeccionConTransicion('ejemplos');
+                                }}
+                                className="nexo-card nexo-card-interactive"
+                                style={{
+                                  padding: '18px 20px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  justifyContent: 'space-between',
+                                  minHeight: '200px'
+                                }}
+                              >
+                                <div>
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      marginBottom: '14px'
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        width: '38px',
+                                        height: '38px',
+                                        borderRadius: '10px',
+                                        backgroundColor: idx === 0 ? '#f0edff' : '#e5f4f2',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center'
+                                      }}
+                                    >
+                                      <span className="nexo-svg-slot">
+                                        <img
+                                          src={idx === 0 ? FIGMA_ICONS.topic1 : FIGMA_ICONS.topic2}
+                                          alt=""
+                                          width={20}
+                                          height={20}
+                                        />
+                                      </span>
+                                    </div>
+                                    <span
+                                      style={{
+                                        backgroundColor: resuelto ? '#eaf5c8' : 'var(--nx-surface-pill)',
+                                        color: resuelto ? '#465f23' : 'var(--nx-muted)',
+                                        fontSize: '10px',
+                                        fontWeight: 600,
+                                        padding: '4px 10px',
+                                        borderRadius: '6px'
+                                      }}
+                                    >
+                                      {resuelto ? '✓ +50 pts' : ej.nivel || 'Básico'}
+                                    </span>
+                                  </div>
+
+                                  <h3
+                                    style={{
+                                      fontSize: '17px',
+                                      fontWeight: 600,
+                                      color: 'var(--nx-ink)',
+                                      lineHeight: 1.35,
+                                      margin: '0 0 6px 0'
+                                    }}
+                                  >
+                                    {ej.titulo}
+                                  </h3>
+                                  <p
+                                    style={{
+                                      fontSize: '12px',
+                                      color: 'var(--nx-muted)',
+                                      lineHeight: 1.45,
+                                      margin: '0 0 14px 0',
+                                      display: '-webkit-box',
+                                      WebkitLineClamp: 2,
+                                      WebkitBoxOrient: 'vertical',
+                                      overflow: 'hidden'
+                                    }}
+                                  >
+                                    {ej.contexto}
+                                  </p>
+                                </div>
+
+                                <div>
+                                  <div style={{ height: '1px', backgroundColor: 'var(--nx-divider)', marginBottom: '10px' }} />
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--nx-muted)' }}>
+                                      {ej.unidad} · {ej.tiempoEstimado || '15 min'}
+                                    </span>
+                                    <span style={{ fontSize: '18px', color: 'var(--nx-accent)', fontWeight: 500 }}>↗</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      {/* Foro estudiantil en Inicio (2006:298) */}
+                      <section>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'baseline',
+                            marginBottom: '14px',
+                            gap: '12px'
+                          }}
+                        >
+                          <h2 style={{ fontSize: '21px', fontWeight: 700, color: 'var(--nx-ink)', margin: 0 }}>
+                            La duda de uno, el avance de todos.
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() => cambiarSeccionConTransicion('foro')}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: 'var(--nx-accent)',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              flexShrink: 0
+                            }}
+                          >
+                            Ir al foro →
+                          </button>
+                        </div>
+
+                        <div className="nexo-card" style={{ overflow: 'hidden' }}>
+                          {conversacionesRecientesHome.map((conv, idx) => (
+                            <div
+                              key={conv.id}
+                              onClick={() => {
+                                setTematicaForoActiva(conv.idTematica);
+                                cambiarSeccionConTransicion('foro');
+                              }}
+                              style={{
+                                padding: '16px 20px',
+                                borderBottom:
+                                  idx < conversacionesRecientesHome.length - 1 ? '1px solid var(--nx-divider)' : 'none',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '14px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <p
+                                  style={{
+                                    fontSize: '9.5px',
+                                    fontWeight: 600,
+                                    color: '#6553d4',
+                                    letterSpacing: '0.4px',
+                                    margin: '0 0 4px 0'
+                                  }}
+                                >
+                                  {conv.nombreTematica}
+                                </p>
+                                <p
+                                  style={{
+                                    fontSize: '14.5px',
+                                    fontWeight: 600,
+                                    color: 'var(--nx-ink)',
+                                    margin: '0 0 5px 0',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                  }}
+                                >
+                                  {conv.mensaje}
+                                </p>
+                                <p style={{ fontSize: '11px', color: 'var(--nx-muted)', margin: 0 }}>
+                                  Por {conv.autor} · {conv.hora}
+                                </p>
+                              </div>
+
+                              <div
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  color: 'var(--nx-muted)',
+                                  fontSize: '12px',
+                                  fontWeight: 500,
+                                  flexShrink: 0
+                                }}
+                              >
+                                <span className="nexo-svg-slot">
+                                  <img src={FIGMA_ICONS.replies} alt="" width={20} height={20} />
+                                </span>
+                                <span>{conv.respuestas?.length || 0}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    </div>
+
+                    {/* Columna derecha: Quests y progreso (Exacto al nodo 2006:297 de Figma) */}
+                    <section>
+                      <div style={{ marginBottom: '16px' }}>
+                        <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                          Pequeños retos. Grandes logros.
+                        </h2>
+                        <p style={{ fontSize: '13px', color: 'var(--nx-muted)', margin: 0 }}>
+                          Aprende algo nuevo y suma puntos.
+                        </p>
+                      </div>
+
+                      <div className="nexo-card" style={{ padding: '22px' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: '12px'
+                          }}
+                        >
+                          <span
+                            style={{
+                              backgroundColor: '#edebff',
+                              color: '#5146e5',
+                              fontSize: '10px',
+                              fontWeight: 600,
+                              padding: '5px 11px',
+                              borderRadius: '7px'
+                            }}
+                          >
+                            {etiquetaNivelFigma}
+                          </span>
+                          <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--nx-muted)' }}>
+                            Vas por buen camino
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '10px' }}>
+                          <span style={{ fontSize: '34px', fontWeight: 700, color: 'var(--nx-ink)', lineHeight: 1.1 }}>
+                            {puntosQuests}
+                          </span>
+                          <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--nx-muted)' }}>
+                            / {metaSiguienteNivel} pts
+                          </span>
+                        </div>
+
+                        {/* Barra de progreso Indigo exacta al Figma */}
+                        <div
+                          style={{
+                            width: '100%',
+                            height: '8px',
+                            backgroundColor: '#eeeffa',
+                            borderRadius: '4px',
+                            overflow: 'hidden',
+                            marginBottom: '10px'
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${porcentajeBarraNivel}%`,
+                              height: '100%',
+                              backgroundColor: '#5146e5',
+                              borderRadius: '4px',
+                              transition: 'width 0.3s ease'
+                            }}
+                          />
+                        </div>
+
+                        <p style={{ fontSize: '12px', color: 'var(--nx-muted)', margin: '0 0 18px 0' }}>
+                          A {puntosFaltantesNivel} puntos de tu siguiente nivel.
+                        </p>
+
+                        <div style={{ height: '1px', backgroundColor: 'var(--nx-divider)', marginBottom: '16px' }} />
+
+                        <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--nx-ink)', margin: '0 0 12px 0' }}>
+                          Quests disponibles
+                        </h3>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                          {questsActivas.slice(0, 2).map((q, idx) => {
+                            const completada = Boolean(respuestasQuests[q.id]);
+                            return (
+                              <div
+                                key={q.id}
+                                onClick={() => cambiarSeccionConTransicion('quests')}
+                                style={{
+                                  backgroundColor: 'var(--nx-surface-subtle)',
+                                  borderRadius: '10px',
+                                  padding: '13px 14px',
+                                  cursor: 'pointer',
+                                  border: '1px solid var(--nx-divider)'
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'flex-start',
+                                    gap: '8px',
+                                    marginBottom: '4px'
+                                  }}
+                                >
+                                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--nx-ink)', lineHeight: 1.35 }}>
+                                    {q.titulo}
+                                  </span>
+                                  <span
+                                    style={{
+                                      backgroundColor: '#eaf5c8',
+                                      color: '#465f23',
+                                      fontSize: '10px',
+                                      fontWeight: 600,
+                                      padding: '4px 9px',
+                                      borderRadius: '6px',
+                                      flexShrink: 0
+                                    }}
+                                  >
+                                    +{q.puntos} pts
+                                  </span>
+                                </div>
+                                <p style={{ fontSize: '11px', color: 'var(--nx-muted)', margin: '0 0 6px 0' }}>
+                                  {q.nivel}
+                                </p>
+                                <span
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    color: completada ? '#465f23' : idx === 0 ? '#5146e5' : '#177a6b'
+                                  }}
+                                >
+                                  {completada ? '✓ Respondida' : 'Disponible'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => cambiarSeccionConTransicion('quests')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            backgroundColor: '#5146e5',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Ver las {questsActivas.length} quests →
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+
+                  {/* Leaderboard en Tiempo Real sincronizada con Supabase */}
+                  <section id="tour-leaderboard" className="nexo-card" style={{ padding: '22px 24px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        marginBottom: '14px'
+                      }}
+                    >
+                      <div>
+                        <span
+                          style={{
+                            backgroundColor: '#f0eeff',
+                            color: '#5146e5',
+                            fontSize: '10px',
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                            borderRadius: '999px'
+                          }}
+                        >
+                          CLASIFICACIÓN DE LA COMUNIDAD
+                        </span>
+                        <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)', margin: '6px 0 0 0' }}>
+                          🏆 Leaderboard de Puntos y Rachas
+                        </h3>
+                      </div>
+                      <span
+                        style={{
+                          backgroundColor: '#f0f5da',
+                          color: '#485b22',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          padding: '6px 12px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        Tu puntaje: {puntosQuests} pts
+                      </span>
+                    </div>
+
+                    <div className="table-container" style={{ marginBottom: 0 }}>
+                      <table
+                        className="table is-fullwidth"
+                        style={{ backgroundColor: 'transparent', fontSize: '13px', marginBottom: 0 }}
+                      >
+                        <thead>
+                          <tr style={{ backgroundColor: '#201b55' }}>
+                            <th style={{ color: '#ffffff', padding: '10px 12px', borderRadius: '8px 0 0 0' }}>Posición</th>
+                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Estudiante</th>
+                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Cédula (Protegida)</th>
+                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Racha</th>
+                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Avance</th>
+                            <th style={{ color: '#ffffff', padding: '10px 12px', textAlign: 'right', borderRadius: '0 8px 0 0' }}>
+                              Puntos
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {listaLeaderboardOrdenada.map((est, index) => (
+                            <tr
+                              key={est.id}
+                              style={{
+                                backgroundColor: est.esUsuarioActual
+                                  ? '#f0eeff'
+                                  : index % 2 === 0
+                                  ? 'var(--nx-surface-subtle)'
+                                  : 'var(--nx-surface)',
+                                color: est.esUsuarioActual ? '#5146e5' : 'var(--nx-ink)',
+                                fontWeight: est.esUsuarioActual ? 700 : 500
+                              }}
+                            >
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                {index === 0 ? '🥇 #1' : index === 1 ? '🥈 #2' : index === 2 ? '🥉 #3' : `#${index + 1}`}
+                              </td>
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
+                              </td>
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)', fontFamily: '"JetBrains Mono", monospace', fontSize: '12px' }}>
+                                {est.cedulaMostrar}
+                              </td>
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                🔥 {est.racha}d
+                              </td>
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>{est.aportes}</td>
+                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)', textAlign: 'right', fontWeight: 700 }}>
+                                {est.puntos} pts
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  {/* Inspector Estático Dart + Checklist Pre-entrega */}
+                  <section id="tour-auditor-checklist" className="nexo-grid-2">
+                    <div className="nexo-card" style={{ padding: '20px 22px' }}>
+                      <span
+                        style={{
+                          backgroundColor: '#f0eeff',
+                          color: '#5146e5',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          padding: '4px 10px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        HERRAMIENTA LOCAL DE CÓDIGO
+                      </span>
+                      <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '8px 0 4px 0' }}>
+                        Inspector Estático de Código Flutter / Dart
+                      </h3>
+                      <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: '0 0 10px 0' }}>
+                        Verifica al instante si tu fragmento usa el operador (!), llama a setState en build(), olvida dispose() o concatena SQL.
+                      </p>
+                      <textarea
+                        rows={5}
+                        value={codigoAuditor}
+                        onChange={(e) => setCodigoAuditor(e.target.value)}
+                        className="codethics-code-block"
+                        style={{ width: '100%', fontSize: '12px', padding: '10px 12px', marginBottom: '10px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={ejecutarAuditoriaFlutter}
+                        style={{
+                          backgroundColor: '#5146e5',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '8px 14px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Inspeccionar código Dart
+                      </button>
+
+                      {hallazgosAuditor.length > 0 && (
+                        <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {hallazgosAuditor.map((h, i) => (
+                            <div
+                              key={i}
+                              style={{
+                                backgroundColor: 'var(--nx-surface-subtle)',
+                                borderLeft: '3px solid #5146e5',
+                                padding: '8px 12px',
+                                borderRadius: '8px'
+                              }}
+                            >
+                              <p style={{ fontWeight: 600, fontSize: '12.5px', margin: '0 0 2px 0', color: 'var(--nx-ink)' }}>
+                                {h.regla}
+                              </p>
+                              <p style={{ fontSize: '11.5px', margin: 0, color: 'var(--nx-muted)' }}>{h.detalle}</p>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
-                  );
-                })()}
 
-                {/* Paso 2: Constructor por Bloques */}
-                <div
-                  style={{
-                    position: 'relative',
-                    backgroundColor: tema.tarjetaSecundaria,
-                    border: `1px solid ${tema.borde}`,
-                    padding: '1.05rem',
-                    borderRadius: '10px',
-                    marginBottom: '1rem'
-                  }}
-                >
-                  <BotonAyudaIA
-                    texto={(ejemploActual.bloquesDesordenados || []).map((b) => b.fragmento).join(' ')}
-                  />
-                  <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: '0 2rem 0.55rem 0' }}>
-                    PASO 2 — ORDENA LOS BLOQUES LÓGICOS (DESCARTA EL BLOQUE TRAMPA DE LA IA):
-                  </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '0.8rem' }}>
-                    {ejemploActual.bloquesDesordenados.map((b) => {
-                      const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          disabled={yaAgregado}
-                          onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
+                    <div className="nexo-card" style={{ padding: '20px 22px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span
                           style={{
-                            textAlign: 'left',
-                            padding: '0.58rem 0.85rem',
-                            borderRadius: '8px',
-                            border: '1px solid #0056B3',
-                            backgroundColor: yaAgregado ? '#90CAF9' : '#FFFFFF',
-                            color: '#002855',
-                            fontWeight: 700,
-                            fontSize: '0.8rem',
-                            cursor: yaAgregado ? 'not-allowed' : 'pointer'
+                            backgroundColor: '#eaf5c8',
+                            color: '#465f23',
+                            fontSize: '10px',
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                            borderRadius: '999px'
                           }}
                         >
-                          [{b.etiqueta}] {b.fragmento}
+                          CONTROL PRE-ENTREGA
+                        </span>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--nx-ink)' }}>
+                          {totalChecksMarcados} / 5 ({Math.round((totalChecksMarcados / 5) * 100)}%)
+                        </span>
+                      </div>
+                      <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 10px 0' }}>
+                        Lista de verificación antes de entregar
+                      </h3>
+                      <div
+                        style={{
+                          width: '100%',
+                          height: '7px',
+                          backgroundColor: '#eeeffa',
+                          borderRadius: '4px',
+                          overflow: 'hidden',
+                          marginBottom: '12px'
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${(totalChecksMarcados / 5) * 100}%`,
+                            height: '100%',
+                            backgroundColor: totalChecksMarcados === 5 ? '#465f23' : '#5146e5'
+                          }}
+                        />
+                      </div>
+
+                      {[
+                        { k: 'c1', t: 'Comprendo y puedo explicar cada StatefulWidget y método de mi entrega.' },
+                        { k: 'c2', t: 'Usé tipos anulables y el operador ?? en lugar del operador forzado (!).' },
+                        { k: 'c3', t: 'Liberé todos los TextEditingController dentro del método dispose().' },
+                        { k: 'c4', t: 'Verifiqué if (!mounted) return; después de las operaciones con await.' },
+                        { k: 'c5', t: 'Usé consultas parametrizadas con "?" y whereArgs en la base de datos.' }
+                      ].map((item) => (
+                        <label
+                          key={item.k}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            padding: '8px 10px',
+                            marginBottom: '6px',
+                            backgroundColor: 'var(--nx-surface-subtle)',
+                            border: checksEticos[item.k] ? '1px solid #5146e5' : '1px solid var(--nx-divider)',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            fontSize: '12.5px',
+                            color: 'var(--nx-ink)',
+                            fontWeight: 500
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checksEticos[item.k]}
+                            onChange={() => setChecksEticos({ ...checksEticos, [item.k]: !checksEticos[item.k] })}
+                          />
+                          <span>{item.t}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {/* ==============================================================
+                  APARTADO 2: EJEMPLOS (GESTIONADOS POR EL PROFESOR · +50 PTS)
+                  ============================================================== */}
+              {seccionActiva === 'ejemplos' && (
+                <div id="tour-seccion-ejemplos" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div
+                    className="codethics-banner-modulo"
+                    style={{
+                      padding: '22px 26px',
+                      color: '#ffffff',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '14px'
+                    }}
+                  >
+                    <div>
+                      <span
+                        style={{
+                          backgroundColor: '#38316e',
+                          color: '#d9d6ff',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          padding: '4px 10px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        DEL CONCEPTO AL CÓDIGO · +50 PTS POR EJEMPLO
+                      </span>
+                      <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#ffffff', margin: '8px 0 4px 0' }}>
+                        Ejemplos Prácticos de la Cátedra (Flutter y Bases de Datos)
+                      </h2>
+                      <p style={{ color: '#cbc8e8', fontSize: '13px', margin: 0 }}>
+                        Compara soluciones, responde la pregunta orientadora, ordena los bloques lógicos y revisa la corrida en frío.
+                      </p>
+                    </div>
+
+                    {esDocenteOAdmin && (
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (mostrarFormEjemploDocente && !idEjemploEditando) setMostrarFormEjemploDocente(false);
+                            else abrirNuevoFormularioEjemploDocente();
+                          }}
+                          style={{
+                            backgroundColor: '#caef76',
+                            color: '#233511',
+                            border: 'none',
+                            borderRadius: '9px',
+                            padding: '9px 15px',
+                            fontSize: '12.5px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {mostrarFormEjemploDocente && !idEjemploEditando ? 'Cerrar editor' : '+ Nuevo ejemplo'}
+                        </button>
+                        {ejemploActual && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => iniciarEdicionEjemploDocente(ejemploActual)}
+                              style={{
+                                backgroundColor: '#38316e',
+                                color: '#ffffff',
+                                border: '1px solid #4b4478',
+                                borderRadius: '9px',
+                                padding: '9px 13px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ✏️ Editar actual
+                            </button>
+                            {ejemplosActivos.length > 1 &&
+                              (idEjemploConfirmarEliminar === ejemploActual.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => eliminarEjemploDocente(ejemploActual.id)}
+                                  style={{
+                                    backgroundColor: '#dc2626',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '9px',
+                                    padding: '9px 13px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Confirmar eliminar
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setIdEjemploConfirmarEliminar(ejemploActual.id)}
+                                  style={{
+                                    backgroundColor: 'rgba(255,255,255,0.12)',
+                                    color: '#fecaca',
+                                    border: 'none',
+                                    borderRadius: '9px',
+                                    padding: '9px 13px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  🗑️ Eliminar
+                                </button>
+                              ))}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Formulario Docente para Crear / Editar Ejemplo */}
+                  {esDocenteOAdmin && mostrarFormEjemploDocente && (
+                    <form onSubmit={guardarEjemploDocente} className="nexo-card" style={{ padding: '22px 24px', border: '1.5px solid #5146e5' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                          {idEjemploEditando ? '✏️ Editar Ejemplo de Clase' : '➕ Publicar Nuevo Ejemplo Práctico'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMostrarFormEjemploDocente(false);
+                            setIdEjemploEditando(null);
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: '1px solid var(--nx-border)',
+                            borderRadius: '8px',
+                            padding: '5px 12px',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            color: 'var(--nx-muted)'
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+
+                      <div className="nexo-grid-3" style={{ marginBottom: '12px', gap: '12px' }}>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Unidad / Tema</label>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.unidad}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, unidad: e.target.value })}
+                            placeholder="Ej. Flutter Básico · Layouts"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Nivel</label>
+                          <select
+                            className="input is-small"
+                            value={formEjemplo.nivel}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, nivel: e.target.value })}
+                          >
+                            <option value="Básico">Básico</option>
+                            <option value="Intermedio">Intermedio</option>
+                            <option value="Avanzado">Avanzado</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Tiempo estimado</label>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.tiempoEstimado}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, tiempoEstimado: e.target.value })}
+                            placeholder="Ej. 15 min"
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ marginBottom: '10px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Título del Ejemplo</label>
+                        <input
+                          className="input is-small"
+                          type="text"
+                          value={formEjemplo.titulo}
+                          onChange={(e) => setFormEjemplo({ ...formEjemplo, titulo: e.target.value })}
+                          placeholder="Ej. Uso de Expanded para evitar desbordamientos en Row"
+                          required
+                        />
+                      </div>
+
+                      <div style={{ marginBottom: '12px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Explicación / Contexto</label>
+                        <textarea
+                          className="textarea is-small"
+                          rows={2}
+                          value={formEjemplo.contexto}
+                          onChange={(e) => setFormEjemplo({ ...formEjemplo, contexto: e.target.value })}
+                          placeholder="Explica el problema técnico y por qué ocurre..."
+                          required
+                        />
+                      </div>
+
+                      <div className="nexo-grid-2" style={{ marginBottom: '12px', gap: '12px' }}>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código con error común</label>
+                          <textarea
+                            rows={4}
+                            value={formEjemplo.codigoIncorrecto}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoIncorrecto: e.target.value })}
+                            className="codethics-code-block"
+                            style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                            placeholder="// Código sin optimizar o con fallo..."
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Código corregido y optimizado</label>
+                          <textarea
+                            rows={4}
+                            value={formEjemplo.codigoCorrecto}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, codigoCorrecto: e.target.value })}
+                            className="codethics-code-block"
+                            style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                            placeholder="// Solución correcta de la cátedra..."
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '12px' }}>
+                        <p style={{ fontSize: '12px', fontWeight: 700, margin: '0 0 8px 0', color: '#5146e5' }}>
+                          Paso 1 — Pregunta orientadora (con botón obligatorio «RESPONDER»)
+                        </p>
+                        <input
+                          className="input is-small"
+                          type="text"
+                          value={formEjemplo.preguntaGuia}
+                          onChange={(e) => setFormEjemplo({ ...formEjemplo, preguntaGuia: e.target.value })}
+                          placeholder="Pregunta para verificar comprensión..."
+                          style={{ marginBottom: '8px' }}
+                          required
+                        />
+                        <div className="nexo-grid-2" style={{ gap: '10px' }}>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.opcionCorrecta}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, opcionCorrecta: e.target.value })}
+                            placeholder="Opción A (Correcta)"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.opcionIncorrecta}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, opcionIncorrecta: e.target.value })}
+                            placeholder="Opción B (Incorrecta)"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '14px' }}>
+                        <p style={{ fontSize: '12px', fontWeight: 700, margin: '0 0 8px 0', color: '#5146e5' }}>
+                          Paso 2 — Bloques lógicos en orden (+50 pts al estudiante)
+                        </p>
+                        <div className="nexo-grid-2" style={{ gap: '8px' }}>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.bloque1}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque1: e.target.value })}
+                            placeholder="1er bloque correcto (Bloque A)"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.bloque2}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque2: e.target.value })}
+                            placeholder="2do bloque correcto (Bloque B)"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.bloque3}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloque3: e.target.value })}
+                            placeholder="3er bloque correcto (Bloque C)"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formEjemplo.bloqueDistractor}
+                            onChange={(e) => setFormEjemplo({ ...formEjemplo, bloqueDistractor: e.target.value })}
+                            placeholder="Bloque distractor (que debe descartarse)"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={guardandoEjemploDocente}
+                        style={{
+                          backgroundColor: '#5146e5',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '9px',
+                          padding: '10px 18px',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {guardandoEjemploDocente ? 'Guardando ejemplo...' : idEjemploEditando ? 'Actualizar ejemplo para todos' : 'Publicar ejemplo para los estudiantes'}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Selector de Ejemplos disponibles */}
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {ejemplosActivos.map((ej, idx) => {
+                      const activo = indiceEjemplo === idx;
+                      const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
+                      return (
+                        <button
+                          key={ej.id}
+                          type="button"
+                          onClick={() => {
+                            setIndiceEjemplo(idx);
+                            setSeleccionBorradorGuia(null);
+                            setBloquesSeleccionados([]);
+                            setMensajeValidacionBloques(null);
+                            setPasoCorridaActual(0);
+                          }}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: '9px',
+                            border: activo ? '1.5px solid #5146e5' : '1px solid var(--nx-border)',
+                            backgroundColor: activo ? '#f0eeff' : 'var(--nx-surface)',
+                            color: activo ? '#5146e5' : 'var(--nx-ink)',
+                            fontSize: '12.5px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Ejemplo {String(idx + 1).padStart(2, '0')} {resuelto ? '✓ (+50 pts)' : ''}
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Bloques ensamblados por el estudiante */}
-                  <div className="codethics-code-block" style={{ padding: '0.8rem 0.9rem', marginBottom: '0.7rem' }}>
-                    <p style={{ fontSize: '0.74rem', color: '#90CAF9', fontWeight: 800, margin: '0 0 0.4rem 0' }}>
-                      SECUENCIA ENSAMBLADA ({bloquesSeleccionados.length} BLOQUES):
-                    </p>
-                    {bloquesSeleccionados.length === 0 ? (
-                      <p style={{ fontSize: '0.8rem', margin: 0, color: '#90CAF9' }}>
-                        Haz clic en los bloques de arriba en el orden correcto.
-                      </p>
-                    ) : (
-                      bloquesSeleccionados.map((b, i) => (
-                        <div key={b.id} style={{ fontSize: '0.8rem', marginBottom: '0.25rem', color: '#FFFFFF' }}>
-                          {i + 1}. {b.fragmento}
-                        </div>
-                      ))
-                    )}
-                  </div>
+                  {/* Tarjeta Principal del Ejemplo Seleccionado */}
+                  {ejemploActual && (
+                    <div className="nexo-card" style={{ position: 'relative', padding: '24px 26px' }}>
+                      <BotonGlosarioSintaxis
+                        id="tour-boton-ayuda"
+                        texto={[
+                          ejemploActual.unidad,
+                          ejemploActual.titulo,
+                          ejemploActual.codigoRiesgosoIA,
+                          ejemploActual.codigoEticoAuditado
+                        ].join(' ')}
+                      />
 
-                  <div className="buttons" style={{ marginBottom: 0 }}>
-                    <button
-                      type="button"
-                      className="button is-link is-small"
-                      onClick={() => {
-                        const ids = bloquesSeleccionados.map((b) => b.id);
-                        const esIgual =
-                          ids.length === ejemploActual.ordenCorrecto.length &&
-                          ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
-                        if (esIgual) {
-                          const nuevosEjemplosMap = {
-                            ...ejemplosResueltosIds,
-                            [ejemploActual.id]: true
-                          };
-                          setEjemplosResueltosIds(nuevosEjemplosMap);
-                          const nuevosPuntos =
-                            puntosHistoricosQuests + Object.keys(nuevosEjemplosMap).length * 50;
-                          const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${
-                            Object.keys(nuevosEjemplosMap).length
-                          } Ejemplos IA`;
-                          guardarProgresoUsuarioEnSupabase(
-                            nuevosPuntos,
-                            nuevosAportes,
-                            respuestasQuests,
-                            nuevosEjemplosMap
-                          );
-                        }
-                        setMensajeValidacionBloques(
-                          esIgual
-                            ? '¡Secuencia correcta (+50 PTS guardados automáticamente en Supabase)! Descartaste el riesgo de la IA y estructuraste el widget adecuadamente.'
-                            : 'El orden aún no es correcto o incluiste el bloque trampa [RIESGO_IA]. Reinicia e intenta de nuevo.'
-                        );
-                      }}
-                      style={{ backgroundColor: '#002855', fontWeight: 800 }}
-                    >
-                      VALIDAR SECUENCIA
-                    </button>
-                    <button
-                      type="button"
-                      className="button is-light is-small"
-                      onClick={() => {
-                        setBloquesSeleccionados([]);
-                        setMensajeValidacionBloques(null);
-                      }}
-                      style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
-                    >
-                      REINICIAR BLOQUES
-                    </button>
-                  </div>
-
-                  {mensajeValidacionBloques && (
-                    <div
-                      className="notification is-info is-light"
-                      style={{
-                        marginTop: '0.65rem',
-                        marginBottom: 0,
-                        padding: '0.65rem 0.85rem',
-                        fontWeight: 800,
-                        fontSize: '0.82rem',
-                        color: '#002855'
-                      }}
-                    >
-                      {mensajeValidacionBloques}
-                    </div>
-                  )}
-                </div>
-
-                {/* Paso 3: Corrida en Frío (Texto blanco preservado sobre tabla oscura) */}
-                <div
-                  style={{
-                    position: 'relative',
-                    backgroundColor: tema.tarjetaSecundaria,
-                    border: `1px solid ${tema.borde}`,
-                    padding: '1.05rem',
-                    borderRadius: '10px'
-                  }}
-                >
-                  <BotonAyudaIA
-                    texto={
-                      (ejemploActual.corridaEnFrio || [])
-                        .map((f) => [f.entrada, f.estado, f.salida].join(' '))
-                        .join(' ') + ' widget build() Flutter'
-                    }
-                  />
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                      marginBottom: '0.65rem',
-                      paddingRight: '2.2rem'
-                    }}
-                  >
-                    <p style={{ fontWeight: 800, fontSize: '0.86rem', color: tema.textoPrincipal, margin: 0 }}>
-                      PASO 3 — CORRIDA EN FRÍO (ESTADO DE MEMORIA PASO A PASO):
-                    </p>
-                    <div className="buttons are-small" style={{ marginBottom: 0 }}>
-                      <button
-                        type="button"
-                        className="button is-dark"
-                        disabled={pasoCorridaActual === 0}
-                        onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
-                        style={{ backgroundColor: '#002855', color: '#FFFFFF', fontWeight: 800 }}
-                      >
-                        ← PASO ANTERIOR
-                      </button>
-                      <button
-                        type="button"
-                        className="button is-link"
-                        disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
-                        onClick={() =>
-                          setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
-                        }
-                        style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}
-                      >
-                        SIGUIENTE PASO →
-                      </button>
-                    </div>
-                  </div>
-                  <div className="table-container" style={{ marginBottom: 0 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', color: '#FFFFFF' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#002855', color: '#FFFFFF' }}>
-                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Paso</th>
-                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Evento / Entrada</th>
-                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Estado en Memoria</th>
-                          <th style={{ padding: '0.55rem 0.65rem', textAlign: 'left', color: '#FFFFFF' }}>Resultado en Flutter</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ejemploActual.corridaEnFrio.map((fila, idx) => (
-                          <tr
-                            key={fila.paso}
-                            style={{
-                              backgroundColor: idx === pasoCorridaActual ? '#1E88E5' : '#001B3A',
-                              color: '#FFFFFF',
-                              fontWeight: idx === pasoCorridaActual ? 800 : 600,
-                              borderBottom: '1px solid #0056B3'
-                            }}
-                          >
-                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>#{fila.paso}</td>
-                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.entrada}</td>
-                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.estado}</td>
-                            <td style={{ padding: '0.55rem 0.65rem', color: '#FFFFFF' }}>{fila.salida}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================================
-            APARTADO 3: TEMAS DE INTERÉS / NOTICIAS (BULMA 1.0 + MÁXIMO 10 ARTÍCULOS)
-            ================================================================== */}
-        {seccionActiva === 'noticias' && (
-          <div id="tour-seccion-noticias">
-            <div
-              className="box codethics-banner-modulo"
-              style={{
-                color: '#FFFFFF',
-                padding: '1.25rem 1.45rem',
-                marginBottom: '1.15rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '1rem'
-              }}
-            >
-              <div>
-                <div className="tags has-addons" style={{ marginBottom: '0.35rem' }}>
-                  <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
-                    CURADOR GEMINI API · 24H
-                  </span>
-                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
-                    CAPACIDAD: {articulosNoticias.slice(0, 10).length} / 10 ARTÍCULOS
-                  </span>
-                </div>
-                <h2 style={{ color: '#FFFFFF', fontSize: '1.22rem', fontWeight: 900, margin: 0 }}>
-                  Noticias Verificadas: IA en los Entornos de Programación y sus Avances
-                </h2>
-              </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <p style={{ color: '#90CAF9', fontSize: '0.75rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
-                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)}
-                </p>
-                {esDocenteOAdmin ? (
-                  <button
-                    type="button"
-                    disabled={refrescandoTodoIA}
-                    onClick={ejecutarRefrescoGlobalDocenteIA}
-                    className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{ fontWeight: 900, color: '#002855' }}
-                  >
-                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
-                  </button>
-                ) : (
-                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
-                    ✓ Noticias sincronizadas para toda la sección
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Buscador Bulma rápido dentro de los 10 artículos activos */}
-            <div
-              className="box codethics-bulma-card codethics-surface-card"
-              style={{
-                padding: '0.85rem 1.05rem',
-                marginBottom: '1.1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.75rem'
-              }}
-            >
-              <div className="control" style={{ flex: 1, minWidth: '250px' }}>
-                <input
-                  className="input is-small"
-                  type="text"
-                  value={filtroNoticia}
-                  onChange={(e) => setFiltroNoticia(e.target.value)}
-                  placeholder="🔍 Filtrar artículos por palabra clave (ej. Null Safety, ListView, sqflite, Gemini)..."
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    color: '#002855',
-                    borderColor: '#0056B3',
-                    fontWeight: 600,
-                    height: '2.35rem'
-                  }}
-                />
-              </div>
-              <span className="tag is-info is-light" style={{ fontWeight: 800, color: '#002855' }}>
-                Mostrando{' '}
-                {
-                  articulosNoticias
-                    .slice(0, 10)
-                    .filter((a) =>
-                      (a.titulo + ' ' + a.resumen + ' ' + a.categoria)
-                        .toLowerCase()
-                        .includes(filtroNoticia.toLowerCase())
-                    ).length
-                }{' '}
-                de {articulosNoticias.slice(0, 10).length} artículos activos
-              </span>
-            </div>
-
-            {/* Lista Bulma Columns de Artículos (Tope estricto de 10 artículos, sin fechas/horas) */}
-            <div className="columns is-multiline is-variable is-3">
-              {articulosNoticias
-                .slice(0, 10)
-                .filter((a) =>
-                  (a.titulo + ' ' + a.resumen + ' ' + a.categoria)
-                    .toLowerCase()
-                    .includes(filtroNoticia.toLowerCase())
-                )
-                .map((art, idx) => (
-                  <div key={art.id} className="column is-6-desktop" style={{ display: 'flex', minWidth: 0 }}>
-                    <article
-                      className="card codethics-bulma-card codethics-bulma-card-hover codethics-surface-card"
-                      style={{
-                        width: '100%',
-                        minWidth: 0,
-                        maxWidth: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between'
-                      }}
-                    >
-                      <div className="card-content" style={{ padding: '1.2rem 1.3rem 0.9rem', minWidth: 0 }}>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '6px', paddingRight: '34px' }}>
                         <span
-                          className="tag is-dark codethics-tag-wrap"
                           style={{
-                            backgroundColor: '#002855',
-                            color: '#90CAF9',
-                            fontWeight: 800,
-                            fontSize: '0.69rem',
-                            marginBottom: '0.6rem',
+                            backgroundColor: '#f0eeff',
+                            color: '#5146e5',
+                            fontSize: '10.5px',
+                            fontWeight: 600,
+                            padding: '3px 9px',
                             borderRadius: '6px'
                           }}
                         >
-                          ARTÍCULO #{idx + 1} DE 10 — {art.categoria.toUpperCase()}
+                          {ejemploActual.unidad}
                         </span>
-
-                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.03rem', fontWeight: 900, margin: '0 0 0.45rem 0', lineHeight: 1.36 }}>
-                          {art.titulo}
-                        </h3>
-                        <p style={{ color: tema.textoSecundario, fontSize: '0.84rem', margin: 0, lineHeight: 1.48 }}>
-                          {art.resumen}
-                        </p>
+                        <span
+                          style={{
+                            backgroundColor: 'var(--nx-surface-pill)',
+                            color: 'var(--nx-muted)',
+                            fontSize: '10.5px',
+                            fontWeight: 600,
+                            padding: '3px 9px',
+                            borderRadius: '6px'
+                          }}
+                        >
+                          {ejemploActual.nivel || 'Básico'}
+                        </span>
                       </div>
 
-                      <div style={{ padding: '0 1.3rem 1.2rem', minWidth: 0 }}>
-                        <div
-                          style={{
-                            backgroundColor: tema.tarjetaSecundaria,
-                            borderLeft: '4px solid #0056B3',
-                            padding: '0.6rem 0.8rem',
-                            borderRadius: '6px',
-                            fontSize: '0.79rem',
-                            color: tema.textoPrincipal,
-                            fontWeight: 700
-                          }}
-                        >
-                          Consejo práctico Flutter: {art.recomendacion}
-                        </div>
-                        {art.urlFuente && (
-                          <div style={{ marginTop: '0.65rem', width: '100%' }}>
-                            <a
-                              href={art.urlFuente}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="button is-small is-link codethics-btn-wrap"
-                              style={{
-                                width: '100%',
-                                backgroundColor: '#002855',
-                                color: '#FFFFFF',
-                                fontWeight: 800,
-                                borderRadius: '8px'
-                              }}
-                            >
-                              VERIFICAR FUENTE OFICIAL ({art.origen || 'Enlace directo'}) ↗
-                            </a>
+                      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 8px 0', paddingRight: '30px' }}>
+                        {ejemploActual.titulo}
+                      </h2>
+                      <p style={{ fontSize: '13.5px', color: 'var(--nx-muted)', lineHeight: 1.55, margin: '0 0 18px 0' }}>
+                        {ejemploActual.contexto}
+                      </p>
+
+                      {/* Comparador lado a lado */}
+                      <div className="nexo-grid-2" style={{ marginBottom: '20px' }}>
+                        <div className="nexo-editor-window">
+                          <div className="nexo-editor-topbar" style={{ justifyContent: 'space-between' }}>
+                            <span style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 600 }}>
+                              ⚠️ Código con error común
+                            </span>
                           </div>
-                        )}
+                          <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                            {ejemploActual.codigoRiesgosoIA}
+                          </pre>
+                        </div>
+
+                        <div className="nexo-editor-window">
+                          <div className="nexo-editor-topbar" style={{ justifyContent: 'space-between' }}>
+                            <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
+                              ✓ Código corregido y optimizado
+                            </span>
+                          </div>
+                          <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
+                            {ejemploActual.codigoEticoAuditado}
+                          </pre>
+                        </div>
                       </div>
-                    </article>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
 
-        {/* ==================================================================
-            APARTADO 4: QUESTS (BULMA 1.0 + MISIONES GAMIFICADAS 24H)
-            ================================================================== */}
-        {seccionActiva === 'quests' && (
-          <div id="tour-seccion-quests">
-            <div
-              className="box codethics-banner-modulo"
-              style={{
-                color: '#FFFFFF',
-                padding: '1.25rem 1.45rem',
-                marginBottom: '1.2rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.85rem'
-              }}
-            >
-              <div>
-                <div className="tags has-addons" style={{ marginBottom: '0.35rem' }}>
-                  <span className="tag is-success" style={{ fontWeight: 900, fontSize: '0.7rem' }}>
-                    +150 PTS POR MISIÓN
-                  </span>
-                  <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.7rem' }}>
-                    {planIncrementalActual.etiquetaNivel} · DÍA {planIncrementalActual.diaCurso} · OPCIONES A/B/C
-                  </span>
-                </div>
-                <h2 style={{ color: '#FFFFFF', fontSize: '1.22rem', fontWeight: 900, margin: '0 0 0.2rem 0' }}>
-                  Quests Incrementales de IA Aplicada a Flutter ({planIncrementalActual.tituloSemana})
-                </h2>
-                <p style={{ color: '#E1EFFE', fontSize: '0.84rem', margin: 0 }}>
-                  Misiones diarias sincronizadas para todos los estudiantes ({planIncrementalActual.resumenSemana}).
-                </p>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <p style={{ color: '#90CAF9', fontSize: '0.74rem', fontWeight: 800, margin: '0 0 0.35rem 0' }}>
-                  PRÓXIMO CICLO (08:00 AM) EN: {formatearReloj24h(segundosRestantes24h)} · PUNTAJE: {puntosQuests} PTS
-                </p>
-                {esDocenteOAdmin ? (
-                  <button
-                    type="button"
-                    disabled={refrescandoTodoIA}
-                    onClick={ejecutarRefrescoGlobalDocenteIA}
-                    className={`button is-light is-small ${refrescandoTodoIA ? 'is-loading' : ''}`}
-                    style={{ fontWeight: 900, color: '#002855' }}
-                  >
-                    🔄 REFRESCAR CON IA PARA TODOS LOS ESTUDIANTES
-                  </button>
-                ) : (
-                  <span className="tag is-dark" style={{ backgroundColor: '#001833', color: '#FFFFFF', fontWeight: 700 }}>
-                    ✓ Quests sincronizadas para toda la sección
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="columns is-multiline is-variable is-3">
-              {questsActivas.map((q) => {
-                const elegidaConfirmada = respuestasQuests[q.id];
-                const yaRespondida = Boolean(elegidaConfirmada);
-                const opElegida = q.opciones.find((o) => o.id === elegidaConfirmada);
-                const elegidaBorrador = seleccionBorradorQuests[q.id] || null;
-                return (
-                  <div key={q.id} className="column is-6-desktop" style={{ display: 'flex', minWidth: 0 }}>
-                    <div
-                      className="card codethics-bulma-card codethics-surface-card"
-                      style={{ position: 'relative', width: '100%', minWidth: 0, maxWidth: '100%' }}
-                    >
-                      <div className="card-content" style={{ padding: '1.3rem 1.35rem', minWidth: 0 }}>
-                        <BotonAyudaIA
-                          texto={[
-                            q.nivel,
-                            q.titulo,
-                            q.escenario,
-                            q.codigoInspeccion,
-                            q.pregunta,
-                            ...(q.opciones || []).map((o) => o.texto)
-                          ].join(' ')}
-                        />
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: '0.45rem',
-                            paddingRight: '2.6rem',
-                            marginBottom: '0.45rem',
-                            minWidth: 0
-                          }}
-                        >
-                          <span
-                            className="tag is-success codethics-tag-fijo"
-                            style={{ fontWeight: 900, flexShrink: 0 }}
-                          >
-                            +{q.puntos} PTS
-                          </span>
-                          <span
-                            className="tag is-info is-light codethics-tag-wrap"
-                            style={{ fontWeight: 800, color: '#00224B', minWidth: 0 }}
-                          >
-                            {q.nivel}
-                          </span>
-                        </div>
-                        <h3 style={{ color: tema.textoPrincipal, fontSize: '1.05rem', fontWeight: 900, margin: '0.2rem 0 0.45rem 0', paddingRight: '1.5rem', lineHeight: 1.35 }}>
-                          {q.titulo}
-                        </h3>
-                        {q.urlVerificacion && (
-                          <div style={{ marginBottom: '0.55rem', maxWidth: '100%' }}>
-                            <a
-                              href={q.urlVerificacion}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="tag is-dark codethics-tag-wrap"
-                              style={{
-                                backgroundColor: '#00224B',
-                                color: '#90CAF9',
-                                fontWeight: 800,
-                                textDecoration: 'none',
-                                border: '1px solid #1E88E5',
-                                borderRadius: '6px'
-                              }}
-                            >
-                              REFERENCIA VERIFICADA: {q.fuenteOficial || 'Docs Oficiales Flutter/Dart'} ↗
-                            </a>
-                          </div>
-                        )}
-                        <p style={{ color: tema.textoSecundario, fontSize: '0.83rem', marginBottom: '0.65rem', lineHeight: 1.48 }}>
-                          {q.escenario}
-                        </p>
-                        <pre
-                          className="codethics-code-block"
-                          style={{ padding: '0.75rem', fontSize: '0.76rem', overflowX: 'auto', marginBottom: '0.65rem' }}
-                        >
-                          {q.codigoInspeccion}
-                        </pre>
-
-                        <button
-                          type="button"
-                          onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
-                          className="button is-ghost is-small"
-                          style={{
-                            padding: 0,
-                            height: 'auto',
-                            color: modoNoche ? '#90CAF9' : '#0056B3',
-                            fontWeight: 800,
-                            marginBottom: '0.5rem',
-                            textDecoration: 'none'
-                          }}
-                        >
-                          💡 {pistasAbiertas[q.id] ? 'OCULTAR PISTA PEDAGÓGICA' : 'VER PISTA PEDAGÓGICA'}
-                        </button>
-                        {pistasAbiertas[q.id] && (
+                      {/* Paso 1: Pregunta Orientadora con botón obligatorio RESPONDER */}
+                      {(() => {
+                        const confirmada = guiasConfirmadasPorEjemplo[ejemploActual.id] || null;
+                        const yaRespondio = Boolean(confirmada);
+                        return (
                           <div
                             style={{
-                              fontSize: '0.78rem',
-                              backgroundColor: tema.tarjetaSecundaria,
-                              borderLeft: '3px solid #1E88E5',
-                              padding: '0.55rem 0.75rem',
-                              borderRadius: '6px',
-                              color: tema.textoPrincipal,
-                              marginBottom: '0.55rem',
-                              fontWeight: 600
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px solid var(--nx-divider)',
+                              borderRadius: '12px',
+                              padding: '16px 18px',
+                              marginBottom: '16px'
                             }}
                           >
-                            {q.pista}
-                          </div>
-                        )}
+                            <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
+                              Paso 1 — {ejemploActual.preguntaGuia}
+                            </p>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              {ejemploActual.opcionesGuia.map((op: any) => {
+                                const marcada = !yaRespondio && seleccionBorradorGuia === op.id;
+                                const enviada = yaRespondio && confirmada.id === op.id;
+                                let bg = 'var(--nx-surface)';
+                                let color = 'var(--nx-ink)';
+                                let border = '1px solid var(--nx-border)';
+                                if (marcada) {
+                                  bg = '#f0eeff';
+                                  color = '#5146e5';
+                                  border = '2px solid #5146e5';
+                                } else if (enviada) {
+                                  bg = op.esCorrecta ? '#eaf5c8' : '#fee2e2';
+                                  color = op.esCorrecta ? '#233511' : '#991b1b';
+                                  border = op.esCorrecta ? '2px solid #465f23' : '2px solid #dc2626';
+                                }
+                                return (
+                                  <button
+                                    key={op.id}
+                                    type="button"
+                                    disabled={yaRespondio}
+                                    className="codethics-option-btn"
+                                    onClick={() => {
+                                      if (!yaRespondio) setSeleccionBorradorGuia(op.id);
+                                    }}
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '10px 14px',
+                                      borderRadius: '9px',
+                                      border,
+                                      backgroundColor: bg,
+                                      color,
+                                      fontWeight: 600,
+                                      fontSize: '13px',
+                                      cursor: yaRespondio ? 'default' : 'pointer'
+                                    }}
+                                  >
+                                    {op.id.toUpperCase()}) {op.texto}
+                                  </button>
+                                );
+                              })}
+                            </div>
 
-                        <p style={{ fontWeight: 800, fontSize: '0.83rem', color: tema.textoPrincipal, margin: '0.45rem 0 0.55rem 0' }}>
-                          {q.pregunta}
-                        </p>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.44rem' }}>
-                          {q.opciones.map((op) => {
-                            const marcadaBorrador = !yaRespondida && elegidaBorrador === op.id;
-                            const fueLaEnviada = yaRespondida && elegidaConfirmada === op.id;
-                            let bgBtn = '#FFFFFF';
-                            let colorBtn = '#00224B';
-                            let bordeBtn = '1px solid #90CAF9';
-
-                            if (marcadaBorrador) {
-                              bgBtn = '#00224B';
-                              colorBtn = '#FFFFFF';
-                              bordeBtn = '2px solid #1E88E5';
-                            } else if (fueLaEnviada) {
-                              bgBtn = op.correcta ? '#0D5C3B' : '#A61B1B';
-                              colorBtn = '#FFFFFF';
-                              bordeBtn = op.correcta ? '2px solid #34D399' : '2px solid #FCA5A5';
-                            } else if (yaRespondida && op.correcta) {
-                              bordeBtn = '2px solid #0D5C3B';
-                            }
-
-                            return (
-                              <button
-                                key={op.id}
-                                type="button"
-                                disabled={yaRespondida}
-                                className="codethics-option-btn"
-                                onClick={() => {
-                                  if (!yaRespondida) {
-                                    setSeleccionBorradorQuests({
-                                      ...seleccionBorradorQuests,
-                                      [q.id]: op.id
+                            {!yaRespondio ? (
+                              <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  disabled={!seleccionBorradorGuia}
+                                  onClick={() => {
+                                    const obj = ejemploActual.opcionesGuia.find((o: any) => o.id === seleccionBorradorGuia);
+                                    if (!obj) return;
+                                    setGuiasConfirmadasPorEjemplo({
+                                      ...guiasConfirmadasPorEjemplo,
+                                      [ejemploActual.id]: obj
                                     });
-                                  }
-                                }}
+                                  }}
+                                  style={{
+                                    backgroundColor: seleccionBorradorGuia ? '#5146e5' : '#a5a8be',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '8px 18px',
+                                    fontSize: '12.5px',
+                                    fontWeight: 600,
+                                    cursor: seleccionBorradorGuia ? 'pointer' : 'not-allowed'
+                                  }}
+                                >
+                                  RESPONDER
+                                </button>
+                                <span style={{ fontSize: '12px', color: 'var(--nx-muted)' }}>
+                                  Selecciona una opción y confirma con «RESPONDER».
+                                </span>
+                              </div>
+                            ) : (
+                              <div
                                 style={{
-                                  textAlign: 'left',
-                                  padding: '0.6rem 0.85rem',
-                                  borderRadius: '9px',
-                                  border: bordeBtn,
-                                  backgroundColor: bgBtn,
-                                  color: colorBtn,
-                                  fontWeight: 700,
-                                  fontSize: '0.79rem',
-                                  cursor: yaRespondida ? 'default' : 'pointer',
-                                  opacity: yaRespondida && !fueLaEnviada && !op.correcta ? 0.72 : 1
+                                  marginTop: '10px',
+                                  padding: '10px 12px',
+                                  borderRadius: '8px',
+                                  backgroundColor: confirmada.esCorrecta ? '#eaf5c8' : '#fef3c7',
+                                  color: confirmada.esCorrecta ? '#233511' : '#92400e',
+                                  fontSize: '12.5px',
+                                  fontWeight: 600
                                 }}
                               >
-                                {op.id.toUpperCase()}) {op.texto}
+                                {confirmada.retroalimentacion}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Paso 2: Constructor por Bloques (+50 pts) */}
+                      <div
+                        style={{
+                          backgroundColor: 'var(--nx-surface-subtle)',
+                          border: '1px solid var(--nx-divider)',
+                          borderRadius: '12px',
+                          padding: '16px 18px',
+                          marginBottom: '16px'
+                        }}
+                      >
+                        <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
+                          Paso 2 — Ordena los bloques lógicos (descarta el bloque distractor para ganar +50 pts)
+                        </p>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '12px' }}>
+                          {ejemploActual.bloquesDesordenados.map((b: any) => {
+                            const yaAgregado = bloquesSeleccionados.some((item) => item.id === b.id);
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                disabled={yaAgregado}
+                                onClick={() => setBloquesSeleccionados([...bloquesSeleccionados, b])}
+                                style={{
+                                  textAlign: 'left',
+                                  padding: '9px 13px',
+                                  borderRadius: '8px',
+                                  border: '1px solid var(--nx-border)',
+                                  backgroundColor: yaAgregado ? '#f0eeff' : 'var(--nx-surface)',
+                                  color: yaAgregado ? '#5146e5' : 'var(--nx-ink)',
+                                  fontWeight: 600,
+                                  fontSize: '12.5px',
+                                  cursor: yaAgregado ? 'not-allowed' : 'pointer'
+                                }}
+                              >
+                                [{b.etiqueta}] {b.fragmento}
                               </button>
                             );
                           })}
                         </div>
 
-                        {!yaRespondida ? (
-                          <div
+                        <div className="codethics-code-block" style={{ padding: '12px 14px', marginBottom: '10px' }}>
+                          <p style={{ fontSize: '11px', color: '#caef76', fontWeight: 600, margin: '0 0 6px 0' }}>
+                            SECUENCIA ENSAMBLADA ({bloquesSeleccionados.length} BLOQUES):
+                          </p>
+                          {bloquesSeleccionados.length === 0 ? (
+                            <p style={{ fontSize: '12px', margin: 0, color: '#cbc8e8' }}>
+                              Haz clic en los bloques en el orden correcto.
+                            </p>
+                          ) : (
+                            bloquesSeleccionados.map((b, i) => (
+                              <div key={b.id} style={{ fontSize: '12px', marginBottom: '4px', color: '#ffffff' }}>
+                                {i + 1}. {b.fragmento}
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const ids = bloquesSeleccionados.map((b) => b.id);
+                              const esIgual =
+                                ids.length === ejemploActual.ordenCorrecto.length &&
+                                ids.every((val, index) => val === ejemploActual.ordenCorrecto[index]);
+                              if (esIgual) {
+                                const nuevosEjMap = { ...ejemplosResueltosIds, [ejemploActual.id]: true };
+                                setEjemplosResueltosIds(nuevosEjMap);
+                                const nuevosPuntos = puntosHistoricosQuests + Object.keys(nuevosEjMap).length * 50;
+                                const nuevosAportes = `${cantidadQuestsCorrectas} Quests + ${Object.keys(nuevosEjMap).length} Ejemplos`;
+                                guardarProgresoUsuarioEnSupabase(nuevosPuntos, nuevosAportes, respuestasQuests, nuevosEjMap);
+                              }
+                              setMensajeValidacionBloques(
+                                esIgual
+                                  ? '✓ ¡Secuencia validada (+50 pts guardados en tu perfil)!'
+                                  : 'El orden aún no coincide o incluiste el bloque distractor. Reinicia e inténtalo de nuevo.'
+                              );
+                            }}
                             style={{
-                              marginTop: '0.75rem',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                              gap: '0.5rem'
+                              backgroundColor: '#5146e5',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '8px',
+                              padding: '8px 16px',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer'
                             }}
                           >
-                            <span style={{ fontSize: '0.75rem', color: tema.textoSecundario, fontWeight: 700 }}>
-                              {elegidaBorrador
-                                ? `Opción ${elegidaBorrador.toUpperCase()} marcada · confirma con «RESPONDER»`
-                                : 'Selecciona una opción y pulsa «RESPONDER»'}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={!elegidaBorrador}
-                              onClick={() => {
-                                if (!elegidaBorrador || respuestasQuests[q.id]) return;
-                                const opcionConfirmada = q.opciones.find((o) => o.id === elegidaBorrador);
-                                if (!opcionConfirmada) return;
+                            Validar secuencia
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBloquesSeleccionados([]);
+                              setMensajeValidacionBloques(null);
+                            }}
+                            style={{
+                              backgroundColor: 'var(--nx-surface)',
+                              color: 'var(--nx-ink)',
+                              border: '1px solid var(--nx-border)',
+                              borderRadius: '8px',
+                              padding: '8px 14px',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Reiniciar
+                          </button>
+                        </div>
 
-                                const nuevosPuntosQ = opcionConfirmada.correcta
-                                  ? puntosHistoricosQuests + q.puntos
-                                  : puntosHistoricosQuests;
-                                const nuevasRespuestasQ = { ...respuestasQuests, [q.id]: opcionConfirmada.id };
-                                setPuntosHistoricosQuests(nuevosPuntosQ);
-                                setRespuestasQuests(nuevasRespuestasQ);
-
-                                const cantCorrectasVisibles = Object.entries(nuevasRespuestasQ).filter(
-                                  ([idQ, resp]) => {
-                                    const todasLasQuests = [
-                                      ...QUESTS_PROGRAMACION_III,
-                                      ...questsActivas
-                                    ];
-                                    const itemQ = todasLasQuests.find((item) => item.id === idQ);
-                                    const opcionQ = itemQ?.opciones.find((o) => o.id === resp);
-                                    return Boolean(opcionQ?.correcta);
-                                  }
-                                ).length;
-                                const cantCorrectas = Math.max(
-                                  cantCorrectasVisibles,
-                                  Math.round(nuevosPuntosQ / 150)
-                                );
-                                const totalPuntos =
-                                  nuevosPuntosQ + Object.keys(ejemplosResueltosIds).length * 50;
-                                const nuevosAportes = `${cantCorrectas} Quests + ${
-                                  Object.keys(ejemplosResueltosIds).length
-                                } Ejemplos IA`;
-                                guardarProgresoUsuarioEnSupabase(
-                                  totalPuntos,
-                                  nuevosAportes,
-                                  nuevasRespuestasQ,
-                                  ejemplosResueltosIds
-                                );
-                              }}
-                              className="button is-link is-small"
-                              style={{
-                                backgroundColor: elegidaBorrador ? '#00224B' : '#7B93B2',
-                                fontWeight: 800,
-                                borderRadius: '8px',
-                                padding: '0 1.15rem'
-                              }}
-                            >
-                              RESPONDER
-                            </button>
+                        {mensajeValidacionBloques && (
+                          <div
+                            style={{
+                              marginTop: '10px',
+                              padding: '10px 12px',
+                              borderRadius: '8px',
+                              backgroundColor: '#f0eeff',
+                              color: '#201b55',
+                              fontSize: '12.5px',
+                              fontWeight: 600
+                            }}
+                          >
+                            {mensajeValidacionBloques}
                           </div>
-                        ) : (
-                          opElegida && (
-                            <div
-                              className={`notification ${opElegida.correcta ? 'is-link' : 'is-warning is-light'}`}
-                              style={{
-                                marginTop: '0.7rem',
-                                marginBottom: 0,
-                                padding: '0.7rem 0.9rem',
-                                borderRadius: '8px',
-                                backgroundColor: opElegida.correcta ? '#0D5C3B' : '#FFF8E1',
-                                color: opElegida.correcta ? '#FFFFFF' : '#5D4037',
-                                fontSize: '0.79rem',
-                                fontWeight: 700
-                              }}
-                            >
-                              {opElegida.correcta
-                                ? `✓ ${q.explicacion}`
-                                : `⚠️ Respuesta incorrecta. ${q.explicacion}`}
-                            </div>
-                          )
                         )}
                       </div>
+
+                      {/* Paso 3: Corrida en Frío */}
+                      <div
+                        style={{
+                          backgroundColor: 'var(--nx-surface-subtle)',
+                          border: '1px solid var(--nx-divider)',
+                          borderRadius: '12px',
+                          padding: '16px 18px'
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: '8px',
+                            marginBottom: '10px'
+                          }}
+                        >
+                          <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: 0 }}>
+                            Paso 3 — Corrida en frío paso a paso
+                          </p>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              disabled={pasoCorridaActual === 0}
+                              onClick={() => setPasoCorridaActual((p) => Math.max(0, p - 1))}
+                              style={{
+                                backgroundColor: '#201b55',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '7px',
+                                padding: '5px 11px',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                cursor: pasoCorridaActual === 0 ? 'not-allowed' : 'pointer',
+                                opacity: pasoCorridaActual === 0 ? 0.5 : 1
+                              }}
+                            >
+                              ← Anterior
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1}
+                              onClick={() =>
+                                setPasoCorridaActual((p) => Math.min(ejemploActual.corridaEnFrio.length - 1, p + 1))
+                              }
+                              style={{
+                                backgroundColor: '#5146e5',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '7px',
+                                padding: '5px 11px',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                cursor: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 'not-allowed' : 'pointer',
+                                opacity: pasoCorridaActual >= ejemploActual.corridaEnFrio.length - 1 ? 0.5 : 1
+                              }}
+                            >
+                              Siguiente →
+                            </button>
+                          </div>
+                        </div>
+
+                        <div style={{ overflowX: 'auto' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                            <thead>
+                              <tr style={{ backgroundColor: '#201b55', color: '#ffffff' }}>
+                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Paso</th>
+                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Entrada</th>
+                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Estado en memoria</th>
+                                <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Resultado</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {ejemploActual.corridaEnFrio.map((fila: any, idx: number) => (
+                                <tr
+                                  key={fila.paso}
+                                  style={{
+                                    backgroundColor: idx === pasoCorridaActual ? '#5146e5' : '#151332',
+                                    color: '#ffffff',
+                                    fontWeight: idx === pasoCorridaActual ? 700 : 500,
+                                    borderBottom: '1px solid #2c2753'
+                                  }}
+                                >
+                                  <td style={{ padding: '8px 10px' }}>#{fila.paso}</td>
+                                  <td style={{ padding: '8px 10px' }}>{fila.entrada}</td>
+                                  <td style={{ padding: '8px 10px' }}>{fila.estado}</td>
+                                  <td style={{ padding: '8px 10px' }}>{fila.salida}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================================
-            APARTADO 5: FORO CHAT (BULMA 1.0 + TEMÁTICAS DOCENTES VISIBLES PARA TODOS)
-            ================================================================== */}
-        {seccionActiva === 'foro' && (
-          <div id="tour-seccion-foro">
-            {/* Barra Superior Hero del Foro: Ocultar/Mostrar Temáticas + Botón Directo Docente */}
-            <div
-              className="box codethics-banner-modulo"
-              style={{
-                color: '#FFFFFF',
-                padding: '1.15rem 1.4rem',
-                marginBottom: '1.1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.8rem'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => setSidebarForoAbierta(!sidebarForoAbierta)}
-                  className="button is-info is-small"
-                  style={{
-                    backgroundColor: '#1E88E5',
-                    color: '#FFFFFF',
-                    border: '1px solid #90CAF9',
-                    fontWeight: 800
-                  }}
-                >
-                  {sidebarForoAbierta ? '◀ OCULTAR TEMÁTICAS' : '▶ MOSTRAR TEMÁTICAS'}
-                </button>
-                <div>
-                  <div className="tags has-addons" style={{ marginBottom: '0.2rem' }}>
-                    <span className="tag is-info" style={{ fontWeight: 900, fontSize: '0.68rem' }}>
-                      FORO ACADÉMICO
-                    </span>
-                    <span className="tag" style={{ backgroundColor: '#001833', color: '#90CAF9', fontWeight: 800, fontSize: '0.68rem' }}>
-                      {tematicasForo.length} temáticas disponibles para estudiantes
-                    </span>
-                  </div>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 900, margin: 0, color: '#FFFFFF' }}>
-                    Foro Chat Estudiantil — Experiencias con la IA en Flutter
-                  </h2>
+                  )}
                 </div>
-              </div>
-
-              {esDocenteOAdmin && (
-                <button
-                  type="button"
-                  className="button is-light is-small"
-                  onClick={() => {
-                    setSidebarForoAbierta(true);
-                    if (mostrarFormTematica) {
-                      cancelarFormularioTematicaForo();
-                    } else {
-                      setIdTematicaEditando(null);
-                      setTituloNuevaTematica('');
-                      setDescNuevaTematica('');
-                      setMostrarFormTematica(true);
-                    }
-                  }}
-                  style={{ fontWeight: 900, color: '#002855' }}
-                >
-                  {mostrarFormTematica
-                    ? 'CERRAR FORMULARIO DE TEMÁTICA'
-                    : '+ AGREGAR TEMÁTICA PARA ESTUDIANTES'}
-                </button>
               )}
-            </div>
 
-            {/* Estructura Principal del Foro: Panel Bulma de Temáticas + Sala de Chat */}
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              {sidebarForoAbierta && (
-                <aside
-                  className="panel is-link codethics-bulma-card codethics-surface-card"
-                  style={{
-                    width: '320px',
-                    flexShrink: 0,
-                    overflow: 'hidden',
-                    marginBottom: 0
-                  }}
-                >
+              {/* ==============================================================
+                  APARTADO 3: QUESTS (GESTIONADAS POR EL PROFESOR · PUNTOS Y RANKING)
+                  ============================================================== */}
+              {seccionActiva === 'quests' && (
+                <div id="tour-seccion-quests" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div
-                    className="panel-heading"
+                    className="codethics-banner-modulo"
                     style={{
-                      backgroundColor: '#002855',
-                      color: '#FFFFFF',
-                      fontSize: '0.82rem',
-                      fontWeight: 900,
+                      padding: '22px 26px',
+                      color: '#ffffff',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '0.4rem'
+                      flexWrap: 'wrap',
+                      gap: '14px'
                     }}
                   >
-                    <span>TEMÁTICAS DE DISCUSIÓN</span>
+                    <div>
+                      <span
+                        style={{
+                          backgroundColor: '#eaf5c8',
+                          color: '#233511',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '4px 10px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        PEQUEÑOS RETOS · GRANDES LOGROS
+                      </span>
+                      <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#ffffff', margin: '8px 0 4px 0' }}>
+                        Quests de Programación III ({questsActivas.length} disponibles)
+                      </h2>
+                      <p style={{ color: '#cbc8e8', fontSize: '13px', margin: 0 }}>
+                        Retos prácticos asignados por tu profesor. Selecciona tu respuesta y confirma con «RESPONDER» para sumar puntos.
+                      </p>
+                    </div>
+
                     {esDocenteOAdmin && (
                       <button
                         type="button"
-                        className="button is-info is-small"
                         onClick={() => {
-                          if (mostrarFormTematica) {
-                            cancelarFormularioTematicaForo();
-                          } else {
-                            setIdTematicaEditando(null);
-                            setTituloNuevaTematica('');
-                            setDescNuevaTematica('');
-                            setMostrarFormTematica(true);
-                          }
+                          if (mostrarFormQuestDocente && !idQuestEditando) setMostrarFormQuestDocente(false);
+                          else abrirNuevoFormularioQuestDocente();
                         }}
                         style={{
-                          height: '1.75rem',
-                          padding: '0 0.55rem',
-                          fontSize: '0.68rem',
-                          fontWeight: 900
+                          backgroundColor: '#caef76',
+                          color: '#233511',
+                          border: 'none',
+                          borderRadius: '9px',
+                          padding: '10px 16px',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
                         }}
                       >
-                        {mostrarFormTematica ? 'CERRAR' : '+ NUEVA'}
+                        {mostrarFormQuestDocente && !idQuestEditando ? 'Cerrar formulario' : '+ Crear nueva quest'}
                       </button>
                     )}
                   </div>
 
-                  <div style={{ padding: '0.85rem' }}>
-                    {esDocenteOAdmin && mostrarFormTematica && (
-                      <form
-                        onSubmit={crearTematicaForoDocente}
-                        className="box"
-                        style={{
-                          backgroundColor: '#002855',
-                          color: '#FFFFFF',
-                          padding: '0.85rem',
-                          borderRadius: '8px',
-                          marginBottom: '0.75rem',
-                          border: '1px solid #90CAF9'
-                        }}
-                      >
-                        <p style={{ margin: '0 0 0.45rem 0', fontSize: '0.73rem', fontWeight: 900, color: '#90CAF9' }}>
-                          {idTematicaEditando
-                            ? '✏️ EDITAR TEMÁTICA DEL FORO'
-                            : '➕ NUEVA TEMÁTICA PARA ESTUDIANTES'}
-                        </p>
-                        <div className="field" style={{ marginBottom: '0.45rem' }}>
+                  {/* Formulario Docente para Crear / Editar Quest */}
+                  {esDocenteOAdmin && mostrarFormQuestDocente && (
+                    <form onSubmit={guardarQuestDocente} className="nexo-card" style={{ padding: '22px 24px', border: '1.5px solid #5146e5' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                          {idQuestEditando ? '✏️ Editar Quest' : '➕ Publicar Nueva Quest para la Sección'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMostrarFormQuestDocente(false);
+                            setIdQuestEditando(null);
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: '1px solid var(--nx-border)',
+                            borderRadius: '8px',
+                            padding: '5px 12px',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            color: 'var(--nx-muted)'
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+
+                      <div className="nexo-grid-3" style={{ gap: '12px', marginBottom: '10px' }}>
+                        <div style={{ gridColumn: 'span 2' }}>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Título de la Quest</label>
                           <input
                             className="input is-small"
                             type="text"
-                            value={tituloNuevaTematica}
-                            onChange={(e) => setTituloNuevaTematica(e.target.value)}
-                            placeholder="Título (ej. Consultas SQLite y Joins)..."
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              color: '#002855',
-                              fontWeight: 700
-                            }}
+                            value={formQuest.titulo}
+                            onChange={(e) => setFormQuest({ ...formQuest, titulo: e.target.value })}
+                            placeholder="Ej. Validación de formularios con GlobalKey<FormState>"
                             required
                           />
                         </div>
-                        <div className="field" style={{ marginBottom: '0.55rem' }}>
-                          <textarea
-                            className="textarea is-small"
-                            rows={2}
-                            value={descNuevaTematica}
-                            onChange={(e) => setDescNuevaTematica(e.target.value)}
-                            placeholder="Descripción orientadora para los estudiantes..."
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              color: '#002855',
-                              fontWeight: 600
-                            }}
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Puntos a otorgar</label>
+                          <input
+                            className="input is-small"
+                            type="number"
+                            min={10}
+                            step={10}
+                            value={formQuest.puntos}
+                            onChange={(e) => setFormQuest({ ...formQuest, puntos: Number(e.target.value) || 150 })}
+                            required
                           />
                         </div>
-                        <div className="buttons are-small" style={{ marginBottom: 0 }}>
-                          <button
-                            type="submit"
-                            disabled={guardandoTematica}
-                            className={`button is-info ${guardandoTematica ? 'is-loading' : ''}`}
-                            style={{ fontWeight: 900, flex: 1 }}
-                          >
-                            {idTematicaEditando
-                              ? 'GUARDAR TEMÁTICA'
-                              : 'PUBLICAR TEMÁTICA'}
-                          </button>
-                          {idTematicaEditando && (
-                            <button
-                              type="button"
-                              className="button is-light"
-                              onClick={cancelarFormularioTematicaForo}
-                              style={{ fontWeight: 800, color: '#002855' }}
-                            >
-                              CANCELAR
-                            </button>
-                          )}
-                        </div>
-                      </form>
-                    )}
+                      </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                      {tematicasForo.map((t) => {
-                        const activa = tematicaForoActiva === t.id;
-                        const esPersonalizada = Number(t.orden) > 4;
-                        const confirmandoQuitarTematica = idTematicaConfirmarQuitar === t.id;
-                        return (
+                      <div className="nexo-grid-2" style={{ gap: '12px', marginBottom: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Categoría y nivel</label>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.nivel}
+                            onChange={(e) => setFormQuest({ ...formQuest, nivel: e.target.value })}
+                            placeholder="Ej. Básico · Formularios en Flutter"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Pista pedagógica</label>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.pista}
+                            onChange={(e) => setFormQuest({ ...formQuest, pista: e.target.value })}
+                            placeholder="Pista opcional que el estudiante puede desplegar..."
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ marginBottom: '10px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Contexto / Escenario</label>
+                        <textarea
+                          className="textarea is-small"
+                          rows={2}
+                          value={formQuest.escenario}
+                          onChange={(e) => setFormQuest({ ...formQuest, escenario: e.target.value })}
+                          placeholder="Describe el escenario técnico que el estudiante debe resolver..."
+                          required
+                        />
+                      </div>
+
+                      <div style={{ marginBottom: '10px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Fragmento de código a inspeccionar</label>
+                        <textarea
+                          rows={3}
+                          value={formQuest.codigoInspeccion}
+                          onChange={(e) => setFormQuest({ ...formQuest, codigoInspeccion: e.target.value })}
+                          className="codethics-code-block"
+                          style={{ width: '100%', fontSize: '12px', padding: '8px' }}
+                          placeholder="// Código Dart / Flutter / SQL de referencia..."
+                        />
+                      </div>
+
+                      <div style={{ marginBottom: '10px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Pregunta del reto</label>
+                        <input
+                          className="input is-small"
+                          type="text"
+                          value={formQuest.pregunta}
+                          onChange={(e) => setFormQuest({ ...formQuest, pregunta: e.target.value })}
+                          placeholder="¿Cuál es la implementación correcta...?"
+                          required
+                        />
+                      </div>
+
+                      <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#5146e5' }}>Opciones de respuesta (A, B y C)</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '12px', fontWeight: 600 }}>Respuesta correcta:</span>
+                            <select
+                              className="input is-small"
+                              style={{ width: '110px' }}
+                              value={formQuest.idCorrecta}
+                              onChange={(e) => setFormQuest({ ...formQuest, idCorrecta: e.target.value })}
+                            >
+                              <option value="a">Opción A</option>
+                              <option value="b">Opción B</option>
+                              <option value="c">Opción C</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.opcionA}
+                            onChange={(e) => setFormQuest({ ...formQuest, opcionA: e.target.value })}
+                            placeholder="Texto de la Opción A"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.opcionB}
+                            onChange={(e) => setFormQuest({ ...formQuest, opcionB: e.target.value })}
+                            placeholder="Texto de la Opción B"
+                            required
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.opcionC}
+                            onChange={(e) => setFormQuest({ ...formQuest, opcionC: e.target.value })}
+                            placeholder="Texto de la Opción C"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ marginBottom: '14px' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Explicación al confirmar respuesta</label>
+                        <input
+                          className="input is-small"
+                          type="text"
+                          value={formQuest.explicacion}
+                          onChange={(e) => setFormQuest({ ...formQuest, explicacion: e.target.value })}
+                          placeholder="Breve retroalimentación formativa..."
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={guardandoQuestDocente}
+                        style={{
+                          backgroundColor: '#5146e5',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '9px',
+                          padding: '10px 18px',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {guardandoQuestDocente ? 'Guardando quest...' : idQuestEditando ? 'Guardar cambios de la quest' : 'Publicar quest para todos los estudiantes'}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Cuadrícula de Quests */}
+                  <div className="nexo-grid-2">
+                    {questsActivas.map((q) => {
+                      const elegidaConfirmada = respuestasQuests[q.id];
+                      const yaRespondida = Boolean(elegidaConfirmada);
+                      const opElegida = q.opciones?.find((o: any) => o.id === elegidaConfirmada);
+                      const elegidaBorrador = seleccionBorradorQuests[q.id] || null;
+
+                      return (
+                        <div key={q.id} className="nexo-card" style={{ position: 'relative', padding: '22px' }}>
+                          <BotonGlosarioSintaxis
+                            texto={[q.nivel, q.titulo, q.codigoInspeccion, q.pregunta].join(' ')}
+                          />
+
                           <div
-                            key={t.id}
                             style={{
-                              borderRadius: '8px',
-                              border: activa ? '2px solid #1E88E5' : '1px solid #0056B3',
-                              backgroundColor: activa ? '#002855' : tema.tarjetaSecundaria,
-                              color: activa ? '#FFFFFF' : tema.textoPrincipal,
-                              overflow: 'hidden'
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              gap: '8px',
+                              paddingRight: '34px',
+                              marginBottom: '10px'
                             }}
                           >
+                            <span
+                              style={{
+                                backgroundColor: '#eaf5c8',
+                                color: '#465f23',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                padding: '4px 10px',
+                                borderRadius: '6px',
+                                flexShrink: 0
+                              }}
+                            >
+                              +{q.puntos} pts
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: '#f0eeff',
+                                color: '#5146e5',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                padding: '4px 10px',
+                                borderRadius: '6px'
+                              }}
+                            >
+                              {q.nivel}
+                            </span>
+
+                            {esDocenteOAdmin && (
+                              <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarEdicionQuestDocente(q)}
+                                  style={{
+                                    backgroundColor: 'var(--nx-surface-pill)',
+                                    color: 'var(--nx-ink)',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '3px 8px',
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  ✏️ Editar
+                                </button>
+                                {idQuestConfirmarEliminar === q.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => eliminarQuestDocente(q.id)}
+                                    style={{
+                                      backgroundColor: '#dc2626',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '3px 8px',
+                                      fontSize: '11px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Confirmar
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setIdQuestConfirmarEliminar(q.id)}
+                                    style={{
+                                      backgroundColor: '#fee2e2',
+                                      color: '#991b1b',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '3px 8px',
+                                      fontSize: '11px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    🗑️
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 8px 0', lineHeight: 1.35 }}>
+                            {q.titulo}
+                          </h3>
+                          <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
+                            {q.escenario}
+                          </p>
+
+                          {q.codigoInspeccion && (
+                            <pre
+                              className="codethics-code-block"
+                              style={{ padding: '10px 12px', fontSize: '12px', overflowX: 'auto', marginBottom: '10px' }}
+                            >
+                              {q.codigoInspeccion}
+                            </pre>
+                          )}
+
+                          {q.pista && (
+                            <div style={{ marginBottom: '10px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
+                                style={{
+                                  background: 'transparent',
+                                  border: 'none',
+                                  padding: 0,
+                                  color: 'var(--nx-accent)',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                💡 {pistasAbiertas[q.id] ? 'Ocultar pista' : 'Ver pista pedagógica'}
+                              </button>
+                              {pistasAbiertas[q.id] && (
+                                <div
+                                  style={{
+                                    marginTop: '6px',
+                                    backgroundColor: 'var(--nx-surface-subtle)',
+                                    borderLeft: '3px solid #5146e5',
+                                    padding: '8px 10px',
+                                    borderRadius: '6px',
+                                    fontSize: '12px',
+                                    color: 'var(--nx-ink)'
+                                  }}
+                                >
+                                  {q.pista}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <p style={{ fontWeight: 600, fontSize: '13px', color: 'var(--nx-ink)', margin: '0 0 8px 0' }}>
+                            {q.pregunta}
+                          </p>
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                            {q.opciones.map((op: any) => {
+                              const marcada = !yaRespondida && elegidaBorrador === op.id;
+                              const enviada = yaRespondida && elegidaConfirmada === op.id;
+                              let bg = 'var(--nx-surface-subtle)';
+                              let color = 'var(--nx-ink)';
+                              let border = '1px solid var(--nx-border)';
+                              if (marcada) {
+                                bg = '#f0eeff';
+                                color = '#5146e5';
+                                border = '2px solid #5146e5';
+                              } else if (enviada) {
+                                bg = op.correcta ? '#eaf5c8' : '#fee2e2';
+                                color = op.correcta ? '#233511' : '#991b1b';
+                                border = op.correcta ? '2px solid #465f23' : '2px solid #dc2626';
+                              } else if (yaRespondida && op.correcta) {
+                                border = '1.5px solid #465f23';
+                              }
+
+                              return (
+                                <button
+                                  key={op.id}
+                                  type="button"
+                                  disabled={yaRespondida}
+                                  className="codethics-option-btn"
+                                  onClick={() => {
+                                    if (!yaRespondida) {
+                                      setSeleccionBorradorQuests({ ...seleccionBorradorQuests, [q.id]: op.id });
+                                    }
+                                  }}
+                                  style={{
+                                    textAlign: 'left',
+                                    padding: '9px 12px',
+                                    borderRadius: '9px',
+                                    border,
+                                    backgroundColor: bg,
+                                    color,
+                                    fontWeight: 600,
+                                    fontSize: '12.5px',
+                                    cursor: yaRespondida ? 'default' : 'pointer'
+                                  }}
+                                >
+                                  {op.id.toUpperCase()}) {op.texto}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {!yaRespondida ? (
+                            <div
+                              style={{
+                                marginTop: '12px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '8px',
+                                flexWrap: 'wrap'
+                              }}
+                            >
+                              <span style={{ fontSize: '11.5px', color: 'var(--nx-muted)' }}>
+                                {elegidaBorrador
+                                  ? `Opción ${elegidaBorrador.toUpperCase()} seleccionada`
+                                  : 'Elige una opción y pulsa RESPONDER'}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!elegidaBorrador}
+                                onClick={() => {
+                                  if (!elegidaBorrador || respuestasQuests[q.id]) return;
+                                  const opcionConfirmada = q.opciones.find((o: any) => o.id === elegidaBorrador);
+                                  if (!opcionConfirmada) return;
+                                  const puntosGanados = Number(q.puntos) || 150;
+                                  const nuevosPuntosQ = opcionConfirmada.correcta
+                                    ? puntosHistoricosQuests + puntosGanados
+                                    : puntosHistoricosQuests;
+                                  const nuevasRespuestasQ = { ...respuestasQuests, [q.id]: opcionConfirmada.id };
+                                  setPuntosHistoricosQuests(nuevosPuntosQ);
+                                  setRespuestasQuests(nuevasRespuestasQ);
+
+                                  const cantCorrectas = Object.entries(nuevasRespuestasQ).filter(([idQ, resp]) => {
+                                    const itemQ = questsActivas.find((item) => item.id === idQ);
+                                    const opQ = itemQ?.opciones?.find((o: any) => o.id === resp);
+                                    return Boolean(opQ?.correcta);
+                                  }).length;
+                                  const totalPuntos = nuevosPuntosQ + Object.keys(ejemplosResueltosIds).length * 50;
+                                  const nuevosAportes = `${cantCorrectas} Quests + ${Object.keys(ejemplosResueltosIds).length} Ejemplos`;
+                                  guardarProgresoUsuarioEnSupabase(
+                                    totalPuntos,
+                                    nuevosAportes,
+                                    nuevasRespuestasQ,
+                                    ejemplosResueltosIds
+                                  );
+                                }}
+                                style={{
+                                  backgroundColor: elegidaBorrador ? '#5146e5' : '#a5a8be',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  padding: '8px 18px',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  cursor: elegidaBorrador ? 'pointer' : 'not-allowed'
+                                }}
+                              >
+                                RESPONDER
+                              </button>
+                            </div>
+                          ) : (
+                            opElegida && (
+                              <div
+                                style={{
+                                  marginTop: '10px',
+                                  padding: '10px 12px',
+                                  borderRadius: '8px',
+                                  backgroundColor: opElegida.correcta ? '#eaf5c8' : '#fef3c7',
+                                  color: opElegida.correcta ? '#233511' : '#92400e',
+                                  fontSize: '12px',
+                                  fontWeight: 600
+                                }}
+                              >
+                                {opElegida.correcta ? `✓ ${q.explicacion}` : `⚠️ Respuesta incorrecta. ${q.explicacion}`}
+                              </div>
+                            )
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ==============================================================
+                  APARTADO 4: FORO ESTUDIANTIL
+                  ============================================================== */}
+              {seccionActiva === 'foro' && (
+                <div id="tour-seccion-foro" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <div
+                    className="codethics-banner-modulo"
+                    style={{
+                      padding: '20px 24px',
+                      color: '#ffffff',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '12px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => setSidebarForoAbierta(!sidebarForoAbierta)}
+                        style={{
+                          backgroundColor: '#38316e',
+                          color: '#d9d6ff',
+                          border: '1px solid #4b4478',
+                          borderRadius: '8px',
+                          padding: '7px 12px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {sidebarForoAbierta ? '◀ Ocultar temáticas' : '▶ Mostrar temáticas'}
+                      </button>
+                      <div>
+                        <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+                          Foro Estudiantil · La duda de uno, el avance de todos
+                        </h2>
+                        <p style={{ fontSize: '12.5px', color: '#cbc8e8', margin: '2px 0 0 0' }}>
+                          {tematicasForo.length} salas temáticas activas sincronizadas en tiempo real.
+                        </p>
+                      </div>
+                    </div>
+
+                    {esDocenteOAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSidebarForoAbierta(true);
+                          if (mostrarFormTematica) cancelarFormularioTematicaForo();
+                          else setMostrarFormTematica(true);
+                        }}
+                        style={{
+                          backgroundColor: '#caef76',
+                          color: '#233511',
+                          border: 'none',
+                          borderRadius: '9px',
+                          padding: '8px 14px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {mostrarFormTematica ? 'Cerrar formulario' : '+ Nueva temática'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '18px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    {sidebarForoAbierta && (
+                      <aside className="nexo-card" style={{ width: '300px', flexShrink: 0, padding: '16px' }}>
+                        <p style={{ fontSize: '11px', fontWeight: 700, color: 'var(--nx-muted)', letterSpacing: '0.4px', margin: '0 0 10px 0' }}>
+                          TEMÁTICAS DE DISCUSIÓN
+                        </p>
+
+                        {esDocenteOAdmin && mostrarFormTematica && (
+                          <form
+                            onSubmit={crearTematicaForoDocente}
+                            style={{
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px solid var(--nx-border)',
+                              borderRadius: '10px',
+                              padding: '12px',
+                              marginBottom: '12px'
+                            }}
+                          >
+                            <input
+                              className="input is-small"
+                              type="text"
+                              value={tituloNuevaTematica}
+                              onChange={(e) => setTituloNuevaTematica(e.target.value)}
+                              placeholder="Título de la temática..."
+                              style={{ marginBottom: '6px' }}
+                              required
+                            />
+                            <textarea
+                              className="textarea is-small"
+                              rows={2}
+                              value={descNuevaTematica}
+                              onChange={(e) => setDescNuevaTematica(e.target.value)}
+                              placeholder="Descripción breve..."
+                              style={{ marginBottom: '8px' }}
+                            />
                             <button
-                              type="button"
-                              onClick={() => setTematicaForoActiva(t.id)}
+                              type="submit"
+                              disabled={guardandoTematica}
                               style={{
                                 width: '100%',
-                                textAlign: 'left',
-                                padding: '0.72rem 0.8rem',
+                                backgroundColor: '#5146e5',
+                                color: '#ffffff',
                                 border: 'none',
-                                backgroundColor: 'transparent',
-                                color: 'inherit',
+                                borderRadius: '7px',
+                                padding: '6px',
+                                fontSize: '12px',
+                                fontWeight: 600,
                                 cursor: 'pointer'
                               }}
                             >
-                              <div style={{ fontWeight: 900, fontSize: '0.83rem' }}>
-                                {t.numero}. {t.titulo}
-                              </div>
-                              <div style={{ fontSize: '0.74rem', opacity: 0.92, marginTop: '0.2rem', lineHeight: 1.35 }}>
-                                {t.descripcion}
-                              </div>
+                              {idTematicaEditando ? 'Guardar cambios' : 'Publicar temática'}
                             </button>
+                          </form>
+                        )}
 
-                            {esDocenteOAdmin && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {tematicasForo.map((t) => {
+                            const activa = tematicaForoActiva === t.id;
+                            const esPersonalizada = Number(t.orden) > 4;
+                            return (
                               <div
+                                key={t.id}
                                 style={{
-                                  display: 'flex',
-                                  justifyContent: 'flex-end',
-                                  gap: '0.35rem',
-                                  padding: '0 0.65rem 0.55rem'
+                                  borderRadius: '10px',
+                                  border: activa ? '1.5px solid #5146e5' : '1px solid var(--nx-divider)',
+                                  backgroundColor: activa ? '#f0eeff' : 'var(--nx-surface-subtle)',
+                                  padding: '10px 12px'
                                 }}
                               >
                                 <button
                                   type="button"
-                                  onClick={() => iniciarEdicionTematicaForo(t)}
-                                  className="button is-small is-light"
+                                  onClick={() => setTematicaForoActiva(t.id)}
                                   style={{
-                                    height: '1.55rem',
-                                    padding: '0 0.5rem',
-                                    fontSize: '0.67rem',
-                                    fontWeight: 800,
-                                    color: '#002855'
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    border: 'none',
+                                    background: 'transparent',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    color: activa ? '#5146e5' : 'var(--nx-ink)'
                                   }}
                                 >
-                                  ✏️ EDITAR
+                                  <div style={{ fontWeight: 700, fontSize: '13px' }}>
+                                    {t.numero}. {t.titulo}
+                                  </div>
+                                  <div style={{ fontSize: '11.5px', color: 'var(--nx-muted)', marginTop: '3px' }}>
+                                    {t.descripcion}
+                                  </div>
                                 </button>
-                                {(esPersonalizada || esAdmin) &&
-                                  (confirmandoQuitarTematica ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => eliminarTematicaForoDocente(t.id)}
-                                        className="button is-small is-danger"
-                                        style={{
-                                          height: '1.55rem',
-                                          padding: '0 0.5rem',
-                                          fontSize: '0.67rem',
-                                          fontWeight: 900
-                                        }}
-                                      >
-                                        CONFIRMAR
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setIdTematicaConfirmarQuitar(null)}
-                                        className="button is-small is-dark"
-                                        style={{
-                                          height: '1.55rem',
-                                          padding: '0 0.5rem',
-                                          fontSize: '0.67rem',
-                                          fontWeight: 800
-                                        }}
-                                      >
-                                        NO
-                                      </button>
-                                    </>
-                                  ) : (
+
+                                {esDocenteOAdmin && (
+                                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '8px' }}>
                                     <button
                                       type="button"
-                                      onClick={() => setIdTematicaConfirmarQuitar(t.id)}
-                                      className="button is-small is-dark"
+                                      onClick={() => {
+                                        setIdTematicaEditando(t.id);
+                                        setTituloNuevaTematica(t.titulo || '');
+                                        setDescNuevaTematica(t.descripcion || '');
+                                        setMostrarFormTematica(true);
+                                      }}
                                       style={{
-                                        height: '1.55rem',
-                                        padding: '0 0.5rem',
-                                        fontSize: '0.67rem',
-                                        fontWeight: 800,
-                                        backgroundColor: '#001F42',
-                                        border: '1px solid #90CAF9'
+                                        backgroundColor: '#ffffff',
+                                        color: '#5146e5',
+                                        border: '1px solid #d9d6ff',
+                                        borderRadius: '6px',
+                                        padding: '2px 8px',
+                                        fontSize: '11px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer'
                                       }}
                                     >
-                                      🗑️ QUITAR
+                                      Editar
                                     </button>
-                                  ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </aside>
-              )}
-
-              {/* Contenedor Bulma Card de Mensajes estilo Chat */}
-              <div
-                className="card codethics-bulma-card codethics-surface-card"
-                style={{
-                  flex: 1,
-                  minWidth: '300px'
-                }}
-              >
-                <div className="card-content" style={{ padding: '1.2rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.2rem' }}>
-                    {(mensajesForo[tematicaForoActiva] || []).length === 0 && (
-                      <div
-                        style={{
-                          backgroundColor: tema.tarjetaSecundaria,
-                          border: `1px dashed ${tema.borde}`,
-                          borderRadius: '8px',
-                          padding: '1.1rem',
-                          textAlign: 'center',
-                          color: tema.textoSecundario,
-                          fontSize: '0.85rem',
-                          fontWeight: 700
-                        }}
-                      >
-                        Esta temática aún no tiene intervenciones. ¡Escribe el primer aporte o código Dart abajo!
-                      </div>
-                    )}
-                    {(mensajesForo[tematicaForoActiva] || []).map((msg) => (
-                      <div
-                        key={msg.id}
-                        style={{
-                          alignSelf: msg.esPropio ? 'flex-end' : 'flex-start',
-                          width: '92%',
-                          backgroundColor: msg.esPropio ? '#002855' : tema.tarjetaSecundaria,
-                          color: msg.esPropio ? '#FFFFFF' : tema.textoPrincipal,
-                          border: '1px solid #0056B3',
-                          borderRadius: '12px',
-                          padding: '1rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 800, marginBottom: '0.4rem' }}>
-                          <span>
-                            {msg.autor} {msg.esPropio ? '(TÚ)' : ''} — {msg.rol}
-                          </span>
-                          <span>{msg.hora}</span>
-                        </div>
-
-                        <p style={{ fontSize: '0.88rem', margin: '0 0 0.6rem 0', lineHeight: 1.48 }}>
-                          {msg.mensaje}
-                        </p>
-
-                        {msg.codigo && (
-                          <pre
-                            className="codethics-code-block"
-                            style={{
-                              padding: '0.75rem',
-                              fontSize: '0.76rem',
-                              overflowX: 'auto',
-                              margin: '0 0 0.65rem 0'
-                            }}
-                          >
-                            {msg.codigo}
-                          </pre>
-                        )}
-
-                        {msg.notaAdministrada && (
-                          <div
-                            style={{
-                              backgroundColor: '#E1EFFE',
-                              color: '#002855',
-                              borderLeft: '4px solid #0056B3',
-                              padding: '0.5rem 0.75rem',
-                              borderRadius: '6px',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              marginBottom: '0.65rem'
-                            }}
-                          >
-                            Información administrada por compañeros: {msg.notaAdministrada}
-                          </div>
-                        )}
-
-                        <div className="buttons are-small" style={{ marginBottom: 0 }}>
-                          <button
-                            type="button"
-                            className="button is-link"
-                            onClick={() => {
-                              setIdComentarioRespondiendo(idComentarioRespondiendo === msg.id ? null : msg.id);
-                              setTextoRespuesta('');
-                              setCodigoRespuesta('');
-                              setMostrarCodigoRespuesta(false);
-                            }}
-                            style={{ backgroundColor: '#0056B3', color: '#FFFFFF', fontWeight: 800 }}
-                          >
-                            RESPONDER ({msg.respuestas.length})
-                          </button>
-                          <button
-                            type="button"
-                            className="button is-light"
-                            onClick={() => {
-                              setIdComentarioAdministrando(idComentarioAdministrando === msg.id ? null : msg.id);
-                              setTextoAdministrarNota(msg.notaAdministrada || '');
-                            }}
-                            style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
-                          >
-                            ADMINISTRAR INFORMACIÓN
-                          </button>
-                        </div>
-
-                        {idComentarioAdministrando === msg.id && (
-                          <div style={{ marginTop: '0.7rem', backgroundColor: '#FFFFFF', color: '#002855', padding: '0.75rem', borderRadius: '8px' }}>
-                            <input
-                              className="input is-small"
-                              type="text"
-                              value={textoAdministrarNota}
-                              onChange={(e) => setTextoAdministrarNota(e.target.value)}
-                              placeholder="Agrega o actualiza una nota técnica verificada para este comentario..."
-                              style={{ backgroundColor: '#FFFFFF', color: '#002855', borderColor: '#0056B3', marginBottom: '0.45rem' }}
-                            />
-                            <button
-                              type="button"
-                              className="button is-link is-small"
-                              onClick={() => guardarNotaAdministrada(msg.id)}
-                              style={{ backgroundColor: '#002855', fontWeight: 800 }}
-                            >
-                              GUARDAR INFORMACIÓN
-                            </button>
-                          </div>
-                        )}
-
-                        {idComentarioRespondiendo === msg.id && (
-                          <div style={{ marginTop: '0.7rem', backgroundColor: '#FFFFFF', color: '#002855', padding: '0.75rem', borderRadius: '8px' }}>
-                            <textarea
-                              className="textarea is-small"
-                              rows={2}
-                              value={textoRespuesta}
-                              onChange={(e) => setTextoRespuesta(e.target.value)}
-                              placeholder="Escribe tu respuesta para este compañero..."
-                              style={{ backgroundColor: '#FFFFFF', color: '#002855', borderColor: '#0056B3', marginBottom: '0.45rem' }}
-                            />
-                            <div style={{ marginBottom: '0.45rem' }}>
-                              <button
-                                type="button"
-                                className="button is-light is-small"
-                                onClick={() => setMostrarCodigoRespuesta(!mostrarCodigoRespuesta)}
-                                style={{ border: '1px solid #0056B3', color: '#002855', fontWeight: 800 }}
-                              >
-                                {mostrarCodigoRespuesta
-                                  ? 'OCULTAR FRAGMENTO DE CÓDIGO'
-                                  : '+ AGREGAR FRAGMENTO DE CÓDIGO DE UTILIDAD (OPCIONAL)'}
-                              </button>
-                            </div>
-                            {mostrarCodigoRespuesta && (
-                              <textarea
-                                rows={3}
-                                value={codigoRespuesta}
-                                onChange={(e) => setCodigoRespuesta(e.target.value)}
-                                placeholder="// Código Dart/Flutter de utilidad para complementar la respuesta..."
-                                className="codethics-code-block"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '0.76rem',
-                                  padding: '0.55rem',
-                                  marginBottom: '0.45rem'
-                                }}
-                              />
-                            )}
-                            <button
-                              type="button"
-                              className="button is-link is-small"
-                              onClick={() => enviarRespuestaForo(msg.id)}
-                              style={{ backgroundColor: '#0056B3', fontWeight: 800 }}
-                            >
-                              PUBLICAR RESPUESTA
-                            </button>
-                          </div>
-                        )}
-
-                        {msg.respuestas.length > 0 && (
-                          <div style={{ marginTop: '0.75rem', paddingLeft: '0.85rem', borderLeft: '3px solid #90CAF9' }}>
-                            {msg.respuestas.map((r) => (
-                              <div
-                                key={r.id}
-                                style={{
-                                  backgroundColor: '#FFFFFF',
-                                  color: '#002855',
-                                  padding: '0.65rem',
-                                  borderRadius: '8px',
-                                  marginBottom: '0.45rem'
-                                }}
-                              >
-                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0056B3' }}>
-                                  {r.autor} — {r.hora}
-                                </div>
-                                <p style={{ fontSize: '0.82rem', margin: '0.2rem 0' }}>{r.texto}</p>
-                                {r.codigo && (
-                                  <pre
-                                    className="codethics-code-block"
-                                    style={{
-                                      padding: '0.5rem',
-                                      fontSize: '0.74rem',
-                                      overflowX: 'auto',
-                                      margin: '0.3rem 0 0 0'
-                                    }}
-                                  >
-                                    {r.codigo}
-                                  </pre>
+                                    {(esPersonalizada || esAdmin) &&
+                                      (idTematicaConfirmarQuitar === t.id ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => eliminarTematicaForoDocente(t.id)}
+                                          style={{
+                                            backgroundColor: '#dc2626',
+                                            color: '#ffffff',
+                                            border: 'none',
+                                            borderRadius: '6px',
+                                            padding: '2px 8px',
+                                            fontSize: '11px',
+                                            fontWeight: 600,
+                                            cursor: 'pointer'
+                                          }}
+                                        >
+                                          Confirmar
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setIdTematicaConfirmarQuitar(t.id)}
+                                          style={{
+                                            backgroundColor: '#fee2e2',
+                                            color: '#991b1b',
+                                            border: 'none',
+                                            borderRadius: '6px',
+                                            padding: '2px 8px',
+                                            fontSize: '11px',
+                                            fontWeight: 600,
+                                            cursor: 'pointer'
+                                          }}
+                                        >
+                                          Quitar
+                                        </button>
+                                      ))}
+                                  </div>
                                 )}
                               </div>
-                            ))}
+                            );
+                          })}
+                        </div>
+                      </aside>
+                    )}
+
+                    {/* Sala de conversación */}
+                    <div className="nexo-card" style={{ flex: 1, minWidth: '290px', padding: '20px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+                        {(mensajesForo[tematicaForoActiva] || []).length === 0 && (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--nx-surface-subtle)',
+                              border: '1px dashed var(--nx-border)',
+                              borderRadius: '10px',
+                              padding: '18px',
+                              textAlign: 'center',
+                              color: 'var(--nx-muted)',
+                              fontSize: '13px'
+                            }}
+                          >
+                            Aún no hay mensajes en esta temática. ¡Inicia la conversación abajo!
                           </div>
                         )}
-                      </div>
-                    ))}
-                  </div>
 
-                  {/* Barra Inferior Bulma de Chat Rápido */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      publicarMensajeForo(
-                        textoChatInferior,
-                        mostrarCodigoInferior ? codigoChatInferior : '',
-                        () => {
-                          setTextoChatInferior('');
-                          setCodigoChatInferior('');
-                          setMostrarCodigoInferior(false);
-                        }
-                      );
-                    }}
-                    style={{ borderTop: `1px solid ${tema.borde}`, paddingTop: '0.95rem' }}
-                  >
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: mostrarCodigoInferior ? '0.55rem' : 0 }}>
-                      <input
-                        className="input"
-                        type="text"
-                        value={textoChatInferior}
-                        onChange={(e) => setTextoChatInferior(e.target.value)}
-                        placeholder="Escribe un mensaje en el chat de esta temática y presiona Enter o Enviar..."
-                        style={{
-                          flex: 1,
-                          minWidth: '220px',
-                          backgroundColor: '#FFFFFF',
-                          color: '#002855',
-                          borderColor: '#0056B3',
-                          fontWeight: 600
+                        {(mensajesForo[tematicaForoActiva] || []).map((msg) => (
+                          <div
+                            key={msg.id}
+                            style={{
+                              backgroundColor: msg.esPropio ? '#f6f5ff' : 'var(--nx-surface-subtle)',
+                              border: msg.esPropio ? '1px solid #d9d6ff' : '1px solid var(--nx-divider)',
+                              borderRadius: '12px',
+                              padding: '14px 16px'
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                fontSize: '11.5px',
+                                color: 'var(--nx-muted)',
+                                marginBottom: '6px'
+                              }}
+                            >
+                              <span>
+                                <strong style={{ color: 'var(--nx-ink)' }}>{msg.autor}</strong> · {msg.rol}
+                              </span>
+                              <span>{msg.hora}</span>
+                            </div>
+
+                            <p style={{ fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 8px 0', lineHeight: 1.5 }}>
+                              {msg.mensaje}
+                            </p>
+
+                            {msg.codigo && (
+                              <pre
+                                className="codethics-code-block"
+                                style={{ padding: '10px 12px', fontSize: '12px', overflowX: 'auto', margin: '0 0 8px 0' }}
+                              >
+                                {msg.codigo}
+                              </pre>
+                            )}
+
+                            {msg.notaAdministrada && (
+                              <div
+                                style={{
+                                  backgroundColor: '#eaf5c8',
+                                  color: '#233511',
+                                  borderRadius: '7px',
+                                  padding: '6px 10px',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  marginBottom: '8px'
+                                }}
+                              >
+                                📌 Nota colaborativa: {msg.notaAdministrada}
+                              </div>
+                            )}
+
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIdComentarioRespondiendo(idComentarioRespondiendo === msg.id ? null : msg.id);
+                                  setTextoRespuesta('');
+                                  setCodigoRespuesta('');
+                                  setMostrarCodigoRespuesta(false);
+                                }}
+                                style={{
+                                  backgroundColor: '#f0eeff',
+                                  color: '#5146e5',
+                                  border: 'none',
+                                  borderRadius: '7px',
+                                  padding: '5px 10px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Responder ({msg.respuestas?.length || 0})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIdComentarioAdministrando(idComentarioAdministrando === msg.id ? null : msg.id);
+                                  setTextoAdministrarNota(msg.notaAdministrada || '');
+                                }}
+                                style={{
+                                  backgroundColor: 'var(--nx-surface)',
+                                  color: 'var(--nx-muted)',
+                                  border: '1px solid var(--nx-border)',
+                                  borderRadius: '7px',
+                                  padding: '5px 10px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Nota verificada
+                              </button>
+                            </div>
+
+                            {idComentarioAdministrando === msg.id && (
+                              <div style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
+                                <input
+                                  className="input is-small"
+                                  type="text"
+                                  value={textoAdministrarNota}
+                                  onChange={(e) => setTextoAdministrarNota(e.target.value)}
+                                  placeholder="Agrega una nota técnica destacada..."
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => guardarNotaAdministrada(msg.id)}
+                                  style={{
+                                    backgroundColor: '#5146e5',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '7px',
+                                    padding: '0 12px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Guardar
+                                </button>
+                              </div>
+                            )}
+
+                            {idComentarioRespondiendo === msg.id && (
+                              <div style={{ marginTop: '10px', backgroundColor: 'var(--nx-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--nx-border)' }}>
+                                <textarea
+                                  className="textarea is-small"
+                                  rows={2}
+                                  value={textoRespuesta}
+                                  onChange={(e) => setTextoRespuesta(e.target.value)}
+                                  placeholder="Escribe tu respuesta..."
+                                  style={{ marginBottom: '6px' }}
+                                />
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setMostrarCodigoRespuesta(!mostrarCodigoRespuesta)}
+                                    style={{
+                                      backgroundColor: 'var(--nx-surface-pill)',
+                                      color: 'var(--nx-ink)',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '5px 10px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {mostrarCodigoRespuesta ? 'Ocultar código' : '+ Código opcional'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => enviarRespuestaForo(msg.id)}
+                                    style={{
+                                      backgroundColor: '#5146e5',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '5px 12px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Publicar respuesta
+                                  </button>
+                                </div>
+                                {mostrarCodigoRespuesta && (
+                                  <textarea
+                                    rows={3}
+                                    value={codigoRespuesta}
+                                    onChange={(e) => setCodigoRespuesta(e.target.value)}
+                                    className="codethics-code-block"
+                                    style={{ width: '100%', fontSize: '12px', padding: '8px', marginTop: '6px' }}
+                                    placeholder="// Código de apoyo..."
+                                  />
+                                )}
+                              </div>
+                            )}
+
+                            {msg.respuestas?.length > 0 && (
+                              <div style={{ marginTop: '10px', paddingLeft: '12px', borderLeft: '2px solid #c6b9ff' }}>
+                                {msg.respuestas.map((r: any) => (
+                                  <div
+                                    key={r.id}
+                                    style={{
+                                      backgroundColor: 'var(--nx-surface)',
+                                      padding: '8px 10px',
+                                      borderRadius: '8px',
+                                      marginBottom: '6px',
+                                      border: '1px solid var(--nx-divider)'
+                                    }}
+                                  >
+                                    <div style={{ fontSize: '11px', fontWeight: 600, color: '#5146e5' }}>
+                                      {r.autor} · {r.hora}
+                                    </div>
+                                    <p style={{ fontSize: '12.5px', margin: '3px 0 0 0', color: 'var(--nx-ink)' }}>{r.texto}</p>
+                                    {r.codigo && (
+                                      <pre className="codethics-code-block" style={{ padding: '8px', fontSize: '11.5px', marginTop: '6px' }}>
+                                        {r.codigo}
+                                      </pre>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Barra inferior para enviar mensaje al foro */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          publicarMensajeForo(textoChatInferior, mostrarCodigoInferior ? codigoChatInferior : '', () => {
+                            setTextoChatInferior('');
+                            setCodigoChatInferior('');
+                            setMostrarCodigoInferior(false);
+                          });
                         }}
-                      />
-                      <button
-                        type="button"
-                        className="button is-light"
-                        onClick={() => setMostrarCodigoInferior(!mostrarCodigoInferior)}
-                        style={{
-                          border: '1px solid #0056B3',
-                          color: '#002855',
-                          fontWeight: 800,
-                          fontSize: '0.78rem'
-                        }}
+                        style={{ borderTop: '1px solid var(--nx-divider)', paddingTop: '14px' }}
                       >
-                        {mostrarCodigoInferior ? 'OCULTAR CÓDIGO' : '+ CÓDIGO OPCIONAL'}
-                      </button>
-                      <button
-                        type="submit"
-                        className="button is-link"
-                        style={{
-                          backgroundColor: '#002855',
-                          color: '#FFFFFF',
-                          fontWeight: 800,
-                          fontSize: '0.8rem'
-                        }}
-                      >
-                        ENVIAR AL CHAT
-                      </button>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <input
+                            className="input"
+                            type="text"
+                            value={textoChatInferior}
+                            onChange={(e) => setTextoChatInferior(e.target.value)}
+                            placeholder="Comparte una duda o aporte con tu comunidad..."
+                            style={{ flex: 1, minWidth: '210px', height: '40px', fontSize: '13px' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setMostrarCodigoInferior(!mostrarCodigoInferior)}
+                            style={{
+                              backgroundColor: 'var(--nx-surface-pill)',
+                              color: 'var(--nx-ink)',
+                              border: '1px solid var(--nx-border)',
+                              borderRadius: '9px',
+                              padding: '0 12px',
+                              height: '40px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {mostrarCodigoInferior ? 'Ocultar código' : '+ Código'}
+                          </button>
+                          <button
+                            type="submit"
+                            style={{
+                              backgroundColor: '#5146e5',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '9px',
+                              padding: '0 18px',
+                              height: '40px',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Enviar
+                          </button>
+                        </div>
+                        {mostrarCodigoInferior && (
+                          <textarea
+                            rows={3}
+                            value={codigoChatInferior}
+                            onChange={(e) => setCodigoChatInferior(e.target.value)}
+                            className="codethics-code-block"
+                            style={{ width: '100%', fontSize: '12px', padding: '8px', marginTop: '8px' }}
+                            placeholder="// Fragmento de código Dart o SQL..."
+                          />
+                        )}
+                      </form>
                     </div>
-                    {mostrarCodigoInferior && (
-                      <textarea
-                        rows={3}
-                        value={codigoChatInferior}
-                        onChange={(e) => setCodigoChatInferior(e.target.value)}
-                        placeholder="// Fragmento de código Dart/Flutter opcional..."
-                        className="codethics-code-block"
-                        style={{
-                          width: '100%',
-                          fontSize: '0.78rem',
-                          padding: '0.6rem'
-                        }}
-                      />
-                    )}
-                  </form>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* ==============================================================
+                  APARTADO 5: BASE DE DATOS COMPLETA (SOLO ADMIN)
+                  ============================================================== */}
+              {seccionActiva === 'admin_bd' && esAdmin && (
+                <div id="seccion-admin-bd">
+                  <PanelAdminBaseDatos
+                    tema={tema}
+                    onSincronizarGlobal={() => {
+                      cargarUsuariosDesdeSupabase();
+                      cargarQuestsDesdeSupabase();
+                      cargarEjemplosDesdeSupabase();
+                      cargarAvisosDesdeSupabase();
+                      cargarTematicasDesdeSupabase();
+                      cargarForoDesdeSupabase(usuarioActivo?.correo || '');
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+
+        {/* Pie de página exacto al nodo 2006:300 del Figma */}
+        <footer className="nexo-footer-wrap">
+          <div
+            style={{
+              borderTop: '1px solid var(--nx-border)',
+              paddingTop: '16px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              fontSize: '11.5px',
+              color: 'var(--nx-muted)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+              <strong style={{ fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>Codethics</strong>
+              <span>Conocimiento que conecta · UNIMAR</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+              <span
+                onClick={iniciarTourDriverJS}
+                style={{ cursor: 'pointer', fontWeight: 500 }}
+              >
+                Guía de la comunidad
+              </span>
+              <span
+                onClick={() => setModoNoche(!modoNoche)}
+                style={{ cursor: 'pointer', fontWeight: 500 }}
+              >
+                Accesibilidad ({modoNoche ? 'Modo claro' : 'Modo oscuro'})
+              </span>
+              <span>
+                © Codethics{' '}
+                <span onClick={manejarClicEasterEgg2026} style={{ cursor: 'pointer', userSelect: 'none' }}>
+                  2026
+                </span>
+              </span>
             </div>
           </div>
-        )}
-
-        {/* ==================================================================
-            APARTADO 6: GESTOR COMPLETO DE BASE DE DATOS (EXCLUSIVO ROL 'admin')
-            ================================================================== */}
-        {seccionActiva === 'admin_bd' && esAdmin && (
-          <div id="seccion-admin-bd">
-            <PanelAdminBaseDatos
-              tema={tema}
-              onSincronizarGlobal={() => {
-                cargarUsuariosDesdeSupabase();
-                cargarAvisosDesdeSupabase();
-                cargarTematicasDesdeSupabase();
-                cargarForoDesdeSupabase(usuarioActivo?.correo || '');
-              }}
-            />
-          </div>
-        )}
-        </div>
-      </main>
-
-      {/* PIE DE PÁGINA CON EASTER EGG EN 2026 */}
-      <footer
-        style={{
-          backgroundColor: '#001F42',
-          color: '#E1EFFE',
-          padding: '0.95rem',
-          textAlign: 'center',
-          fontSize: '0.8rem',
-          borderTop: '2px solid #0056B3'
-        }}
-      >
-        Codethics — Programa con IA y criterio propio — Universidad de Margarita (UNIMAR) — Ingeniería de Sistemas —{' '}
-        <span
-          onClick={manejarClicEasterEgg2026}
-          style={{ cursor: 'pointer', fontWeight: 800, userSelect: 'none' }}
-        >
-          2026
-        </span>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

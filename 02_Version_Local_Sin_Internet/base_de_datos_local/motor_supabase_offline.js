@@ -1,26 +1,7 @@
-/**
- * ============================================================================
- * CODETHICS (UNIMAR) — MOTOR DE BASE DE DATOS LOCAL SIN INTERNET (OFFLINE)
- * ============================================================================
- * Este módulo intercepta de forma transparente las peticiones REST dirigidas a
- * Supabase y al Agente IA cuando se ejecuta la versión local sin conexión,
- * almacenando todas las tablas de manera persistente en `localStorage`.
- *
- * Funcionalidades soportadas 100% sin internet:
- *  - Inicio de sesión y registro de estudiantes (bloqueando correos y cédulas duplicadas).
- *  - Sistema de rachas diarias y Leaderboard persistente (+50 PTS / +150 PTS).
- *  - Cartelera de Avisos del Docente (crear, editar y quitar avisos en Inicio).
- *  - Temáticas del Foro administrables por el Docente (crear, editar y quitar).
- *  - Foro Chat Estudiantil con comentarios, respuestas y fragmentos Dart.
- *  - Rotación local verificada de Quests, Noticias y Ejemplos con el botón Docente.
- *  - Panel completo de Base de Datos para el rol Administrador (CRUD en 7 tablas).
- *  - Exportación de respaldo JSON y restauración de datos semilla con un clic.
- * ============================================================================
- */
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'codethics_unimar_bd_local_v1';
+  var STORAGE_KEY = 'codethics_unimar_bd_local_v3_figma_cifrada';
   var SUPABASE_HOST = 'sqdsjmhyajuvllgpsucr.supabase.co';
   var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
 
@@ -28,8 +9,12 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
-  function extraerDigitosCedula(valor) {
-    return String(valor || '').replace(/\D/g, '');
+  function obtenerClaveUnicaCedula(valor) {
+    var s = String(valor || '').trim();
+    if (s.indexOf('ced_enc$') === 0) {
+      return s.split('$')[1] || s;
+    }
+    return s.replace(/\D/g, '');
   }
 
   function obtenerSemillaInicial() {
@@ -40,7 +25,6 @@
       compaprende_tematicas_foro: Array.isArray(base.compaprende_tematicas_foro) ? clonarProfundo(base.compaprende_tematicas_foro) : [],
       compaprende_foro: Array.isArray(base.compaprende_foro) ? clonarProfundo(base.compaprende_foro) : [],
       compaprende_respuestas: Array.isArray(base.compaprende_respuestas) ? clonarProfundo(base.compaprende_respuestas) : [],
-      compaprende_noticias: Array.isArray(base.compaprende_noticias) ? clonarProfundo(base.compaprende_noticias) : [],
       compaprende_quests: Array.isArray(base.compaprende_quests) ? clonarProfundo(base.compaprende_quests) : [],
       compaprende_ejemplos: Array.isArray(base.compaprende_ejemplos) ? clonarProfundo(base.compaprende_ejemplos) : []
     };
@@ -155,7 +139,7 @@
 
   function validarUnicidadUsuario(filasUsuarios, candidato, idIgnorar) {
     var correoNuevo = String(candidato.correo || '').trim().toLowerCase();
-    var digitosNuevos = extraerDigitosCedula(candidato.cedula);
+    var claveCedulaNueva = obtenerClaveUnicaCedula(candidato.cedula);
 
     for (var i = 0; i < filasUsuarios.length; i++) {
       var u = filasUsuarios[i];
@@ -169,10 +153,10 @@
           details: 'Ya existe una cuenta registrada con este correo electrónico.'
         };
       }
-      if (digitosNuevos && extraerDigitosCedula(u.cedula) === digitosNuevos) {
+      if (claveCedulaNueva && obtenerClaveUnicaCedula(u.cedula) === claveCedulaNueva) {
         return {
           code: '23505',
-          message: 'duplicate key value violates unique constraint "compaprende_usuarios_cedula_digitos_uk"',
+          message: 'duplicate key value violates unique constraint "compaprende_usuarios_cedula_blind_uk"',
           details: 'Ya existe una cuenta registrada con este número de cédula.'
         };
       }
@@ -295,7 +279,6 @@
     return crearRespuestaJSON({ error: 'Método no soportado' }, 405);
   }
 
-  // Interceptor global de fetch para modo 100% sin internet
   window.fetch = async function (input, init) {
     var urlTexto = typeof input === 'string' ? input : input && input.url ? input.url : '';
     if (urlTexto.indexOf(SUPABASE_HOST) !== -1) {
@@ -303,40 +286,27 @@
       if (urlObj.pathname.indexOf('/rest/v1/') !== -1) {
         return manejarRestLocal(urlObj, init);
       }
-      if (urlObj.pathname.indexOf('/functions/v1/compaprende-agente-ia') !== -1) {
-        // Respuesta instantánea para que Codethics use su banco local verificado sin esperar red
-        return crearRespuestaJSON(
-          {
-            ok: false,
-            modo: 'local_sin_internet',
-            mensaje: 'Motor local verificado activo sin necesidad de internet.'
-          },
-          200
-        );
-      }
     }
     if (nativeFetch) {
       return nativeFetch(input, init);
     }
     throw new Error('Red no disponible en modo sin internet');
   };
-
-  // Inicializar base de datos local al arrancar y montar píldora discreta de respaldo offline
   cargarBD();
 
   window.addEventListener('DOMContentLoaded', function () {
     var barra = document.createElement('div');
     barra.id = 'codethics-offline-pill';
     barra.style.cssText =
-      'position:fixed;bottom:14px;right:14px;z-index:9999;font-family:Segoe UI,Roboto,Arial,sans-serif;';
+      'position:fixed;bottom:14px;right:14px;z-index:9999;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;';
 
     var abierto = false;
     function renderizarPildora() {
       if (!abierto) {
         barra.innerHTML =
-          '<button type="button" id="btn-toggle-offline" style="background:#002855;color:#FFFFFF;border:1.5px solid #90CAF9;border-radius:999px;padding:6px 13px;font-size:11.5px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,24,55,0.38);display:flex;align-items:center;gap:6px;">' +
-          '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#00E676;"></span>' +
-          'MODO LOCAL SIN INTERNET · BD EN PC' +
+          '<button type="button" id="btn-toggle-offline" style="background:#201b55;color:#FFFFFF;border:1px solid #4b4478;border-radius:999px;padding:7px 14px;font-size:11.5px;font-weight:600;cursor:pointer;box-shadow:0 8px 22px rgba(32,27,85,0.32);display:flex;align-items:center;gap:7px;">' +
+          '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#caef76;"></span>' +
+          'Modo Local Sin Internet · BD Cifrada' +
           '</button>';
         barra.querySelector('#btn-toggle-offline').onclick = function () {
           abierto = true;
@@ -344,15 +314,15 @@
         };
       } else {
         barra.innerHTML =
-          '<div style="background:#001F42;color:#FFFFFF;border:2px solid #90CAF9;border-radius:12px;padding:12px 14px;width:275px;box-shadow:0 12px 28px rgba(0,15,40,0.55);">' +
+          '<div style="background:#201b55;color:#FFFFFF;border:1px solid #4b4478;border-radius:14px;padding:14px 16px;width:280px;box-shadow:0 16px 34px rgba(23,29,53,0.45);">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-          '<strong style="font-size:12px;color:#90CAF9;">📴 BASE DE DATOS LOCAL (PC)</strong>' +
-          '<button type="button" id="btn-cerrar-offline" style="background:transparent;border:none;color:#90CAF9;font-weight:900;cursor:pointer;font-size:13px;">✕</button>' +
+          '<strong style="font-size:12px;color:#caef76;">📴 Base de Datos Local (PC)</strong>' +
+          '<button type="button" id="btn-cerrar-offline" style="background:transparent;border:none;color:#d9d6ff;font-weight:700;cursor:pointer;font-size:13px;">✕</button>' +
           '</div>' +
-          '<p style="font-size:11.5px;color:#E1EFFE;margin:0 0 9px 0;line-height:1.4;">Todos los cambios, puntos, rachas, avisos y foros se guardan en este equipo sin internet.</p>' +
+          '<p style="font-size:11.5px;color:#cbc8e8;margin:0 0 10px 0;line-height:1.45;">Usuarios cifrados, puntos, rachas, quests, ejemplos, avisos y foro guardados en este equipo sin internet.</p>' +
           '<div style="display:flex;flex-direction:column;gap:6px;">' +
-          '<button type="button" id="btn-exportar-bd" style="background:#1E88E5;color:#FFFFFF;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">💾 Exportar Respaldo JSON</button>' +
-          '<button type="button" id="btn-restaurar-bd" style="background:#003876;color:#FFFFFF;border:1px solid #90CAF9;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">🔄 Restaurar Datos Originales</button>' +
+          '<button type="button" id="btn-exportar-bd" style="background:#5146e5;color:#FFFFFF;border:none;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">💾 Exportar Respaldo JSON</button>' +
+          '<button type="button" id="btn-restaurar-bd" style="background:#2c2753;color:#FFFFFF;border:1px solid #4b4478;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">🔄 Restaurar Datos Originales</button>' +
           '</div>' +
           '</div>';
         barra.querySelector('#btn-cerrar-offline').onclick = function () {
