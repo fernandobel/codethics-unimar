@@ -1,9 +1,19 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'codethics_unimar_bd_local_v3_figma_cifrada';
+  var STORAGE_KEY = 'codethics_unimar_bd_local_v4_limpia';
+  var PREV_STORAGE_KEY = 'codethics_unimar_bd_local_v3_figma_cifrada';
   var SUPABASE_HOST = 'sqdsjmhyajuvllgpsucr.supabase.co';
   var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
+
+  var TABLAS_ACTIVAS = [
+    'compaprende_usuarios',
+    'compaprende_quests',
+    'compaprende_ejemplos',
+    'compaprende_avisos',
+    'compaprende_tematicas_foro',
+    'compaprende_foro'
+  ];
 
   function clonarProfundo(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -17,17 +27,70 @@
     return s.replace(/\D/g, '');
   }
 
+  function esIdObsoletoIA(idValor) {
+    var s = String(idValor || '');
+    return (
+      s.indexOf('q-ia-') === 0 ||
+      s.indexOf('q-8am-') === 0 ||
+      s.indexOf('q-verif-') === 0 ||
+      s.indexOf('ej-ia-') === 0 ||
+      s.indexOf('ej-8am-') === 0 ||
+      s.indexOf('ej-verif-') === 0
+    );
+  }
+
   function obtenerSemillaInicial() {
     var base = window.CODETHICS_DATOS_INICIALES || {};
-    return {
-      compaprende_usuarios: Array.isArray(base.compaprende_usuarios) ? clonarProfundo(base.compaprende_usuarios) : [],
-      compaprende_avisos: Array.isArray(base.compaprende_avisos) ? clonarProfundo(base.compaprende_avisos) : [],
-      compaprende_tematicas_foro: Array.isArray(base.compaprende_tematicas_foro) ? clonarProfundo(base.compaprende_tematicas_foro) : [],
-      compaprende_foro: Array.isArray(base.compaprende_foro) ? clonarProfundo(base.compaprende_foro) : [],
-      compaprende_respuestas: Array.isArray(base.compaprende_respuestas) ? clonarProfundo(base.compaprende_respuestas) : [],
-      compaprende_quests: Array.isArray(base.compaprende_quests) ? clonarProfundo(base.compaprende_quests) : [],
-      compaprende_ejemplos: Array.isArray(base.compaprende_ejemplos) ? clonarProfundo(base.compaprende_ejemplos) : []
-    };
+    var semilla = {};
+    TABLAS_ACTIVAS.forEach(function (tabla) {
+      semilla[tabla] = Array.isArray(base[tabla]) ? clonarProfundo(base[tabla]) : [];
+    });
+    return semilla;
+  }
+
+  function migrarDatosPreviosSiExisten(semilla) {
+    try {
+      var rawPrev = window.localStorage.getItem(PREV_STORAGE_KEY);
+      if (!rawPrev) return semilla;
+      var prev = JSON.parse(rawPrev);
+      if (!prev || typeof prev !== 'object') return semilla;
+
+      // Conservar usuarios adicionales registrados localmente
+      if (Array.isArray(prev.compaprende_usuarios)) {
+        prev.compaprende_usuarios.forEach(function (uPrev) {
+          if (!uPrev || !uPrev.correo) return;
+          var yaExiste = semilla.compaprende_usuarios.some(function (uBase) {
+            return String(uBase.correo || '').toLowerCase() === String(uPrev.correo || '').toLowerCase();
+          });
+          if (!yaExiste) {
+            semilla.compaprende_usuarios.push(uPrev);
+          }
+        });
+      }
+
+      // Conservar quests y ejemplos creados por el profesor en local sin borrar las base
+      ['compaprende_quests', 'compaprende_ejemplos'].forEach(function (tabla) {
+        if (Array.isArray(prev[tabla])) {
+          prev[tabla].forEach(function (filaPrev) {
+            if (!filaPrev || !filaPrev.id || esIdObsoletoIA(filaPrev.id)) return;
+            delete filaPrev.ciclo_id;
+            var idx = semilla[tabla].findIndex(function (f) {
+              return String(f.id) === String(filaPrev.id);
+            });
+            if (idx >= 0) {
+              semilla[tabla][idx] = filaPrev;
+            } else {
+              semilla[tabla].push(filaPrev);
+            }
+          });
+        }
+      });
+
+      window.localStorage.removeItem(PREV_STORAGE_KEY);
+    } catch (e) {
+      console.warn('[Codethics Offline] Omisión de migración previa:', e);
+    }
+    return semilla;
   }
 
   function cargarBD() {
@@ -36,24 +99,36 @@
       if (guardado) {
         var parsed = JSON.parse(guardado);
         var semilla = obtenerSemillaInicial();
-        Object.keys(semilla).forEach(function (tabla) {
-          if (!Array.isArray(parsed[tabla])) {
-            parsed[tabla] = semilla[tabla];
+        var limpio = {};
+        TABLAS_ACTIVAS.forEach(function (tabla) {
+          if (Array.isArray(parsed[tabla]) && parsed[tabla].length > 0) {
+            limpio[tabla] = parsed[tabla].filter(function (f) {
+              return f && !esIdObsoletoIA(f.id);
+            });
+            if (limpio[tabla].length === 0 && semilla[tabla].length > 0) {
+              limpio[tabla] = semilla[tabla];
+            }
+          } else {
+            limpio[tabla] = semilla[tabla];
           }
         });
-        return parsed;
+        return limpio;
       }
     } catch (e) {
       console.warn('[Codethics Offline] Inicializando nueva base de datos local:', e);
     }
-    var inicial = obtenerSemillaInicial();
+    var inicial = migrarDatosPreviosSiExisten(obtenerSemillaInicial());
     guardarBD(inicial);
     return inicial;
   }
 
   function guardarBD(bd) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(bd));
+      var soloActivas = {};
+      TABLAS_ACTIVAS.forEach(function (tabla) {
+        soloActivas[tabla] = Array.isArray(bd[tabla]) ? bd[tabla] : [];
+      });
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(soloActivas));
     } catch (e) {
       console.error('[Codethics Offline] Error guardando en localStorage:', e);
     }
@@ -195,7 +270,8 @@
 
       for (var i = 0; i < listaInsertar.length; i++) {
         var nuevo = clonarProfundo(listaInsertar[i]);
-        if (!nuevo.created_at) {
+        delete nuevo.ciclo_id;
+        if (!nuevo.created_at && tabla !== 'compaprende_quests' && tabla !== 'compaprende_ejemplos') {
           nuevo.created_at = new Date().toISOString();
         }
 
@@ -314,12 +390,12 @@
         };
       } else {
         barra.innerHTML =
-          '<div style="background:#201b55;color:#FFFFFF;border:1px solid #4b4478;border-radius:14px;padding:14px 16px;width:280px;box-shadow:0 16px 34px rgba(23,29,53,0.45);">' +
+          '<div style="background:#201b55;color:#FFFFFF;border:1px solid #4b4478;border-radius:14px;padding:14px 16px;width:min(280px,calc(100vw - 28px));box-shadow:0 16px 34px rgba(23,29,53,0.45);">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
           '<strong style="font-size:12px;color:#caef76;">📴 Base de Datos Local (PC)</strong>' +
           '<button type="button" id="btn-cerrar-offline" style="background:transparent;border:none;color:#d9d6ff;font-weight:700;cursor:pointer;font-size:13px;">✕</button>' +
           '</div>' +
-          '<p style="font-size:11.5px;color:#cbc8e8;margin:0 0 10px 0;line-height:1.45;">Usuarios cifrados, puntos, rachas, quests, ejemplos, avisos y foro guardados en este equipo sin internet.</p>' +
+          '<p style="font-size:11.5px;color:#cbc8e8;margin:0 0 10px 0;line-height:1.45;">6 tablas funcionales limpias (usuarios cifrados, quests, ejemplos, avisos, temáticas y foro) guardadas sin internet.</p>' +
           '<div style="display:flex;flex-direction:column;gap:6px;">' +
           '<button type="button" id="btn-exportar-bd" style="background:#5146e5;color:#FFFFFF;border:none;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">💾 Exportar Respaldo JSON</button>' +
           '<button type="button" id="btn-restaurar-bd" style="background:#2c2753;color:#FFFFFF;border:1px solid #4b4478;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">🔄 Restaurar Datos Originales</button>' +
@@ -339,6 +415,7 @@
         };
         barra.querySelector('#btn-restaurar-bd').onclick = function () {
           window.localStorage.removeItem(STORAGE_KEY);
+          window.localStorage.removeItem(PREV_STORAGE_KEY);
           cargarBD();
           window.location.reload();
         };

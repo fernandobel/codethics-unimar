@@ -1274,17 +1274,17 @@ function normalizarEjemploDesdeBD(fila: any, idx = 0) {
 
 function normalizarQuestDesdeBD(fila: any, idx = 0) {
   const c = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? fila.contenido : {};
-  const opcionesRaw = Array.isArray(fila?.opciones)
+  const opcionesRaw = Array.isArray(fila?.opciones) && fila.opciones.length >= 2
     ? fila.opciones
-    : Array.isArray(c.opciones)
+    : Array.isArray(c.opciones) && c.opciones.length >= 2
     ? c.opciones
     : [
         { id: 'a', texto: 'Opción A', correcta: true },
         { id: 'b', texto: 'Opción B', correcta: false },
         { id: 'c', texto: 'Opción C', correcta: false }
       ];
-  const letras = ['a', 'b', 'c'];
-  const opcionesLimpias = opcionesRaw.slice(0, 3).map((op: any, i: number) => ({
+  const letras = ['a', 'b', 'c', 'd'];
+  const opcionesLimpias = opcionesRaw.slice(0, 4).map((op: any, i: number) => ({
     id: letras[i] || String(op.id || i),
     texto: String(op.texto || `Opción ${i + 1}`),
     correcta: Boolean(op.correcta)
@@ -1294,12 +1294,12 @@ function normalizarQuestDesdeBD(fila: any, idx = 0) {
   }
   return {
     id: String(fila?.id || c.id || `quest-${idx + 1}`),
-    orden: Number(fila?.orden ?? idx + 1),
+    orden: Number(fila?.orden ?? c.orden ?? idx + 1),
     nivel: String(fila?.nivel || c.nivel || 'Básico'),
     puntos: Number(fila?.puntos || c.puntos || 150),
     titulo: String(fila?.titulo || c.titulo || `Quest #${idx + 1}`),
     escenario: String(fila?.escenario || c.escenario || ''),
-    codigoInspeccion: String(fila?.codigoInspeccion || c.codigoInspeccion || ''),
+    codigoInspeccion: String(fila?.codigo_inspeccion || fila?.codigoInspeccion || c.codigoInspeccion || ''),
     pista: String(fila?.pista || c.pista || ''),
     pregunta: String(fila?.pregunta || c.pregunta || ''),
     opciones: opcionesLimpias,
@@ -1345,7 +1345,13 @@ const TABLAS_ADMIN_BD = [
       nivel: 'Básico',
       titulo: '',
       escenario: '',
+      codigo_inspeccion: '',
       pregunta: '',
+      opciones: [
+        { id: 'a', texto: 'Opción A', correcta: true },
+        { id: 'b', texto: 'Opción B', correcta: false },
+        { id: 'c', texto: 'Opción C', correcta: false }
+      ],
       pista: '',
       explicacion: '',
       puntos: 150,
@@ -1362,6 +1368,10 @@ const TABLAS_ADMIN_BD = [
       id: `ej-doc-${Date.now()}`,
       orden: 1,
       unidad: 'Flutter Básico',
+      nivel: 'Básico',
+      puntos: 50,
+      modo_codigo: 'comparador',
+      tipo_pregunta: 'simple',
       titulo: '',
       contexto: '',
       contenido: {}
@@ -1495,6 +1505,7 @@ function PanelAdminBaseDatos({
       }
       delete payload.created_at;
       delete payload.actualizado_en;
+      delete payload.ciclo_id;
 
       // Garantizar que contraseñas y cédulas se guarden siempre cifradas en la BD
       if (tablaSeleccionada.nombre === 'compaprende_usuarios') {
@@ -1556,10 +1567,13 @@ function PanelAdminBaseDatos({
   const filasFiltradas = filasBD.filter((f) =>
     JSON.stringify(f).toLowerCase().includes(busquedaAdmin.toLowerCase())
   );
-  const columnasVisibles =
+  const columnasVisibles = (
     filasBD.length > 0
-      ? Object.keys(filasBD[0]).slice(0, 7)
-      : Object.keys(tablaSeleccionada.plantillaNueva()).slice(0, 7);
+      ? Object.keys(filasBD[0])
+      : Object.keys(tablaSeleccionada.plantillaNueva())
+  )
+    .filter((c) => c !== 'ciclo_id')
+    .slice(0, 7);
 
   return (
     <div>
@@ -1726,7 +1740,7 @@ function PanelAdminBaseDatos({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '0.8rem' }}>
             {Object.keys(borradorFila)
-              .filter((col) => col !== 'created_at' && col !== 'actualizado_en')
+              .filter((col) => col !== 'created_at' && col !== 'actualizado_en' && col !== 'ciclo_id')
               .map((col) => {
                 const esPkAuto = modoEditor === 'crear' && tablaSeleccionada.pkAutogenerada && col === tablaSeleccionada.pk;
                 if (esPkAuto) return null;
@@ -2135,6 +2149,7 @@ export default function App() {
   const [idQuestEditando, setIdQuestEditando] = useState<string | null>(null);
   const [idQuestConfirmarEliminar, setIdQuestConfirmarEliminar] = useState<string | null>(null);
   const [guardandoQuestDocente, setGuardandoQuestDocente] = useState(false);
+  const [avisoEstadoQuestBD, setAvisoEstadoQuestBD] = useState<{ tipo: 'ok' | 'error' | ''; texto: string }>({ tipo: '', texto: '' });
   const [formQuest, setFormQuest] = useState({
     nivel: 'Básico · Flutter',
     puntos: 150,
@@ -2146,6 +2161,7 @@ export default function App() {
     opcionA: '',
     opcionB: '',
     opcionC: '',
+    opcionD: '',
     idCorrecta: 'a',
     explicacion: ''
   });
@@ -2349,7 +2365,8 @@ export default function App() {
             (ej) =>
               ej &&
               !String(ej.id || '').startsWith('ej-8am-') &&
-              !String(ej.id || '').startsWith('ej-verif-')
+              !String(ej.id || '').startsWith('ej-verif-') &&
+              !String(ej.id || '').startsWith('ej-ia-')
           );
           if (limpios.length > 0) {
             setEjemplosActivos(limpios.map((ej, idx) => normalizarEjemploDesdeBD(ej, idx)));
@@ -2525,6 +2542,7 @@ export default function App() {
   // ==========================================================================
   const abrirNuevoFormularioQuestDocente = () => {
     setIdQuestEditando(null);
+    setAvisoEstadoQuestBD({ tipo: '', texto: '' });
     setFormQuest({
       nivel: 'Básico · Flutter',
       puntos: 150,
@@ -2536,6 +2554,7 @@ export default function App() {
       opcionA: '',
       opcionB: '',
       opcionC: '',
+      opcionD: '',
       idCorrecta: 'a',
       explicacion: ''
     });
@@ -2544,9 +2563,11 @@ export default function App() {
 
   const iniciarEdicionQuestDocente = (q: any) => {
     if (!esDocenteOAdmin) return;
+    setAvisoEstadoQuestBD({ tipo: '', texto: '' });
     const opA = q.opciones?.[0]?.texto || '';
     const opB = q.opciones?.[1]?.texto || '';
     const opC = q.opciones?.[2]?.texto || '';
+    const opD = q.opciones?.[3]?.texto || '';
     const correctaId = q.opciones?.find((o: any) => o.correcta)?.id || 'a';
     setIdQuestEditando(q.id);
     setFormQuest({
@@ -2560,19 +2581,60 @@ export default function App() {
       opcionA: opA,
       opcionB: opB,
       opcionC: opC,
+      opcionD: opD,
       idCorrecta: correctaId,
       explicacion: q.explicacion || ''
     });
     setMostrarFormQuestDocente(true);
   };
 
+  const construirFilaQuestParaBD = (qObj: any, idxFallback = 1) => {
+    const puntosNum = Math.max(10, Number(qObj.puntos) || 150);
+    const ordenNum = Number(qObj.orden) || idxFallback;
+    const codigoStr = String(qObj.codigoInspeccion || qObj.codigo_inspeccion || '').trim();
+    const opcionesArr = Array.isArray(qObj.opciones) ? qObj.opciones : [];
+    const contenidoCompleto = {
+      id: qObj.id,
+      orden: ordenNum,
+      nivel: String(qObj.nivel || 'Básico').trim(),
+      puntos: puntosNum,
+      titulo: String(qObj.titulo || '').trim(),
+      escenario: String(qObj.escenario || '').trim(),
+      codigoInspeccion: codigoStr,
+      pista: String(qObj.pista || '').trim(),
+      pregunta: String(qObj.pregunta || '').trim(),
+      opciones: opcionesArr,
+      explicacion: String(qObj.explicacion || '').trim()
+    };
+    return {
+      id: qObj.id,
+      orden: ordenNum,
+      nivel: contenidoCompleto.nivel,
+      titulo: contenidoCompleto.titulo,
+      escenario: contenidoCompleto.escenario,
+      codigo_inspeccion: codigoStr,
+      pregunta: contenidoCompleto.pregunta,
+      opciones: opcionesArr,
+      pista: contenidoCompleto.pista,
+      explicacion: contenidoCompleto.explicacion,
+      puntos: puntosNum,
+      contenido: contenidoCompleto,
+      actualizado_en: new Date().toISOString()
+    };
+  };
+
   const guardarQuestDocente = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!esDocenteOAdmin) return;
-    if (!formQuest.titulo.trim() || !formQuest.pregunta.trim() || !formQuest.opcionA.trim() || !formQuest.opcionB.trim() || !formQuest.opcionC.trim()) {
+    if (!formQuest.titulo.trim() || !formQuest.pregunta.trim() || !formQuest.opcionA.trim() || !formQuest.opcionB.trim()) {
+      setAvisoEstadoQuestBD({
+        tipo: 'error',
+        texto: 'Completa el título, la pregunta y al menos las opciones A y B.'
+      });
       return;
     }
     setGuardandoQuestDocente(true);
+    setAvisoEstadoQuestBD({ tipo: '', texto: '' });
     try {
       const idFinal = idQuestEditando || `quest-doc-${Date.now()}`;
       const ordenFinal = idQuestEditando
@@ -2580,13 +2642,23 @@ export default function App() {
         : questsActivas.reduce((max, q) => Math.max(max, Number(q.orden) || 0), 0) + 1;
       const puntosNum = Math.max(10, Number(formQuest.puntos) || 150);
 
-      const opcionesConstruidas = [
-        { id: 'a', texto: formQuest.opcionA.trim(), correcta: formQuest.idCorrecta === 'a' },
-        { id: 'b', texto: formQuest.opcionB.trim(), correcta: formQuest.idCorrecta === 'b' },
-        { id: 'c', texto: formQuest.opcionC.trim(), correcta: formQuest.idCorrecta === 'c' }
+      const opcionesRawForm = [
+        { id: 'a', texto: formQuest.opcionA.trim() },
+        { id: 'b', texto: formQuest.opcionB.trim() },
+        ...(formQuest.opcionC.trim() ? [{ id: 'c', texto: formQuest.opcionC.trim() }] : []),
+        ...(formQuest.opcionD.trim() ? [{ id: 'd', texto: formQuest.opcionD.trim() }] : [])
       ];
+      const letras = ['a', 'b', 'c', 'd'];
+      const opcionesConstruidas = opcionesRawForm.map((op, i) => ({
+        id: letras[i],
+        texto: op.texto,
+        correcta: op.id === formQuest.idCorrecta
+      }));
+      if (!opcionesConstruidas.some((o) => o.correcta) && opcionesConstruidas[0]) {
+        opcionesConstruidas[0].correcta = true;
+      }
 
-      const contenidoCompleto = {
+      const nuevaQuestObj = {
         id: idFinal,
         orden: ordenFinal,
         nivel: formQuest.nivel.trim() || 'Básico',
@@ -2600,30 +2672,39 @@ export default function App() {
         explicacion: formQuest.explicacion.trim() || `¡Respuesta correcta (+${puntosNum} pts)!`
       };
 
-      const payloadBD = {
-        id: idFinal,
-        orden: ordenFinal,
-        nivel: contenidoCompleto.nivel,
-        titulo: contenidoCompleto.titulo,
-        escenario: contenidoCompleto.escenario,
-        pregunta: contenidoCompleto.pregunta,
-        pista: contenidoCompleto.pista,
-        explicacion: contenidoCompleto.explicacion,
-        puntos: puntosNum,
-        contenido: contenidoCompleto
-      };
+      // Construir lista acumulativa completa (conservando TODAS las quests anteriores + la nueva o editada)
+      const listaQuestsAcumulada = idQuestEditando
+        ? questsActivas.map((q) => (q.id === idQuestEditando ? nuevaQuestObj : q))
+        : [...questsActivas, nuevaQuestObj];
 
-      await fetch(`${SUPABASE_REST_URL}/compaprende_quests?on_conflict=id`, {
+      // Guardar/sincronizar en lote en compaprende_quests para garantizar que ninguna quest previa desaparezca jamás
+      const loteFilasBD = listaQuestsAcumulada.map((qItem, idx) => construirFilaQuestParaBD(qItem, idx + 1));
+
+      const respUpsert = await fetch(`${SUPABASE_REST_URL}/compaprende_quests?on_conflict=id`, {
         method: 'POST',
         headers: obtenerHeadersSupabase('resolution=merge-duplicates,return=representation'),
-        body: JSON.stringify(payloadBD)
+        body: JSON.stringify(loteFilasBD)
       });
 
+      if (!respUpsert.ok) {
+        const detalleErr = await respUpsert.text();
+        throw new Error(detalleErr || 'No se pudo guardar en compaprende_quests.');
+      }
+
+      setQuestsActivas(listaQuestsAcumulada.map((q, idx) => normalizarQuestDesdeBD(q, idx)));
       setMostrarFormQuestDocente(false);
       setIdQuestEditando(null);
+      setAvisoEstadoQuestBD({
+        tipo: 'ok',
+        texto: `✓ Quest guardada en la base de datos (${listaQuestsAcumulada.length} quests activas en total).`
+      });
       await cargarQuestsDesdeSupabase();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error guardando quest del docente:', err);
+      setAvisoEstadoQuestBD({
+        tipo: 'error',
+        texto: `Error al guardar en base de datos: ${err?.message || 'Verifica tu conexión.'}`
+      });
     } finally {
       setGuardandoQuestDocente(false);
     }
@@ -2890,26 +2971,46 @@ export default function App() {
         }))
       };
 
-      const payloadBD = {
-        id: idFinal,
-        orden: ordenFinal,
-        unidad: contenidoEjemplo.unidad,
-        titulo: contenidoEjemplo.titulo,
-        contexto: contenidoEjemplo.contexto,
-        contenido: contenidoEjemplo
-      };
+      // Construir lista acumulativa completa de ejemplos para nunca sobrescribir los existentes
+      const listaEjemplosAcumulada = idEjemploEditando
+        ? ejemplosActivos.map((ex) => (ex.id === idEjemploEditando ? contenidoEjemplo : ex))
+        : [...ejemplosActivos, contenidoEjemplo];
 
-      await fetch(`${SUPABASE_REST_URL}/compaprende_ejemplos?on_conflict=id`, {
+      const loteEjemplosBD = listaEjemplosAcumulada.map((ejItem, idx) => ({
+        id: ejItem.id,
+        orden: Number(ejItem.orden) || idx + 1,
+        unidad: ejItem.unidad,
+        titulo: ejItem.titulo,
+        contexto: ejItem.contexto,
+        puntos: Math.max(10, Number(ejItem.puntos) || 50),
+        nivel: ejItem.nivel || 'Básico',
+        modo_codigo: ejItem.modoCodigo || 'comparador',
+        tipo_pregunta: ejItem.tipoPregunta || 'simple',
+        contenido: ejItem,
+        actualizado_en: new Date().toISOString()
+      }));
+
+      const respEj = await fetch(`${SUPABASE_REST_URL}/compaprende_ejemplos?on_conflict=id`, {
         method: 'POST',
         headers: obtenerHeadersSupabase('resolution=merge-duplicates,return=representation'),
-        body: JSON.stringify(payloadBD)
+        body: JSON.stringify(loteEjemplosBD)
       });
 
+      if (!respEj.ok) {
+        const errTxt = await respEj.text();
+        throw new Error(errTxt || 'No se pudo guardar en compaprende_ejemplos.');
+      }
+
+      setEjemplosActivos(listaEjemplosAcumulada.map((ej, idx) => normalizarEjemploDesdeBD(ej, idx)));
+      if (!idEjemploEditando) {
+        setIndiceEjemplo(listaEjemplosAcumulada.length - 1);
+      }
       setMostrarFormEjemploDocente(false);
       setIdEjemploEditando(null);
       await cargarEjemplosDesdeSupabase();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error guardando ejemplo docente:', err);
+      setAvisoErrorFormEjemplo(`No se pudo guardar en la base de datos: ${err?.message || 'Error de red'}`);
     } finally {
       setGuardandoEjemploDocente(false);
     }
@@ -7696,6 +7797,33 @@ export default function App() {
                     )}
                   </div>
 
+                  {avisoEstadoQuestBD.texto && (
+                    <div
+                      style={{
+                        backgroundColor: avisoEstadoQuestBD.tipo === 'error' ? '#fef2f2' : '#eaf5c8',
+                        color: avisoEstadoQuestBD.tipo === 'error' ? '#991b1b' : '#233511',
+                        border: `1px solid ${avisoEstadoQuestBD.tipo === 'error' ? '#fecaca' : '#c5df85'}`,
+                        borderRadius: '10px',
+                        padding: '10px 14px',
+                        fontSize: '12.5px',
+                        fontWeight: 600,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px'
+                      }}
+                    >
+                      <span>{avisoEstadoQuestBD.texto}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAvisoEstadoQuestBD({ tipo: '', texto: '' })}
+                        style={{ background: 'transparent', border: 'none', fontWeight: 700, cursor: 'pointer', color: 'inherit' }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
                   {/* Formulario Docente para Crear / Editar Quest */}
                   {esDocenteOAdmin && mostrarFormQuestDocente && (
                     <form onSubmit={guardarQuestDocente} className="nexo-card" style={{ padding: '22px 24px', border: '1.5px solid #5146e5' }}>
@@ -7811,18 +7939,19 @@ export default function App() {
 
                       <div style={{ backgroundColor: 'var(--nx-surface-subtle)', padding: '14px', borderRadius: '10px', marginBottom: '12px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#5146e5' }}>Opciones de respuesta (A, B y C)</span>
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#5146e5' }}>Opciones de respuesta (se guardan en compaprende_quests)</span>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 600 }}>Respuesta correcta:</span>
                             <select
                               className="input is-small"
-                              style={{ width: '110px' }}
+                              style={{ width: '118px' }}
                               value={formQuest.idCorrecta}
                               onChange={(e) => setFormQuest({ ...formQuest, idCorrecta: e.target.value })}
                             >
                               <option value="a">Opción A</option>
                               <option value="b">Opción B</option>
-                              <option value="c">Opción C</option>
+                              {formQuest.opcionC.trim() && <option value="c">Opción C</option>}
+                              {formQuest.opcionD.trim() && <option value="d">Opción D</option>}
                             </select>
                           </div>
                         </div>
@@ -7833,7 +7962,7 @@ export default function App() {
                             type="text"
                             value={formQuest.opcionA}
                             onChange={(e) => setFormQuest({ ...formQuest, opcionA: e.target.value })}
-                            placeholder="Texto de la Opción A"
+                            placeholder="Texto de la Opción A (obligatoria)"
                             required
                           />
                           <input
@@ -7841,7 +7970,7 @@ export default function App() {
                             type="text"
                             value={formQuest.opcionB}
                             onChange={(e) => setFormQuest({ ...formQuest, opcionB: e.target.value })}
-                            placeholder="Texto de la Opción B"
+                            placeholder="Texto de la Opción B (obligatoria)"
                             required
                           />
                           <input
@@ -7849,8 +7978,14 @@ export default function App() {
                             type="text"
                             value={formQuest.opcionC}
                             onChange={(e) => setFormQuest({ ...formQuest, opcionC: e.target.value })}
-                            placeholder="Texto de la Opción C"
-                            required
+                            placeholder="Texto de la Opción C (opcional)"
+                          />
+                          <input
+                            className="input is-small"
+                            type="text"
+                            value={formQuest.opcionD}
+                            onChange={(e) => setFormQuest({ ...formQuest, opcionD: e.target.value })}
+                            placeholder="Texto de la Opción D (opcional)"
                           />
                         </div>
                       </div>
