@@ -5652,7 +5652,6 @@ export default function App() {
                           <tr style={{ backgroundColor: '#201b55' }}>
                             <th style={{ color: '#ffffff', padding: '10px 12px', borderRadius: '8px 0 0 0' }}>Posición</th>
                             <th style={{ color: '#ffffff', padding: '10px 12px' }}>Estudiante</th>
-                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Cédula (Protegida)</th>
                             <th style={{ color: '#ffffff', padding: '10px 12px' }}>Racha</th>
                             <th style={{ color: '#ffffff', padding: '10px 12px' }}>Avance</th>
                             <th style={{ color: '#ffffff', padding: '10px 12px', textAlign: 'right', borderRadius: '0 8px 0 0' }}>
@@ -5679,9 +5678,6 @@ export default function App() {
                               </td>
                               <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
                                 {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
-                              </td>
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)', fontFamily: '"JetBrains Mono", monospace', fontSize: '12px' }}>
-                                {est.cedulaMostrar}
                               </td>
                               <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
                                 🔥 {est.racha}d
