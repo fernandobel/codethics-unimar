@@ -68,6 +68,13 @@
         }
 
         html,
+        body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: clip;
+        }
+
+        html,
         body,
         #root {
             margin: 0;
@@ -105,10 +112,25 @@
             filter: brightness(0) saturate(100%) invert(56%) sepia(65%) saturate(2644%) hue-rotate(218deg) brightness(102%) contrast(101%);
         }
 
+        /* Vista de Autenticación (Login / Registro) */
+        .nexo-auth-grid {
+            max-width: 1144px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 32px 20px;
+            flex: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+            gap: 28px;
+            align-items: center;
+        }
+
         /* Estructura del Portal según Figma (Sidebar 224px + Barra Superior 80px + Lienzo #f6f7fb) */
         .nexo-shell {
             display: flex;
             min-height: 100vh;
+            width: 100%;
+            max-width: 100%;
             background-color: var(--nx-bg);
             color: var(--nx-ink);
         }
@@ -126,6 +148,7 @@
             justify-content: space-between;
             padding: 26px 16px 22px;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
             z-index: 60;
         }
 
@@ -133,13 +156,15 @@
             display: none;
         }
 
-        .nexo-mobile-toggle {
+        .nexo-mobile-toggle,
+        .nexo-mobile-close {
             display: none !important;
         }
 
         .nexo-main-area {
             flex: 1;
             min-width: 0;
+            max-width: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -166,6 +191,7 @@
             margin: 0 auto;
             padding: 32px 36px 28px;
             flex: 1;
+            min-width: 0;
         }
 
         .nexo-footer-wrap {
@@ -211,6 +237,8 @@
             border: 1px solid var(--nx-border-card);
             border-radius: 14px;
             color: var(--nx-ink);
+            min-width: 0;
+            max-width: 100%;
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
         }
 
@@ -229,7 +257,7 @@
             border-radius: 20px;
             padding: 24px 32px;
             display: grid;
-            grid-template-columns: minmax(0, 1.35fr) minmax(300px, 408px);
+            grid-template-columns: minmax(0, 1.35fr) minmax(280px, 408px);
             gap: 28px;
             align-items: center;
             overflow: hidden;
@@ -254,12 +282,33 @@
             gap: 24px;
         }
 
+        .nexo-col-span-2 {
+            grid-column: span 2;
+            min-width: 0;
+        }
+
+        .nexo-corrida-edit-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
         .nexo-editor-window {
             background-color: #151332;
             border: 1px solid #4b4478;
             border-radius: 13px;
             overflow: hidden;
+            max-width: 100%;
+            min-width: 0;
             font-family: 'JetBrains Mono', Consolas, monospace;
+        }
+
+        .nexo-editor-window > div:last-child,
+        .nexo-editor-window pre {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            max-width: 100%;
         }
 
         .nexo-editor-topbar {
@@ -271,12 +320,31 @@
             gap: 6px;
         }
 
+        pre,
         .codethics-code-block {
             font-family: 'JetBrains Mono', Consolas, monospace !important;
             background-color: #151332 !important;
             color: #dde0f9 !important;
             border: 1px solid #4b4478;
             border-radius: 12px;
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .table-container {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+            max-width: 100%;
+        }
+
+        .nexo-leaderboard-table {
+            min-width: 480px;
+        }
+
+        .nexo-leaderboard-table th,
+        .nexo-leaderboard-table td {
+            vertical-align: middle;
         }
 
         .codethics-banner-modulo {
@@ -395,9 +463,12 @@
             word-break: break-word !important;
         }
 
-        @media (max-width: 1140px) {
+        /* =========================================================
+           PUNTOS DE QUIEBRE RESPONSIVOS (LAPTOP, TABLET Y MÓVIL)
+           ========================================================= */
+        @media (max-width: 1180px) {
             .nexo-bento-home {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
         }
 
@@ -407,9 +478,12 @@
                 left: 0;
                 top: 0;
                 bottom: 0;
+                width: min(272px, 84vw);
+                height: 100dvh;
                 transform: translateX(-105%);
                 transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-                box-shadow: 0 20px 48px rgba(23, 29, 53, 0.24);
+                box-shadow: 0 20px 48px rgba(23, 29, 53, 0.28);
+                z-index: 120;
             }
             .nexo-sidebar.is-open {
                 transform: translateX(0);
@@ -418,16 +492,18 @@
                 display: block;
                 position: fixed;
                 inset: 0;
-                background: rgba(23, 29, 53, 0.42);
+                background: rgba(23, 29, 53, 0.44);
                 backdrop-filter: blur(2px);
-                z-index: 55;
+                z-index: 115;
             }
-            .nexo-mobile-toggle {
+            .nexo-mobile-toggle,
+            .nexo-mobile-close {
                 display: inline-flex !important;
             }
             .nexo-topbar {
                 padding: 12px 18px;
                 flex-wrap: wrap;
+                gap: 12px;
             }
             .nexo-content-wrap {
                 padding: 22px 18px 24px;
@@ -438,25 +514,158 @@
         }
 
         @media (max-width: 960px) {
+            .nexo-auth-grid {
+                grid-template-columns: minmax(0, 1fr);
+                padding: 24px 16px;
+                gap: 20px;
+            }
             .nexo-hero-community {
-                grid-template-columns: 1fr;
-                padding: 22px 22px;
+                grid-template-columns: minmax(0, 1fr);
+                padding: 22px 20px;
+                gap: 20px;
             }
             .nexo-grid-3 {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 16px;
+            }
+            .nexo-foro-layout {
+                flex-direction: column;
+            }
+            .nexo-foro-sidebar {
+                width: 100% !important;
+                flex-shrink: 1 !important;
+            }
+            .nexo-foro-main {
+                width: 100% !important;
+                min-width: 0 !important;
             }
         }
 
-        @media (max-width: 720px) {
-            .nexo-grid-2,
-            .nexo-grid-3 {
-                grid-template-columns: 1fr;
+        @media (max-width: 768px) {
+            .nexo-topbar {
+                padding: 10px 14px;
+                gap: 10px;
+            }
+            .nexo-topbar-left {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .nexo-topbar-right {
+                margin-left: auto;
+                gap: 8px !important;
+                flex-wrap: nowrap !important;
             }
             .nexo-search-box {
                 order: 3;
+                flex: 1 1 100% !important;
                 width: 100% !important;
                 max-width: 100% !important;
-                flex-basis: 100%;
+            }
+            .nexo-grid-2,
+            .nexo-grid-3 {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 16px;
+            }
+            .nexo-col-span-2 {
+                grid-column: 1 / -1 !important;
+            }
+            .nexo-corrida-edit-row {
+                grid-template-columns: minmax(0, 1fr);
+                background-color: var(--nx-surface);
+                border: 1px solid var(--nx-border);
+                border-radius: 9px;
+                padding: 10px;
+                margin-bottom: 8px;
+            }
+            .nexo-content-wrap {
+                padding: 18px 14px 22px;
+            }
+            .nexo-footer-wrap {
+                padding: 0 14px 20px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .nexo-auth-header {
+                padding: 12px 16px !important;
+            }
+            .nexo-auth-hero,
+            .nexo-auth-card {
+                padding: 20px 18px !important;
+                border-radius: 16px !important;
+            }
+            .nexo-form-row-2,
+            .nexo-avisos-form-grid {
+                grid-template-columns: minmax(0, 1fr) !important;
+            }
+            .nexo-crumb-prefix,
+            .nexo-user-pill-text,
+            .nexo-kbd-hint {
+                display: none !important;
+            }
+            .nexo-user-pill {
+                padding: 0 11px !important;
+            }
+            .nexo-pill-pts {
+                padding: 0 10px !important;
+                font-size: 12px !important;
+                height: 34px !important;
+                gap: 5px !important;
+            }
+            .nexo-pill-streak {
+                padding: 0 9px !important;
+                font-size: 11.5px !important;
+                height: 34px !important;
+            }
+            .nexo-gear-dropdown {
+                position: fixed !important;
+                top: 62px !important;
+                left: 12px !important;
+                right: 12px !important;
+                width: auto !important;
+                max-width: none !important;
+            }
+            .nexo-banner-pad {
+                padding: 18px 16px !important;
+                border-radius: 16px !important;
+            }
+            .nexo-section-pad {
+                padding: 16px 15px !important;
+            }
+            .nexo-hero-community {
+                padding: 18px 16px;
+                border-radius: 16px;
+            }
+            .nexo-opcion-row,
+            .nexo-bloque-row {
+                flex-wrap: wrap;
+            }
+            .nexo-opcion-row .input,
+            .nexo-bloque-row .input {
+                flex: 1 1 100%;
+                min-width: 0;
+                order: 3;
+            }
+            .nexo-foro-input-row .input {
+                flex: 1 1 100% !important;
+                min-width: 0 !important;
+            }
+            .nexo-foro-input-row button {
+                flex: 1 1 auto;
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 460px) {
+            .nexo-user-pill {
+                display: none !important;
+            }
+            .nexo-topbar-right {
+                gap: 6px !important;
+            }
+            .nexo-captcha-row canvas {
+                width: 100% !important;
+                max-width: 200px !important;
             }
         }
     </style>

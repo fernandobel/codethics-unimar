@@ -486,7 +486,7 @@ function CaptchaVerificacionHumana({
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="nexo-captcha-row" style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <canvas
           ref={canvasRef}
           width={200}
@@ -495,10 +495,12 @@ function CaptchaVerificacionHumana({
             borderRadius: '8px',
             border: '1px solid #d9d6ff',
             flexShrink: 0,
+            maxWidth: '100%',
+            height: 'auto',
             userSelect: 'none'
           }}
         />
-        <div style={{ flex: 1, minWidth: '150px' }}>
+        <div style={{ flex: '1 1 160px', minWidth: 0 }}>
           <input
             className="input"
             type="text"
@@ -1722,7 +1724,7 @@ function PanelAdminBaseDatos({
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.8rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '0.8rem' }}>
             {Object.keys(borradorFila)
               .filter((col) => col !== 'created_at' && col !== 'actualizado_en')
               .map((col) => {
@@ -1848,8 +1850,8 @@ function PanelAdminBaseDatos({
           </span>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <table className="nexo-admin-table" style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
             <thead>
               <tr style={{ backgroundColor: '#201b55', color: '#FFFFFF' }}>
                 {columnasVisibles.map((c) => (
@@ -3751,6 +3753,7 @@ export default function App() {
 
         {/* Barra superior de bienvenida estilo Figma */}
         <header
+          className="nexo-auth-header"
           style={{
             backgroundColor: '#ffffff',
             borderBottom: '1px solid #e8eaf2',
@@ -3810,21 +3813,10 @@ export default function App() {
         </header>
 
         {/* Cuerpo dividido: Hero Figma a la izquierda + Tarjeta de Acceso a la derecha */}
-        <main
-          style={{
-            maxWidth: '1144px',
-            width: '100%',
-            margin: '0 auto',
-            padding: '32px 20px',
-            flex: 1,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: '28px',
-            alignItems: 'center'
-          }}
-        >
+        <main className="nexo-auth-grid">
           {/* Columna izquierda inspirada en el Hero del Figma */}
           <div
+            className="nexo-auth-hero"
             style={{
               backgroundColor: '#201b55',
               borderRadius: '20px',
@@ -3833,7 +3825,8 @@ export default function App() {
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: '22px'
+              gap: '22px',
+              minWidth: 0
             }}
           >
             <div>
@@ -3852,7 +3845,7 @@ export default function App() {
               >
                 APRENDER HACIENDO · PROGRAMACIÓN III
               </span>
-              <h1 style={{ fontSize: '32px', fontWeight: 700, lineHeight: 1.2, color: '#ffffff', margin: '0 0 12px 0' }}>
+              <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 700, lineHeight: 1.2, color: '#ffffff', margin: '0 0 12px 0' }}>
                 Menos teoría suelta.
                 <br />
                 Más ideas en acción.
@@ -4107,7 +4100,7 @@ export default function App() {
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div className="nexo-form-row-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
                   <div>
                     <label className="label">Contraseña (SHA-256)</label>
                     <input
@@ -4219,7 +4212,7 @@ export default function App() {
           border: 1px solid #4b4478;
           border-radius: 14px;
           padding: 18px 20px;
-          max-width: 390px;
+          max-width: min(390px, calc(100vw - 24px));
           box-shadow: 0 20px 44px rgba(23, 29, 53, 0.45);
         }
         .driver-popover.compaprende-driver-popover .driver-popover-title {
@@ -4280,7 +4273,7 @@ export default function App() {
         <div>
           {/* Marca e Ingeniería de Sistemas */}
           <div style={{ padding: '0 12px', marginBottom: '34px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
               <span
                 style={{
                   fontSize: '29px',
@@ -4292,6 +4285,27 @@ export default function App() {
               >
                 Codethics
               </span>
+              <button
+                type="button"
+                className="nexo-mobile-close"
+                onClick={() => setMenuLateralMovilAbierto(false)}
+                aria-label="Cerrar navegación"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--nx-border)',
+                  backgroundColor: 'var(--nx-surface-subtle)',
+                  color: 'var(--nx-ink)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ✕
+              </button>
             </div>
             <p
               style={{
@@ -4520,7 +4534,7 @@ export default function App() {
           {/* Barra superior sticky exacta al nodo 2006:293 de Figma */}
           <header className="nexo-topbar">
             {/* Miga de pan izquierda + botón menú móvil */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div className="nexo-topbar-left" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
               <button
                 type="button"
                 className="nexo-mobile-toggle"
@@ -4536,14 +4550,15 @@ export default function App() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontWeight: 700,
+                  flexShrink: 0,
                   cursor: 'pointer'
                 }}
               >
                 ☰
               </button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-                <span style={{ color: 'var(--nx-muted)', fontWeight: 400 }}>Comunidad /</span>
-                <span style={{ color: 'var(--nx-ink)', fontWeight: 600 }}>{migaActual}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', minWidth: 0 }}>
+                <span className="nexo-crumb-prefix" style={{ color: 'var(--nx-muted)', fontWeight: 400, whiteSpace: 'nowrap' }}>Comunidad /</span>
+                <span style={{ color: 'var(--nx-ink)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{migaActual}</span>
               </div>
             </div>
 
@@ -4590,6 +4605,7 @@ export default function App() {
                   }}
                 />
                 <span
+                  className="nexo-kbd-hint"
                   style={{
                     backgroundColor: 'var(--nx-surface)',
                     border: '1px solid var(--nx-border)',
@@ -4672,10 +4688,11 @@ export default function App() {
             </div>
 
             {/* Indicadores derechos: Puntos + Racha + Campana Avisos + Mi Espacio + Rueda de Ajustes */}
-            <div id="tour-header-perfil" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div id="tour-header-perfil" className="nexo-topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               {/* Píldora de puntos exacta al Figma (#f0f5da / #485b22) */}
               <button
                 type="button"
+                className="nexo-pill-pts"
                 onClick={() => cambiarSeccionConTransicion('quests')}
                 title="Ver mis quests y puntos"
                 style={{
@@ -4701,6 +4718,7 @@ export default function App() {
 
               {/* Píldora de Racha Diaria sincronizada con BD */}
               <div
+                className="nexo-pill-streak"
                 title={`Racha activa: ${rachaDiasActual} día(s) seguidos · Récord personal: ${mejorRachaActual}d`}
                 style={{
                   backgroundColor: '#fff4e5',
@@ -4764,6 +4782,7 @@ export default function App() {
               {/* Botón Mi espacio + Rueda de Ajustes desplegable */}
               <div id="tour-btn-engranaje" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <div
+                  className="nexo-user-pill"
                   onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
                   title={`${usuarioActivo.nombre} · ${cedulaLegiblePropia}`}
                   style={{
@@ -4781,7 +4800,7 @@ export default function App() {
                   <span className="nexo-svg-slot">
                     <img src={FIGMA_ICONS.user} alt="" width={20} height={20} />
                   </span>
-                  <div style={{ lineHeight: 1.15 }}>
+                  <div className="nexo-user-pill-text" style={{ lineHeight: 1.15 }}>
                     <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--nx-ink)' }}>
                       {usuarioActivo.nombre.split(' ')[0] || 'Mi espacio'}
                     </div>
@@ -4812,6 +4831,7 @@ export default function App() {
 
                 {menuEngranajeAbierto && (
                   <div
+                    className="nexo-gear-dropdown"
                     style={{
                       position: 'absolute',
                       top: 'calc(100% + 8px)',
@@ -5068,7 +5088,7 @@ export default function App() {
                             marginBottom: avisosInicio.length > 0 ? '14px' : 0
                           }}
                         >
-                          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                          <div className="nexo-avisos-form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px', marginBottom: '10px' }}>
                             <input
                               className="input is-small"
                               type="text"
@@ -5769,7 +5789,7 @@ export default function App() {
                   </div>
 
                   {/* Leaderboard en Tiempo Real sincronizada con Supabase */}
-                  <section id="tour-leaderboard" className="nexo-card" style={{ padding: '22px 24px' }}>
+                  <section id="tour-leaderboard" className="nexo-card nexo-section-pad" style={{ padding: '22px 24px' }}>
                     <div
                       style={{
                         display: 'flex',
@@ -5813,7 +5833,7 @@ export default function App() {
 
                     <div className="table-container" style={{ marginBottom: 0 }}>
                       <table
-                        className="table is-fullwidth"
+                        className="table is-fullwidth nexo-leaderboard-table"
                         style={{ backgroundColor: 'transparent', fontSize: '13px', marginBottom: 0 }}
                       >
                         <thead>
@@ -6012,7 +6032,7 @@ export default function App() {
               {seccionActiva === 'ejemplos' && (
                 <div id="tour-seccion-ejemplos" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div
-                    className="codethics-banner-modulo"
+                    className="codethics-banner-modulo nexo-banner-pad"
                     style={{
                       padding: '22px 26px',
                       color: '#ffffff',
@@ -6133,7 +6153,7 @@ export default function App() {
                   {esDocenteOAdmin && mostrarFormEjemploDocente && (
                     <form
                       onSubmit={guardarEjemploDocente}
-                      className="nexo-card"
+                      className="nexo-card nexo-section-pad"
                       style={{ padding: '24px 26px', border: '1.5px solid #5146e5' }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
@@ -6483,7 +6503,7 @@ export default function App() {
 
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
                             {formEjemplo.opcionesSimples.map((op, idx) => (
-                              <div key={op.id} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              <div key={op.id} className="nexo-opcion-row" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <label
                                   style={{
                                     display: 'inline-flex',
@@ -6676,7 +6696,7 @@ export default function App() {
 
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '10px' }}>
                             {formEjemplo.bloquesOrdenados.map((blq, idx) => (
-                              <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              <div key={idx} className="nexo-bloque-row" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <span
                                   style={{
                                     backgroundColor: '#5146e5',
@@ -6731,7 +6751,7 @@ export default function App() {
                           </div>
 
                           {formEjemplo.bloquesDistractores.map((dist, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                            <div key={idx} className="nexo-bloque-row" style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
                               <span
                                 style={{
                                   backgroundColor: '#fef3c7',
@@ -6816,7 +6836,7 @@ export default function App() {
                             )}
                           </div>
                           {formEjemplo.pasosCorrida.map((paso, idx) => (
-                            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '8px', marginBottom: '6px' }}>
+                            <div key={idx} className="nexo-corrida-edit-row">
                               <input
                                 className="input is-small"
                                 type="text"
@@ -6956,7 +6976,7 @@ export default function App() {
                     const bloquesActualesAprobados = Boolean(bloquesAprobadosPorEjemplo[ejemploActual.id] || yaCompletadoTotal);
 
                     return (
-                      <div className="nexo-card" style={{ position: 'relative', padding: '24px 26px' }}>
+                      <div className="nexo-card nexo-section-pad" style={{ position: 'relative', padding: '24px 26px' }}>
                         <BotonGlosarioSintaxis
                           id="tour-boton-ayuda"
                           texto={[
@@ -7381,6 +7401,10 @@ export default function App() {
                                       fontFamily: '"JetBrains Mono", Consolas, monospace',
                                       fontWeight: 600,
                                       fontSize: '12px',
+                                      whiteSpace: 'pre-wrap',
+                                      overflowWrap: 'anywhere',
+                                      wordBreak: 'break-word',
+                                      maxWidth: '100%',
                                       cursor: yaAgregado ? 'not-allowed' : 'pointer',
                                       opacity: yaAgregado ? 0.65 : 1
                                     }}
@@ -7573,8 +7597,8 @@ export default function App() {
                               </div>
                             </div>
 
-                            <div style={{ overflowX: 'auto' }}>
-                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                              <table className="nexo-corrida-table" style={{ width: '100%', minWidth: '460px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                                 <thead>
                                   <tr style={{ backgroundColor: '#201b55', color: '#ffffff' }}>
                                     <th style={{ padding: '8px 10px', textAlign: 'left', color: '#ffffff' }}>Paso</th>
@@ -7617,7 +7641,7 @@ export default function App() {
               {seccionActiva === 'quests' && (
                 <div id="tour-seccion-quests" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div
-                    className="codethics-banner-modulo"
+                    className="codethics-banner-modulo nexo-banner-pad"
                     style={{
                       padding: '22px 26px',
                       color: '#ffffff',
@@ -7700,7 +7724,7 @@ export default function App() {
                       </div>
 
                       <div className="nexo-grid-3" style={{ gap: '12px', marginBottom: '10px' }}>
-                        <div style={{ gridColumn: 'span 2' }}>
+                        <div className="nexo-col-span-2">
                           <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Título de la Quest</label>
                           <input
                             className="input is-small"
@@ -7870,7 +7894,7 @@ export default function App() {
                       const elegidaBorrador = seleccionBorradorQuests[q.id] || null;
 
                       return (
-                        <div key={q.id} className="nexo-card" style={{ position: 'relative', padding: '22px' }}>
+                        <div key={q.id} className="nexo-card nexo-section-pad" style={{ position: 'relative', padding: '22px' }}>
                           <BotonGlosarioSintaxis
                             texto={[q.nivel, q.titulo, q.codigoInspeccion, q.pregunta].join(' ')}
                           />
@@ -8160,7 +8184,7 @@ export default function App() {
               {seccionActiva === 'foro' && (
                 <div id="tour-seccion-foro" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   <div
-                    className="codethics-banner-modulo"
+                    className="codethics-banner-modulo nexo-banner-pad"
                     style={{
                       padding: '20px 24px',
                       color: '#ffffff',
@@ -8222,9 +8246,9 @@ export default function App() {
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', gap: '18px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div className="nexo-foro-layout" style={{ display: 'flex', gap: '18px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
                     {sidebarForoAbierta && (
-                      <aside className="nexo-card" style={{ width: '300px', flexShrink: 0, padding: '16px' }}>
+                      <aside className="nexo-card nexo-foro-sidebar" style={{ width: '300px', flexShrink: 0, padding: '16px' }}>
                         <p style={{ fontSize: '11px', fontWeight: 700, color: 'var(--nx-muted)', letterSpacing: '0.4px', margin: '0 0 10px 0' }}>
                           TEMÁTICAS DE DISCUSIÓN
                         </p>
@@ -8381,7 +8405,7 @@ export default function App() {
                     )}
 
                     {/* Sala de conversación */}
-                    <div className="nexo-card" style={{ flex: 1, minWidth: '290px', padding: '20px' }}>
+                    <div className="nexo-card nexo-foro-main nexo-section-pad" style={{ flex: 1, minWidth: '280px', padding: '20px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
                         {(mensajesForo[tematicaForoActiva] || []).length === 0 && (
                           <div
@@ -8497,7 +8521,7 @@ export default function App() {
                             </div>
 
                             {idComentarioAdministrando === msg.id && (
-                              <div style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
+                              <div style={{ marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                 <input
                                   className="input is-small"
                                   type="text"
@@ -8534,7 +8558,7 @@ export default function App() {
                                   placeholder="Escribe tu respuesta..."
                                   style={{ marginBottom: '6px' }}
                                 />
-                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                                   <button
                                     type="button"
                                     onClick={() => setMostrarCodigoRespuesta(!mostrarCodigoRespuesta)}
@@ -8623,14 +8647,14 @@ export default function App() {
                         }}
                         style={{ borderTop: '1px solid var(--nx-divider)', paddingTop: '14px' }}
                       >
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <div className="nexo-foro-input-row" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                           <input
                             className="input"
                             type="text"
                             value={textoChatInferior}
                             onChange={(e) => setTextoChatInferior(e.target.value)}
                             placeholder="Comparte una duda o aporte con tu comunidad..."
-                            style={{ flex: 1, minWidth: '210px', height: '40px', fontSize: '13px' }}
+                            style={{ flex: '1 1 200px', minWidth: 0, height: '40px', fontSize: '13px' }}
                           />
                           <button
                             type="button"
@@ -8719,7 +8743,7 @@ export default function App() {
               color: 'var(--nx-muted)'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
               <strong style={{ fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>Codethics</strong>
               <span>Conocimiento que conecta · UNIMAR</span>
             </div>
