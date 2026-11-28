@@ -2044,19 +2044,6 @@ export default function App() {
   const [infoTransicionActiva, setInfoTransicionActiva] = useState<any>(null);
   const timerTransicionRef = useRef<any>(null);
 
-  // Inspector Estático Dart y Checklist Pre-entrega en Inicio
-  const [codigoAuditor, setCodigoAuditor] = useState(
-    `class _MiVistaState extends State<MiVista> {\n  final ctrl = TextEditingController();\n  @override\n  Widget build(BuildContext context) {\n    final dato = mapa['nombre']!;\n    setState(() {});\n    return Text(dato);\n  }\n}`
-  );
-  const [hallazgosAuditor, setHallazgosAuditor] = useState<any[]>([]);
-  const [checksEticos, setChecksEticos] = useState<Record<string, boolean>>({
-    c1: true,
-    c2: false,
-    c3: false,
-    c4: false,
-    c5: false
-  });
-
   // Ejemplos gestionados por el Docente (sincronizados con compaprende_ejemplos)
   const [ejemplosActivos, setEjemplosActivos] = useState<any[]>(EJEMPLOS_BASE_DOCENTE);
   const [indiceEjemplo, setIndiceEjemplo] = useState(0);
@@ -3511,42 +3498,6 @@ export default function App() {
     setTimeout(() => driverInstance.drive(0), 120);
   };
 
-  // Inspector estático Dart en Inicio
-  const ejecutarAuditoriaFlutter = () => {
-    const lista: any[] = [];
-    if (/[\w\]\)']\s*!(?!=)/.test(codigoAuditor)) {
-      lista.push({
-        regla: 'Uso riesgoso del operador nulo forzado (!)',
-        detalle: 'Si el valor llega null en ejecución, Flutter lanzará una excepción. Reemplázalo por tipos anulables y ??.'
-      });
-    }
-    if (/Widget\s+build[\s\S]*setState\s*\(/.test(codigoAuditor)) {
-      lista.push({
-        regla: 'Llamada a setState() dentro de build()',
-        detalle: 'Invocar setState() dentro de build() provoca un ciclo infinito de reconstrucción. Usa initState().'
-      });
-    }
-    if (codigoAuditor.includes('TextEditingController') && !codigoAuditor.includes('dispose(')) {
-      lista.push({
-        regla: 'TextEditingController sin dispose()',
-        detalle: 'Debes sobrescribir @override void dispose() para liberar la memoria del controlador.'
-      });
-    }
-    if (codigoAuditor.includes('rawQuery') && codigoAuditor.includes('$')) {
-      lista.push({
-        regla: 'Consulta SQL concatenada en sqflite',
-        detalle: 'Evita interpolar variables con $ en rawQuery. Usa db.query() con "?" y whereArgs.'
-      });
-    }
-    if (lista.length === 0) {
-      lista.push({
-        regla: 'Sin vulnerabilidades detectadas',
-        detalle: 'El fragmento cumple con las buenas prácticas de Null Safety, ciclo de vida y SQL parametrizado.'
-      });
-    }
-    setHallazgosAuditor(lista);
-  };
-
   // Foro Chat
   const publicarMensajeForo = async (texto: string, codigo: string, limpiarCampos: () => void) => {
     if (!texto.trim()) return;
@@ -4297,7 +4248,6 @@ export default function App() {
   }
 
   const ejemploActual = ejemplosActivos[indiceEjemplo] || ejemplosActivos[0] || EJEMPLOS_BASE_DOCENTE[0];
-  const totalChecksMarcados = Object.values(checksEticos).filter(Boolean).length;
   const migaActual = TRANSICIONES_APARTADOS_JSON[seccionActiva]?.miga || 'Inicio';
   const cedulaLegiblePropia = descifrarCedulaUsuario(usuarioActivo.cedula);
 
@@ -4561,7 +4511,7 @@ export default function App() {
               <span className="nexo-svg-slot">
                 <img src={FIGMA_ICONS.book} alt="" width={20} height={20} />
               </span>
-              <span>Ranking y auditor</span>
+              <span>Ranking estudiantil</span>
             </button>
 
             <button
@@ -5979,148 +5929,6 @@ export default function App() {
                           ))}
                         </tbody>
                       </table>
-                    </div>
-                  </section>
-
-                  {/* Inspector Estático Dart + Checklist Pre-entrega */}
-                  <section id="tour-auditor-checklist" className="nexo-grid-2">
-                    <div className="nexo-card" style={{ padding: '20px 22px' }}>
-                      <span
-                        style={{
-                          backgroundColor: '#f0eeff',
-                          color: '#5146e5',
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          padding: '4px 10px',
-                          borderRadius: '999px'
-                        }}
-                      >
-                        HERRAMIENTA LOCAL DE CÓDIGO
-                      </span>
-                      <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '8px 0 4px 0' }}>
-                        Inspector Estático de Código Flutter / Dart
-                      </h3>
-                      <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: '0 0 10px 0' }}>
-                        Verifica al instante si tu fragmento usa el operador (!), llama a setState en build(), olvida dispose() o concatena SQL.
-                      </p>
-                      <textarea
-                        rows={5}
-                        value={codigoAuditor}
-                        onChange={(e) => setCodigoAuditor(e.target.value)}
-                        className="codethics-code-block"
-                        style={{ width: '100%', fontSize: '12px', padding: '10px 12px', marginBottom: '10px' }}
-                      />
-                      <button
-                        type="button"
-                        onClick={ejecutarAuditoriaFlutter}
-                        style={{
-                          backgroundColor: '#5146e5',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '8px',
-                          padding: '8px 14px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Inspeccionar código Dart
-                      </button>
-
-                      {hallazgosAuditor.length > 0 && (
-                        <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          {hallazgosAuditor.map((h, i) => (
-                            <div
-                              key={i}
-                              style={{
-                                backgroundColor: 'var(--nx-surface-subtle)',
-                                borderLeft: '3px solid #5146e5',
-                                padding: '8px 12px',
-                                borderRadius: '8px'
-                              }}
-                            >
-                              <p style={{ fontWeight: 600, fontSize: '12.5px', margin: '0 0 2px 0', color: 'var(--nx-ink)' }}>
-                                {h.regla}
-                              </p>
-                              <p style={{ fontSize: '11.5px', margin: 0, color: 'var(--nx-muted)' }}>{h.detalle}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="nexo-card" style={{ padding: '20px 22px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                        <span
-                          style={{
-                            backgroundColor: '#eaf5c8',
-                            color: '#465f23',
-                            fontSize: '10px',
-                            fontWeight: 600,
-                            padding: '4px 10px',
-                            borderRadius: '999px'
-                          }}
-                        >
-                          CONTROL PRE-ENTREGA
-                        </span>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--nx-ink)' }}>
-                          {totalChecksMarcados} / 5 ({Math.round((totalChecksMarcados / 5) * 100)}%)
-                        </span>
-                      </div>
-                      <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 10px 0' }}>
-                        Lista de verificación antes de entregar
-                      </h3>
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '7px',
-                          backgroundColor: '#eeeffa',
-                          borderRadius: '4px',
-                          overflow: 'hidden',
-                          marginBottom: '12px'
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${(totalChecksMarcados / 5) * 100}%`,
-                            height: '100%',
-                            backgroundColor: totalChecksMarcados === 5 ? '#465f23' : '#5146e5'
-                          }}
-                        />
-                      </div>
-
-                      {[
-                        { k: 'c1', t: 'Comprendo y puedo explicar cada StatefulWidget y método de mi entrega.' },
-                        { k: 'c2', t: 'Usé tipos anulables y el operador ?? en lugar del operador forzado (!).' },
-                        { k: 'c3', t: 'Liberé todos los TextEditingController dentro del método dispose().' },
-                        { k: 'c4', t: 'Verifiqué if (!mounted) return; después de las operaciones con await.' },
-                        { k: 'c5', t: 'Usé consultas parametrizadas con "?" y whereArgs en la base de datos.' }
-                      ].map((item) => (
-                        <label
-                          key={item.k}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            padding: '8px 10px',
-                            marginBottom: '6px',
-                            backgroundColor: 'var(--nx-surface-subtle)',
-                            border: checksEticos[item.k] ? '1px solid #5146e5' : '1px solid var(--nx-divider)',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            fontSize: '12.5px',
-                            color: 'var(--nx-ink)',
-                            fontWeight: 500
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checksEticos[item.k]}
-                            onChange={() => setChecksEticos({ ...checksEticos, [item.k]: !checksEticos[item.k] })}
-                          />
-                          <span>{item.t}</span>
-                        </label>
-                      ))}
                     </div>
                   </section>
                 </div>
