@@ -2189,24 +2189,14 @@ export default function App() {
   }, [modoNoche]);
 
   useEffect(() => {
-    const manejarAtajoCmdK = (ev: KeyboardEvent) => {
-      if ((ev.metaKey || ev.ctrlKey) && String(ev.key || '').toLowerCase() === 'k') {
-        ev.preventDefault();
-        if (inputBusquedaGlobalRef.current) {
-          inputBusquedaGlobalRef.current.focus();
-          setFocoBusquedaGlobal(true);
-        }
-      } else if (ev.key === 'Escape') {
-        setFocoBusquedaGlobal(false);
+    const manejarTeclaEscape = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
         setMenuLateralMovilAbierto(false);
         setMenuNotificacionesAbierto(false);
         setMenuEngranajeAbierto(false);
       }
     };
     const cerrarClickAfuera = (ev: MouseEvent) => {
-      if (contBusquedaGlobalRef.current && !contBusquedaGlobalRef.current.contains(ev.target as Node)) {
-        setFocoBusquedaGlobal(false);
-      }
       if (contNotificacionesRef.current && !contNotificacionesRef.current.contains(ev.target as Node)) {
         setMenuNotificacionesAbierto(false);
       }
@@ -2214,10 +2204,10 @@ export default function App() {
         setMenuEngranajeAbierto(false);
       }
     };
-    window.addEventListener('keydown', manejarAtajoCmdK);
+    window.addEventListener('keydown', manejarTeclaEscape);
     document.addEventListener('mousedown', cerrarClickAfuera);
     return () => {
-      window.removeEventListener('keydown', manejarAtajoCmdK);
+      window.removeEventListener('keydown', manejarTeclaEscape);
       document.removeEventListener('mousedown', cerrarClickAfuera);
     };
   }, []);
@@ -4595,131 +4585,6 @@ export default function App() {
                 <span className="nexo-crumb-prefix" style={{ color: 'var(--nx-muted)', fontWeight: 400, whiteSpace: 'nowrap' }}>Comunidad /</span>
                 <span style={{ color: 'var(--nx-ink)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{migaActual}</span>
               </div>
-            </div>
-
-            {/* Buscador central "Busca temas, ejemplos o preguntas…" con atajo ⌘K */}
-            <div
-              ref={contBusquedaGlobalRef}
-              className="nexo-search-box"
-              style={{ position: 'relative', flex: 1, maxWidth: '470px' }}
-            >
-              <div
-                style={{
-                  backgroundColor: 'var(--nx-bg)',
-                  border: focoBusquedaGlobal ? '1px solid var(--nx-accent)' : '1px solid transparent',
-                  borderRadius: '10px',
-                  height: '44px',
-                  padding: '0 10px 0 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px'
-                }}
-              >
-                <span className="nexo-svg-slot">
-                  <img src={FIGMA_ICONS.search} alt="" width={20} height={20} />
-                </span>
-                <input
-                  ref={inputBusquedaGlobalRef}
-                  type="text"
-                  value={busquedaGlobalTop}
-                  onFocus={() => setFocoBusquedaGlobal(true)}
-                  onChange={(e) => {
-                    setBusquedaGlobalTop(e.target.value);
-                    setFocoBusquedaGlobal(true);
-                  }}
-                  placeholder="Busca temas, ejemplos o preguntas…"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    border: 'none',
-                    outline: 'none',
-                    backgroundColor: 'transparent',
-                    color: 'var(--nx-ink)',
-                    fontSize: '13px',
-                    fontFamily: 'inherit'
-                  }}
-                />
-                <span
-                  className="nexo-kbd-hint"
-                  style={{
-                    backgroundColor: 'var(--nx-surface)',
-                    border: '1px solid var(--nx-border)',
-                    borderRadius: '5px',
-                    padding: '2px 7px',
-                    fontSize: '11px',
-                    fontWeight: 500,
-                    color: 'var(--nx-muted)',
-                    flexShrink: 0
-                  }}
-                >
-                  ⌘ K
-                </span>
-              </div>
-
-              {focoBusquedaGlobal && terminoBusqueda.length >= 2 && (
-                <div
-                  className="nexo-card"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 8px)',
-                    left: 0,
-                    right: 0,
-                    padding: '8px',
-                    boxShadow: '0 16px 36px rgba(23, 29, 53, 0.14)',
-                    zIndex: 90
-                  }}
-                >
-                  {resultadosBusquedaRapida.length === 0 ? (
-                    <p style={{ margin: 0, padding: '10px', fontSize: '12.5px', color: 'var(--nx-muted)' }}>
-                      No se encontraron resultados para «{busquedaGlobalTop}».
-                    </p>
-                  ) : (
-                    resultadosBusquedaRapida.map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => {
-                          r.accion();
-                          setBusquedaGlobalTop('');
-                          setFocoBusquedaGlobal(false);
-                        }}
-                        style={{
-                          width: '100%',
-                          textAlign: 'left',
-                          padding: '9px 10px',
-                          border: 'none',
-                          borderRadius: '8px',
-                          backgroundColor: 'transparent',
-                          color: 'var(--nx-ink)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: '10px'
-                        }}
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '13px', fontWeight: 600 }}>{r.titulo}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--nx-muted)' }}>{r.sub}</div>
-                        </div>
-                        <span
-                          style={{
-                            backgroundColor: '#f0eeff',
-                            color: '#5146e5',
-                            fontSize: '10px',
-                            fontWeight: 600,
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                            flexShrink: 0
-                          }}
-                        >
-                          {r.tipo}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
             </div>
 
             {/* Indicadores derechos: Puntos + Racha + Campana Avisos + Mi Espacio + Rueda de Ajustes */}
