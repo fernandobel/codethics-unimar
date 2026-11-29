@@ -4303,33 +4303,6 @@ export default function App() {
               </div>
             </div>
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                backgroundColor: '#f0eeff',
-                color: '#5146e5',
-                padding: '6px 12px',
-                borderRadius: '999px',
-                fontSize: '11.5px',
-                fontWeight: 600
-              }}
-            >
-              🔒 Contraseñas y cédulas cifradas (SHA-256)
-            </span>
-            <span
-              style={{
-                backgroundColor: '#f0f5da',
-                color: '#485b22',
-                padding: '6px 12px',
-                borderRadius: '999px',
-                fontSize: '11.5px',
-                fontWeight: 600
-              }}
-            >
-              🛡️ Registro protegido con CAPTCHA
-            </span>
-          </div>
         </header>
 
         {/* Cuerpo dividido: Hero Figma a la izquierda + Tarjeta de Acceso a la derecha */}
