@@ -934,8 +934,12 @@ const QUESTS_BASE_DOCENTE = [
     codigoInspeccion: `Column(
   children: [
     const Text('Programación III'),
-    Container(height: 16), // Regla de estilo: sized_box_for_whitespace
-    ElevatedButton(onPressed: () {}, child: const Text('Continuar')),
+    // Regla: sized_box_for_whitespace
+    Container(height: 16),
+    ElevatedButton(
+      onPressed: () {},
+      child: const Text('Continuar'),
+    ),
   ],
 )`,
     pista: 'Existe un widget ligero con constructor const diseñado específicamente para cajas de espacio fijo.',
@@ -946,7 +950,7 @@ const QUESTS_BASE_DOCENTE = [
       { id: 'c', texto: 'ListView(children: [Container(height: 16)])', correcta: false }
     ],
     explicacion:
-      '¡Correcto (+150 pts)! const SizedBox(height: 16) es más ligero e inmutable que un Container vacío.'
+      'const SizedBox(height: 16) es más ligero e inmutable que un Container vacío.'
   },
   {
     id: 'quest-doc-02',
@@ -967,7 +971,7 @@ const QUESTS_BASE_DOCENTE = [
       { id: 'c', texto: 'Eliminar el widget Form padre para que valide automático.', correcta: false }
     ],
     explicacion:
-      '¡Excelente (+150 pts)! _formKey.currentState?.validate() ejecuta todos los validadores y retorna true solo si todos aprueban.'
+      '_formKey.currentState?.validate() ejecuta todos los validadores y retorna true solo si todos aprueban.'
   },
   {
     id: 'quest-doc-03',
@@ -983,11 +987,11 @@ const QUESTS_BASE_DOCENTE = [
     pregunta: '¿Qué estructura es la adecuada para renderizar esta lista en Flutter?',
     opciones: [
       { id: 'a', texto: 'Repetir 120 widgets Row estáticos dentro de un Stack.', correcta: false },
-      { id: 'b', texto: ' envolver el Column en un widget Icon.', correcta: false },
+      { id: 'b', texto: 'Envolver el Column en un widget Icon.', correcta: false },
       { id: 'c', texto: 'Usar ListView.builder con itemCount e itemBuilder.', correcta: true }
     ],
     explicacion:
-      '¡Muy bien (+150 pts)! ListView.builder recicla los elementos conforme el usuario hace scroll y evita desbordamientos.'
+      'ListView.builder recicla los elementos conforme el usuario hace scroll y evita desbordamientos.'
   },
   {
     id: 'quest-doc-04',
@@ -1019,7 +1023,7 @@ const QUESTS_BASE_DOCENTE = [
       }
     ],
     explicacion:
-      '¡Correcto (+150 pts)! Usar "?" junto con whereArgs separa la instrucción SQL de los datos ingresados por el usuario.'
+      'Usar "?" junto con whereArgs separa la instrucción SQL de los datos ingresados por el usuario.'
   }
 ];
 
@@ -1272,6 +1276,16 @@ function normalizarEjemploDesdeBD(fila: any, idx = 0) {
   };
 }
 
+function limpiarExplicacionNeutralQuest(textoRaw: any): string {
+  return String(textoRaw || '')
+    .trim()
+    .replace(
+      /^(?:✓\s*)?¡?(?:Correcto|Excelente|Muy bien|Exacto|Verificado|Respuesta correcta)(?:\s*\(\+\d+\s*(?:pts|PTS)?\))?!?\s*[.:-]?\s*/i,
+      ''
+    )
+    .trim();
+}
+
 function normalizarQuestDesdeBD(fila: any, idx = 0) {
   const c = fila && typeof fila.contenido === 'object' && fila.contenido !== null ? fila.contenido : {};
   const opcionesRaw = Array.isArray(fila?.opciones) && fila.opciones.length >= 2
@@ -1292,6 +1306,7 @@ function normalizarQuestDesdeBD(fila: any, idx = 0) {
   if (!opcionesLimpias.some((o: any) => o.correcta) && opcionesLimpias[0]) {
     opcionesLimpias[0].correcta = true;
   }
+  const expLimpia = limpiarExplicacionNeutralQuest(fila?.explicacion || c.explicacion || '');
   return {
     id: String(fila?.id || c.id || `quest-${idx + 1}`),
     orden: Number(fila?.orden ?? c.orden ?? idx + 1),
@@ -1303,7 +1318,7 @@ function normalizarQuestDesdeBD(fila: any, idx = 0) {
     pista: String(fila?.pista || c.pista || ''),
     pregunta: String(fila?.pregunta || c.pregunta || ''),
     opciones: opcionesLimpias,
-    explicacion: String(fila?.explicacion || c.explicacion || 'Respuesta verificada por el docente.')
+    explicacion: expLimpia || 'Revisa la opción marcada en verde para verificar la solución.'
   };
 }
 
@@ -2644,7 +2659,9 @@ export default function App() {
         pista: formQuest.pista.trim() || 'Analiza con cuidado el ciclo de vida y las propiedades del widget.',
         pregunta: formQuest.pregunta.trim(),
         opciones: opcionesConstruidas,
-        explicacion: formQuest.explicacion.trim() || `¡Respuesta correcta (+${puntosNum} pts)!`
+        explicacion:
+          limpiarExplicacionNeutralQuest(formQuest.explicacion) ||
+          'Revisa la opción marcada en verde para verificar la solución correcta.'
       };
 
       // Construir lista acumulativa completa (conservando TODAS las quests anteriores + la nueva o editada)
@@ -7791,7 +7808,14 @@ export default function App() {
                             {q.codigoInspeccion && (
                               <pre
                                 className="codethics-code-block"
-                                style={{ padding: '10px 12px', fontSize: '12px', overflowX: 'auto', marginBottom: '10px' }}
+                                style={{
+                                  padding: '10px 12px',
+                                  fontSize: '12px',
+                                  whiteSpace: 'pre-wrap',
+                                  overflowWrap: 'anywhere',
+                                  wordBreak: 'break-word',
+                                  marginBottom: '10px'
+                                }}
                               >
                                 {q.codigoInspeccion}
                               </pre>
@@ -7944,21 +7968,28 @@ export default function App() {
                               </button>
                             </div>
                           ) : (
-                            opElegida && (
-                              <div
-                                style={{
-                                  marginTop: '10px',
-                                  padding: '10px 12px',
-                                  borderRadius: '8px',
-                                  backgroundColor: opElegida.correcta ? '#eaf5c8' : '#fef3c7',
-                                  color: opElegida.correcta ? '#233511' : '#92400e',
-                                  fontSize: '12px',
-                                  fontWeight: 600
-                                }}
-                              >
-                                {opElegida.correcta ? `✓ ${q.explicacion}` : `Respuesta incorrecta. ${q.explicacion}`}
-                              </div>
-                            )
+                            opElegida && (() => {
+                              const expNeutral = limpiarExplicacionNeutralQuest(q.explicacion);
+                              const ptsQuest = Number(q.puntos) || 150;
+                              return (
+                                <div
+                                  style={{
+                                    marginTop: '10px',
+                                    padding: '10px 12px',
+                                    borderRadius: '8px',
+                                    backgroundColor: opElegida.correcta ? '#eaf5c8' : '#fef3c7',
+                                    color: opElegida.correcta ? '#233511' : '#92400e',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    lineHeight: 1.45
+                                  }}
+                                >
+                                  {opElegida.correcta
+                                    ? `✓ ¡Correcto (+${ptsQuest} pts)!${expNeutral ? ` ${expNeutral}` : ''}`
+                                    : `Respuesta incorrecta.${expNeutral ? ` ${expNeutral}` : ''}`}
+                                </div>
+                              );
+                            })()
                           )}
                         </div>
                       );
