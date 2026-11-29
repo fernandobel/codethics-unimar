@@ -27,10 +27,7 @@ const FIGMA_ICONS = {
 // CONFIGURACIÓN REST V1 DE SUPABASE (SIN APIS DE IA EXTERNAS)
 // ============================================================================
 const SUPABASE_REST_URL = 'https://sqdsjmhyajuvllgpsucr.supabase.co/rest/v1';
-const SUPABASE_AUTH_URL = 'https://sqdsjmhyajuvllgpsucr.supabase.co/auth/v1';
 const SUPABASE_ANON_KEY = 'sb_publishable_JRDU0JxNoRIwmUGwpIXVVw_90sbCh2v';
-const CORREO_VERIFICACION_ADMIN_2FA = 'fernandobeltran1011@gmail.com';
-const STORAGE_DESAFIO_ADMIN_2FA = 'codethics_desafio_admin_2fa_v1';
 
 const obtenerHeadersSupabase = (prefer = 'return=representation') => ({
   apikey: SUPABASE_ANON_KEY,
@@ -188,166 +185,6 @@ function compararTiempoConstante(a: string, b: string): boolean {
     diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
   return diff === 0;
-}
-
-// ============================================================================
-// SEGURIDAD 2FA DE ADMINISTRADOR (ENVÍO Y VERIFICACIÓN REAL A fernandobeltran1011@gmail.com)
-// ============================================================================
-function generarSelloSesionAdmin2FA(correoAdmin: string, tsVerificacion: number, authUid: string): string {
-  const base = `codethics_admin_2fa_seal_v1|${String(correoAdmin || '').trim().toLowerCase()}|${tsVerificacion}|${authUid}|${CORREO_VERIFICACION_ADMIN_2FA}`;
-  return sha256Hex(base);
-}
-
-function tieneSesionAdmin2FAVigente(usuario: any): boolean {
-  if (!usuario) return false;
-  const rol = String(usuario.rol || 'usuario').toLowerCase();
-  if (rol !== 'admin') return true;
-  const ts = Number(usuario.verificado_2fa_ts || 0);
-  const uid = String(usuario.verificado_2fa_uid || '').trim();
-  const sello = String(usuario.sello_2fa || '').trim();
-  if (!ts || !uid || !sello) return false;
-  // Vigencia máxima de 8 horas por sesión verificada en 2 pasos
-  if (Date.now() - ts > 8 * 3600 * 1000) return false;
-  const esperado = generarSelloSesionAdmin2FA(usuario.correo || '', ts, uid);
-  return compararTiempoConstante(sello, esperado);
-}
-
-async function solicitarCodigo2FAAdmin(): Promise<{ enviado: boolean; avisoRateLimit: boolean; mensaje: string }> {
-  const redirectUrl =
-    typeof window !== 'undefined' && /^https?:/i.test(window.location.origin)
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://codethics-unimar.vercel.app/';
-
-  const resp = await fetch(`${SUPABASE_AUTH_URL}/otp?redirect_to=${encodeURIComponent(redirectUrl)}`, {
-    method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      email: CORREO_VERIFICACION_ADMIN_2FA,
-      create_user: true,
-      options: {
-        emailRedirectTo: redirectUrl
-      }
-    })
-  });
-
-  if (resp.ok) {
-    return {
-      enviado: true,
-      avisoRateLimit: false,
-      mensaje: `Se envió un código / enlace de verificación en 2 pasos al correo autorizado ${CORREO_VERIFICACION_ADMIN_2FA}.`
-    };
-  }
-
-  let textoErr = '';
-  try {
-    textoErr = await resp.text();
-  } catch {}
-
-  if (resp.status === 429 || /rate_limit|security purposes|60 seconds|over_email_send/i.test(textoErr)) {
-    return {
-      enviado: true,
-      avisoRateLimit: true,
-      mensaje: `Ya se envió un código recientemente a ${CORREO_VERIFICACION_ADMIN_2FA}. Revisa tu bandeja de entrada (o Spam) e ingresa el código recibido, o espera 60 segundos para reenviar.`
-    };
-  }
-
-  throw new Error(
-    `No fue posible contactar el servidor de verificación por correo (${resp.status}). Se requiere conexión a internet para validar cuentas Admin.`
-  );
-}
-
-async function verificarCodigoOEnlace2FAAdmin(
-  entradaUsuario: string
-): Promise<{ valido: boolean; authUid: string; errorMsg?: string }> {
-  const limpio = String(entradaUsuario || '').trim();
-  if (!limpio) {
-    return { valido: false, authUid: '', errorMsg: 'Ingresa el código de 6 dígitos (o pega el enlace de confirmación recibido en el correo).' };
-  }
-
-  const headersAuth = {
-    apikey: SUPABASE_ANON_KEY,
-    'Content-Type': 'application/json'
-  };
-
-  // Caso A: Si pegó el enlace de confirmación completo enviado por Supabase Auth ({{ .ConfirmationURL }})
-  if (/token(_hash)?=/i.test(limpio) || /^https?:\/\//i.test(limpio)) {
-    try {
-      const urlParse = new URL(limpio.startsWith('http') ? limpio : `https://dummy.local/?${limpio}`);
-      const hashParams = new URLSearchParams((urlParse.hash || '').replace(/^#/, ''));
-      const accessTokenDirecto = hashParams.get('access_token') || urlParse.searchParams.get('access_token');
-      if (accessTokenDirecto) {
-        const respUser = await fetch(`${SUPABASE_AUTH_URL}/user`, {
-          method: 'GET',
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${accessTokenDirecto}`
-          }
-        });
-        if (respUser.ok) {
-          const userObj = await respUser.json();
-          if (String(userObj?.email || '').toLowerCase() === CORREO_VERIFICACION_ADMIN_2FA && userObj?.id) {
-            return { valido: true, authUid: String(userObj.id) };
-          }
-        }
-      }
-
-      const tokenExtraido = urlParse.searchParams.get('token_hash') || urlParse.searchParams.get('token') || '';
-      const tipoExtraido = urlParse.searchParams.get('type') || 'email';
-      if (tokenExtraido) {
-        const tiposProbar = Array.from(new Set([tipoExtraido, 'signup', 'magiclink', 'email']));
-        for (const tp of tiposProbar) {
-          const rVer = await fetch(`${SUPABASE_AUTH_URL}/verify`, {
-            method: 'POST',
-            headers: headersAuth,
-            body: JSON.stringify({ token_hash: tokenExtraido, type: tp })
-          });
-          if (rVer.ok) {
-            const dataVer = await rVer.json();
-            const emailVer = String(dataVer?.user?.email || '').toLowerCase();
-            if (emailVer === CORREO_VERIFICACION_ADMIN_2FA && dataVer?.user?.id) {
-              return { valido: true, authUid: String(dataVer.user.id) };
-            }
-          }
-        }
-      }
-    } catch {}
-    return {
-      valido: false,
-      authUid: '',
-      errorMsg: 'El enlace de verificación pegado ya expiró o no es válido. Solicita un nuevo código.'
-    };
-  }
-
-  // Caso B: Código numérico OTP de 6 a 8 dígitos ({{ .Token }})
-  const codigoCompacto = limpio.replace(/\s+/g, '');
-  const tiposOtp = ['email', 'magiclink', 'signup'];
-  for (const tipo of tiposOtp) {
-    const respVer = await fetch(`${SUPABASE_AUTH_URL}/verify`, {
-      method: 'POST',
-      headers: headersAuth,
-      body: JSON.stringify({
-        email: CORREO_VERIFICACION_ADMIN_2FA,
-        token: codigoCompacto,
-        type: tipo
-      })
-    });
-    if (respVer.ok) {
-      const data = await respVer.json();
-      const emailConfirmado = String(data?.user?.email || '').toLowerCase();
-      if (emailConfirmado === CORREO_VERIFICACION_ADMIN_2FA && data?.user?.id) {
-        return { valido: true, authUid: String(data.user.id) };
-      }
-    }
-  }
-
-  return {
-    valido: false,
-    authUid: '',
-    errorMsg: 'Código de verificación inválido o expirado. Verifica los dígitos enviados a fernandobeltran1011@gmail.com.'
-  };
 }
 
 const extraerDigitosCedula = (valor: any): string => String(valor || '').replace(/\D/g, '');
@@ -1610,8 +1447,6 @@ function PanelAdminBaseDatos({
   const [idConfirmarBorrado, setIdConfirmarBorrado] = useState<any>(null);
   const [guardandoCambioBD, setGuardandoCambioBD] = useState(false);
   const [mostrarCedulasDescifradas, setMostrarCedulasDescifradas] = useState(false);
-  const [requiere2FAPromocionAdmin, setRequiere2FAPromocionAdmin] = useState(false);
-  const [codigo2FAPromocionAdmin, setCodigo2FAPromocionAdmin] = useState('');
 
   const cargarTablaActual = async (metaTabla = tablaSeleccionada) => {
     setCargandoTabla(true);
@@ -1674,28 +1509,6 @@ function PanelAdminBaseDatos({
 
       // Garantizar que contraseñas y cédulas se guarden siempre cifradas en la BD
       if (tablaSeleccionada.nombre === 'compaprende_usuarios') {
-        const filaPrevia = filasBD.find((f) => String(f[tablaSeleccionada.pk]) === String(pkOriginalEdicion));
-        const eraAdminAntes = modoEditor === 'editar' && String(filaPrevia?.rol || '').toLowerCase() === 'admin';
-        const intentaAsignarAdmin = String(payload.rol || '').toLowerCase() === 'admin';
-
-        if (intentaAsignarAdmin && !eraAdminAntes) {
-          if (!requiere2FAPromocionAdmin) {
-            const envio = await solicitarCodigo2FAAdmin();
-            setRequiere2FAPromocionAdmin(true);
-            setCodigo2FAPromocionAdmin('');
-            setAvisoAdmin({
-              tipo: 'ok',
-              texto: `🛡️ Seguridad 2FA: ${envio.mensaje} Ingresa el código abajo para autorizar el rol de Administrador.`
-            });
-            setGuardandoCambioBD(false);
-            return;
-          }
-          const verifPromocion = await verificarCodigoOEnlace2FAAdmin(codigo2FAPromocionAdmin);
-          if (!verifPromocion.valido) {
-            throw new Error(verifPromocion.errorMsg || 'Código 2FA incorrecto para asignar rol de Administrador.');
-          }
-        }
-
         if (payload.cedula) payload.cedula = cifrarCedulaUsuario(String(payload.cedula));
         if (payload.clave) payload.clave = cifrarClaveUsuario(String(payload.clave));
       }
@@ -1723,8 +1536,6 @@ function PanelAdminBaseDatos({
       }
 
       setModoEditor(null);
-      setRequiere2FAPromocionAdmin(false);
-      setCodigo2FAPromocionAdmin('');
       await cargarTablaActual(tablaSeleccionada);
       if (onSincronizarGlobal) onSincronizarGlobal();
     } catch (err: any) {
@@ -2008,30 +1819,6 @@ function PanelAdminBaseDatos({
               })}
           </div>
 
-          {requiere2FAPromocionAdmin && (
-            <div
-              style={{
-                marginTop: '0.9rem',
-                padding: '0.85rem 1rem',
-                backgroundColor: '#f0eeff',
-                border: '1.5px solid #5146e5',
-                borderRadius: '10px'
-              }}
-            >
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#201b55', marginBottom: '0.35rem' }}>
-                🛡️ Ingresa el código de verificación enviado a {CORREO_VERIFICACION_ADMIN_2FA} para otorgar rol Admin:
-              </label>
-              <input
-                type="text"
-                className="input"
-                value={codigo2FAPromocionAdmin}
-                onChange={(e) => setCodigo2FAPromocionAdmin(e.target.value)}
-                placeholder="Código de 6 dígitos o enlace de verificación recibido..."
-                required
-              />
-            </div>
-          )}
-
           <div style={{ marginTop: '1rem' }}>
             <button
               type="submit"
@@ -2216,13 +2003,7 @@ export default function App() {
   const [usuarioActivo, setUsuarioActivo] = useState<any>(() => {
     try {
       const sesion = localStorage.getItem('sesion_compaprende_p3');
-      if (!sesion) return null;
-      const parsed = JSON.parse(sesion);
-      if (!tieneSesionAdmin2FAVigente(parsed)) {
-        localStorage.removeItem('sesion_compaprende_p3');
-        return null;
-      }
-      return parsed;
+      return sesion ? JSON.parse(sesion) : null;
     } catch {
       return null;
     }
@@ -2234,9 +2015,8 @@ export default function App() {
 
   const [cargandoAuth, setCargandoAuth] = useState(false);
 
-  // Estado de Acceso (Login / Registro + CAPTCHA Anti-Bots + Verificación 2FA de Admin)
+  // Estado de Acceso (Login / Registro + CAPTCHA Anti-Bots)
   const [vistaAcceso, setVistaAcceso] = useState<'login' | 'registro'>('login');
-  const [rolRegistroSeleccionado, setRolRegistroSeleccionado] = useState<'usuario' | 'admin'>('usuario');
   const [nombre, setNombre] = useState('');
   const [cedula, setCedula] = useState('');
   const [correo, setCorreo] = useState('');
@@ -2246,26 +2026,6 @@ export default function App() {
   const [semillaCaptcha, setSemillaCaptcha] = useState(1);
   const tiempoAperturaRegistroRef = useRef<number>(Date.now());
   const [alertaAcceso, setAlertaAcceso] = useState({ tipo: '', texto: '' });
-
-  // Estado del Desafío de Validación en 2 Pasos (2FA) exclusivo para cuentas Admin
-  const [desafioAdmin2FA, setDesafioAdmin2FA] = useState<any>(() => {
-    try {
-      const raw = sessionStorage.getItem(STORAGE_DESAFIO_ADMIN_2FA);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || Date.now() - Number(parsed.creadoEn || 0) > 15 * 60 * 1000) {
-        sessionStorage.removeItem(STORAGE_DESAFIO_ADMIN_2FA);
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
-  });
-  const [codigoEntrada2FA, setCodigoEntrada2FA] = useState('');
-  const [verificando2FA, setVerificando2FA] = useState(false);
-  const [reenviando2FA, setReenviando2FA] = useState(false);
-  const [segundosCooldown2FA, setSegundosCooldown2FA] = useState(0);
 
   // Navegación lateral, búsqueda global (⌘K), ajustes y tour
   const [seccionActiva, setSeccionActiva] = useState('principal');
@@ -2429,25 +2189,8 @@ export default function App() {
   const timerEasterEggRef = useRef<any>(null);
 
   const rolUsuarioActual = String(usuarioActivo?.rol || 'usuario').toLowerCase();
-  const sesionAdminVerificada2FA = tieneSesionAdmin2FAVigente(usuarioActivo);
-  const esAdmin = rolUsuarioActual === 'admin' && sesionAdminVerificada2FA;
-  const esDocenteOAdmin = rolUsuarioActual === 'docente' || esAdmin;
-
-  useEffect(() => {
-    if (segundosCooldown2FA <= 0) return undefined;
-    const t = setTimeout(() => setSegundosCooldown2FA((s) => Math.max(0, s - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [segundosCooldown2FA]);
-
-  useEffect(() => {
-    try {
-      if (desafioAdmin2FA) {
-        sessionStorage.setItem(STORAGE_DESAFIO_ADMIN_2FA, JSON.stringify(desafioAdmin2FA));
-      } else {
-        sessionStorage.removeItem(STORAGE_DESAFIO_ADMIN_2FA);
-      }
-    } catch {}
-  }, [desafioAdmin2FA]);
+  const esDocenteOAdmin = rolUsuarioActual === 'docente' || rolUsuarioActual === 'admin';
+  const esAdmin = rolUsuarioActual === 'admin';
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -2710,29 +2453,16 @@ export default function App() {
         if (!usuarioVerificado) {
           localStorage.removeItem('sesion_compaprende_p3');
           setUsuarioActivo(null);
-        } else if (String(usuarioVerificado.rol || '').toLowerCase() === 'admin' && !tieneSesionAdmin2FAVigente(usuarioActivo)) {
-          // Si la cuenta es Admin pero no posee sello 2FA vigente, revocar acceso inmediato hasta validar en 2 pasos
-          localStorage.removeItem('sesion_compaprende_p3');
-          setUsuarioActivo(null);
         } else {
           const conRacha = await sincronizarRachaUsuarioEnBD(usuarioVerificado);
-          const usuarioHidratado =
-            String(conRacha.rol || '').toLowerCase() === 'admin'
-              ? {
-                  ...conRacha,
-                  verificado_2fa_ts: usuarioActivo.verificado_2fa_ts,
-                  verificado_2fa_uid: usuarioActivo.verificado_2fa_uid,
-                  sello_2fa: usuarioActivo.sello_2fa
-                }
-              : conRacha;
-          const qGuardadas = usuarioHidratado.quests_resueltas && typeof usuarioHidratado.quests_resueltas === 'object' ? usuarioHidratado.quests_resueltas : {};
-          const ejGuardados = usuarioHidratado.ejemplos_resueltos && typeof usuarioHidratado.ejemplos_resueltos === 'object' ? usuarioHidratado.ejemplos_resueltos : {};
+          const qGuardadas = conRacha.quests_resueltas && typeof conRacha.quests_resueltas === 'object' ? conRacha.quests_resueltas : {};
+          const ejGuardados = conRacha.ejemplos_resueltos && typeof conRacha.ejemplos_resueltos === 'object' ? conRacha.ejemplos_resueltos : {};
           const ptsEj = calcularPuntosEjemplosMap(ejGuardados);
-          const ptsQ = Math.max(0, (Number(usuarioHidratado.puntos) || 0) - ptsEj);
+          const ptsQ = Math.max(0, (Number(conRacha.puntos) || 0) - ptsEj);
           setRespuestasQuests(qGuardadas);
           setEjemplosResueltosIds(ejGuardados);
           setPuntosHistoricosQuests(ptsQ);
-          setUsuarioActivo(usuarioHidratado);
+          setUsuarioActivo(conRacha);
         }
       }
     };
@@ -3502,41 +3232,21 @@ export default function App() {
       const claveCifrada = cifrarClaveUsuario(clave);
       const hoyRegistro = obtenerFechaCaracasYYYYMMDD(0);
 
-      const esSolicitudAdmin = rolRegistroSeleccionado === 'admin';
       const payloadNuevoUsuario = {
         nombre: nombreLimpio,
         cedula: cedulaCifrada,
         correo: correoLimpio,
         clave: claveCifrada,
-        rol: esSolicitudAdmin ? 'admin' : 'usuario',
-        materia: esSolicitudAdmin ? 'Administración General · Codethics' : 'Programación III (Flutter y BD Básica)',
+        rol: 'usuario',
+        materia: 'Programación III (Flutter y BD Básica)',
         puntos: 0,
         racha_dias: 1,
         mejor_racha: 1,
         ultima_fecha_racha: hoyRegistro,
-        aportes: esSolicitudAdmin ? 'Administrador Verificado 2FA' : '0 Quests + 0 Ejemplos',
+        aportes: '0 Quests + 0 Ejemplos',
         quests_resueltas: {},
         ejemplos_resueltos: {}
       };
-
-      // Si intenta registrarse como Administrador, NO crear aún en BD: exigir validación en 2 pasos enviada a fernandobeltran1011@gmail.com
-      if (esSolicitudAdmin) {
-        const envio = await solicitarCodigo2FAAdmin();
-        setDesafioAdmin2FA({
-          origen: 'registro',
-          payloadNuevoAdmin: payloadNuevoUsuario,
-          correoMostrar: correoLimpio,
-          creadoEn: Date.now()
-        });
-        setCodigoEntrada2FA('');
-        setSegundosCooldown2FA(60);
-        setAlertaAcceso({
-          tipo: 'exito',
-          texto: `🛡️ Paso 2 de 2: ${envio.mensaje}`
-        });
-        setCargandoAuth(false);
-        return;
-      }
 
       const respInsert = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios`, {
         method: 'POST',
@@ -3633,26 +3343,6 @@ export default function App() {
         } catch {}
       }
 
-      // Si la cuenta es de rol 'admin', exigir obligatoriamente Verificación en 2 Pasos enviada a fernandobeltran1011@gmail.com
-      if (String(usuarioDB.rol || '').toLowerCase() === 'admin') {
-        const envio = await solicitarCodigo2FAAdmin();
-        setDesafioAdmin2FA({
-          origen: 'login',
-          usuarioDB,
-          correoMostrar: usuarioDB.correo,
-          creadoEn: Date.now()
-        });
-        setCodigoEntrada2FA('');
-        setClave('');
-        setSegundosCooldown2FA(60);
-        setAlertaAcceso({
-          tipo: 'exito',
-          texto: `🛡️ Verificación en 2 pasos requerida: ${envio.mensaje}`
-        });
-        setCargandoAuth(false);
-        return;
-      }
-
       const usuarioConRacha = await sincronizarRachaUsuarioEnBD(usuarioDB);
       const qGuardadas = usuarioConRacha.quests_resueltas && typeof usuarioConRacha.quests_resueltas === 'object' ? usuarioConRacha.quests_resueltas : {};
       const ejGuardados = usuarioConRacha.ejemplos_resueltos && typeof usuarioConRacha.ejemplos_resueltos === 'object' ? usuarioConRacha.ejemplos_resueltos : {};
@@ -3673,169 +3363,11 @@ export default function App() {
         cargarAvisosDesdeSupabase(),
         cargarTematicasDesdeSupabase()
       ]);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error en login:', err);
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: err?.message || 'No fue posible iniciar sesión. Verifica tu conexión.'
-      });
+      setAlertaAcceso({ tipo: 'error', texto: 'No fue posible iniciar sesión. Verifica tu conexión.' });
     } finally {
       setCargandoAuth(false);
-    }
-  };
-
-  const completarAccesoAdminVerificado = async (authUidVerificado: string, datosDesafio = desafioAdmin2FA) => {
-    if (!datosDesafio) return;
-    const tsAhora = Date.now();
-
-    if (datosDesafio.origen === 'registro' && datosDesafio.payloadNuevoAdmin) {
-      const payloadAdmin = datosDesafio.payloadNuevoAdmin;
-      const respIns = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios`, {
-        method: 'POST',
-        headers: obtenerHeadersSupabase('return=representation'),
-        body: JSON.stringify(payloadAdmin)
-      });
-      if (!respIns.ok) {
-        const errDetalle = await respIns.text();
-        throw new Error(errDetalle || 'No se pudo registrar la cuenta de Administrador en la base de datos.');
-      }
-      const filasIns = await respIns.json();
-      const filaCreada = Array.isArray(filasIns) && filasIns[0] ? filasIns[0] : { id: Date.now(), ...payloadAdmin };
-      const sello = generarSelloSesionAdmin2FA(filaCreada.correo, tsAhora, authUidVerificado);
-      const adminConSello = {
-        ...filaCreada,
-        verificado_2fa_ts: tsAhora,
-        verificado_2fa_uid: authUidVerificado,
-        sello_2fa: sello
-      };
-      setUsuarios((prev) => [...prev, filaCreada]);
-      setDesafioAdmin2FA(null);
-      setCodigoEntrada2FA('');
-      setNombre('');
-      setCedula('');
-      setClave('');
-      setConfirmarClave('');
-      setRolRegistroSeleccionado('usuario');
-      setRespuestasQuests({});
-      setEjemplosResueltosIds({});
-      setPuntosHistoricosQuests(0);
-      setUsuarioActivo(adminConSello);
-      await Promise.all([
-        cargarUsuariosDesdeSupabase(),
-        cargarQuestsDesdeSupabase(),
-        cargarEjemplosDesdeSupabase(),
-        cargarForoDesdeSupabase(adminConSello.correo),
-        cargarAvisosDesdeSupabase(),
-        cargarTematicasDesdeSupabase()
-      ]);
-      return;
-    }
-
-    if (datosDesafio.origen === 'login' && datosDesafio.usuarioDB) {
-      const usuarioConRacha = await sincronizarRachaUsuarioEnBD(datosDesafio.usuarioDB);
-      const sello = generarSelloSesionAdmin2FA(usuarioConRacha.correo, tsAhora, authUidVerificado);
-      const adminAutenticado = {
-        ...usuarioConRacha,
-        verificado_2fa_ts: tsAhora,
-        verificado_2fa_uid: authUidVerificado,
-        sello_2fa: sello
-      };
-      const qGuardadas =
-        adminAutenticado.quests_resueltas && typeof adminAutenticado.quests_resueltas === 'object'
-          ? adminAutenticado.quests_resueltas
-          : {};
-      const ejGuardados =
-        adminAutenticado.ejemplos_resueltos && typeof adminAutenticado.ejemplos_resueltos === 'object'
-          ? adminAutenticado.ejemplos_resueltos
-          : {};
-      const ptsEj = calcularPuntosEjemplosMap(ejGuardados);
-      const ptsQ = Math.max(0, (Number(adminAutenticado.puntos) || 0) - ptsEj);
-
-      setDesafioAdmin2FA(null);
-      setCodigoEntrada2FA('');
-      setRespuestasQuests(qGuardadas);
-      setEjemplosResueltosIds(ejGuardados);
-      setPuntosHistoricosQuests(ptsQ);
-      setUsuarioActivo(adminAutenticado);
-      await Promise.all([
-        cargarUsuariosDesdeSupabase(),
-        cargarQuestsDesdeSupabase(),
-        cargarEjemplosDesdeSupabase(),
-        cargarForoDesdeSupabase(adminAutenticado.correo),
-        cargarAvisosDesdeSupabase(),
-        cargarTematicasDesdeSupabase()
-      ]);
-    }
-  };
-
-  // Si el propietario hizo clic directo en el enlace del correo enviado a fernandobeltran1011@gmail.com y volvió con #access_token o ?token_hash
-  useEffect(() => {
-    if (typeof window === 'undefined' || !desafioAdmin2FA) return;
-    const hashActual = window.location.hash || '';
-    const searchActual = window.location.search || '';
-    if (!hashActual.includes('access_token=') && !searchActual.includes('token_hash=') && !searchActual.includes('token=')) {
-      return;
-    }
-    const urlCompleta = window.location.href;
-    (async () => {
-      setVerificando2FA(true);
-      try {
-        const resVer = await verificarCodigoOEnlace2FAAdmin(urlCompleta);
-        if (resVer.valido && resVer.authUid) {
-          window.history.replaceState({}, document.title, window.location.pathname);
-          await completarAccesoAdminVerificado(resVer.authUid, desafioAdmin2FA);
-        }
-      } catch (err) {
-        console.error('Error procesando retorno automático 2FA:', err);
-      } finally {
-        setVerificando2FA(false);
-      }
-    })();
-  }, []);
-
-  const confirmarDesafio2FAAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!desafioAdmin2FA) return;
-    setAlertaAcceso({ tipo: '', texto: '' });
-    setVerificando2FA(true);
-    try {
-      const resultado = await verificarCodigoOEnlace2FAAdmin(codigoEntrada2FA);
-      if (!resultado.valido || !resultado.authUid) {
-        setAlertaAcceso({
-          tipo: 'error',
-          texto: resultado.errorMsg || 'El código ingresado no es válido o expiró.'
-        });
-        return;
-      }
-      await completarAccesoAdminVerificado(resultado.authUid, desafioAdmin2FA);
-    } catch (err: any) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: err?.message || 'Error al completar la validación en 2 pasos.'
-      });
-    } finally {
-      setVerificando2FA(false);
-    }
-  };
-
-  const reenviarCodigoDesafio2FAAdmin = async () => {
-    if (segundosCooldown2FA > 0 || reenviando2FA) return;
-    setReenviando2FA(true);
-    setAlertaAcceso({ tipo: '', texto: '' });
-    try {
-      const envio = await solicitarCodigo2FAAdmin();
-      setSegundosCooldown2FA(60);
-      setAlertaAcceso({
-        tipo: 'exito',
-        texto: envio.mensaje
-      });
-    } catch (err: any) {
-      setAlertaAcceso({
-        tipo: 'error',
-        texto: err?.message || 'No fue posible reenviar el código.'
-      });
-    } finally {
-      setReenviando2FA(false);
     }
   };
 
@@ -4431,7 +3963,6 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setDesafioAdmin2FA(null);
                   setVistaAcceso('login');
                   setAlertaAcceso({ tipo: '', texto: '' });
                 }}
@@ -4452,7 +3983,6 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setDesafioAdmin2FA(null);
                   setVistaAcceso('registro');
                   setAlertaAcceso({ tipo: '', texto: '' });
                   tiempoAperturaRegistroRef.current = Date.now();
@@ -4491,135 +4021,7 @@ export default function App() {
               </div>
             )}
 
-            {desafioAdmin2FA ? (
-              <form onSubmit={confirmarDesafio2FAAdmin}>
-                <div
-                  style={{
-                    backgroundColor: '#f6f5ff',
-                    border: '1.5px solid #5146e5',
-                    borderRadius: '14px',
-                    padding: '16px',
-                    marginBottom: '16px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <span
-                      style={{
-                        backgroundColor: '#201b55',
-                        color: '#caef76',
-                        fontSize: '10.5px',
-                        fontWeight: 700,
-                        padding: '3px 9px',
-                        borderRadius: '999px'
-                      }}
-                    >
-                      PASO 2 DE 2 · SEGURIDAD ADMINISTRADOR
-                    </span>
-                  </div>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#171d35', margin: '0 0 6px 0' }}>
-                    Validación obligatoria en 2 pasos
-                  </h3>
-                  <p style={{ fontSize: '12.5px', color: '#4b5268', lineHeight: 1.5, margin: 0 }}>
-                    Para proteger los datos cifrados de los estudiantes, enviamos un código de verificación al correo titular autorizado:{' '}
-                    <strong style={{ color: '#5146e5' }}>{CORREO_VERIFICACION_ADMIN_2FA}</strong>
-                    {desafioAdmin2FA.origen === 'registro'
-                      ? ` (para autorizar el registro Admin de ${desafioAdmin2FA.correoMostrar}).`
-                      : ` (para autorizar la sesión de ${desafioAdmin2FA.correoMostrar}).`}
-                  </p>
-                </div>
-
-                <div className="field" style={{ marginBottom: '14px' }}>
-                  <label className="label">
-                    Código de 6 dígitos (o pega el enlace de confirmación recibido en {CORREO_VERIFICACION_ADMIN_2FA})
-                  </label>
-                  <input
-                    className="input"
-                    type="text"
-                    value={codigoEntrada2FA}
-                    onChange={(e) => setCodigoEntrada2FA(e.target.value)}
-                    placeholder="Ej. 482910 (o pega el enlace del correo)"
-                    autoFocus
-                    required
-                    style={{
-                      fontFamily: '"JetBrains Mono", Consolas, monospace',
-                      fontWeight: 700,
-                      fontSize: '14px'
-                    }}
-                  />
-                  <p className="help" style={{ color: '#6a7187', marginTop: '5px' }}>
-                    Revisa la bandeja de entrada o la carpeta de Spam de <strong>{CORREO_VERIFICACION_ADMIN_2FA}</strong>.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={verificando2FA || !codigoEntrada2FA.trim()}
-                  style={{
-                    width: '100%',
-                    height: '44px',
-                    backgroundColor: verificando2FA || !codigoEntrada2FA.trim() ? '#a5a8be' : '#5146e5',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '10px',
-                    fontWeight: 600,
-                    fontSize: '13.5px',
-                    cursor: verificando2FA || !codigoEntrada2FA.trim() ? 'not-allowed' : 'pointer',
-                    marginBottom: '10px'
-                  }}
-                >
-                  {verificando2FA
-                    ? 'Verificando código en Supabase Auth...'
-                    : desafioAdmin2FA.origen === 'registro'
-                    ? 'Confirmar código y crear cuenta Admin →'
-                    : 'Confirmar código y entrar como Admin →'}
-                </button>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    disabled={segundosCooldown2FA > 0 || reenviando2FA}
-                    onClick={reenviarCodigoDesafio2FAAdmin}
-                    style={{
-                      background: '#f0eeff',
-                      color: segundosCooldown2FA > 0 ? '#6a7187' : '#5146e5',
-                      border: 'none',
-                      borderRadius: '8px',
-                      padding: '7px 12px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: segundosCooldown2FA > 0 ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    {reenviando2FA
-                      ? 'Reenviando...'
-                      : segundosCooldown2FA > 0
-                      ? `Reenviar código (${segundosCooldown2FA}s)`
-                      : '↻ Reenviar código al correo'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDesafioAdmin2FA(null);
-                      setCodigoEntrada2FA('');
-                      setAlertaAcceso({ tipo: '', texto: '' });
-                    }}
-                    style={{
-                      background: 'transparent',
-                      color: '#6a7187',
-                      border: '1px solid #e7e9f2',
-                      borderRadius: '8px',
-                      padding: '7px 12px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Cancelar y volver
-                  </button>
-                </div>
-              </form>
-            ) : vistaAcceso === 'login' ? (
+            {vistaAcceso === 'login' ? (
               <form onSubmit={manejarLogin}>
                 <div className="field">
                   <label className="label">Correo electrónico</label>
@@ -4669,49 +4071,6 @@ export default function App() {
               </form>
             ) : (
               <form onSubmit={manejarRegistro}>
-                <div className="field" style={{ marginBottom: '12px' }}>
-                  <label className="label">Tipo de cuenta a registrar</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setRolRegistroSeleccionado('usuario')}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: rolRegistroSeleccionado === 'usuario' ? '2px solid #5146e5' : '1px solid #e7e9f2',
-                        backgroundColor: rolRegistroSeleccionado === 'usuario' ? '#f0eeff' : '#f6f7fb',
-                        color: rolRegistroSeleccionado === 'usuario' ? '#5146e5' : '#6a7187',
-                        fontWeight: 600,
-                        fontSize: '12px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      🎓 Estudiante
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRolRegistroSeleccionado('admin')}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: rolRegistroSeleccionado === 'admin' ? '2px solid #201b55' : '1px solid #e7e9f2',
-                        backgroundColor: rolRegistroSeleccionado === 'admin' ? '#201b55' : '#f6f7fb',
-                        color: rolRegistroSeleccionado === 'admin' ? '#caef76' : '#6a7187',
-                        fontWeight: 600,
-                        fontSize: '12px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      🛡️ Administrador (2FA)
-                    </button>
-                  </div>
-                  {rolRegistroSeleccionado === 'admin' && (
-                    <p className="help" style={{ color: '#5146e5', fontWeight: 600, marginTop: '5px' }}>
-                      🔒 Se enviará un código de verificación a <strong>{CORREO_VERIFICACION_ADMIN_2FA}</strong> antes de activar el rol Admin.
-                    </p>
-                  )}
-                </div>
-
                 <div className="field">
                   <label className="label">Nombre y apellido</label>
                   <input
@@ -4819,13 +4178,9 @@ export default function App() {
                   }}
                 >
                   {cargandoAuth
-                    ? rolRegistroSeleccionado === 'admin'
-                      ? 'Enviando código 2FA...'
-                      : 'Cifrando y registrando...'
+                    ? 'Cifrando y registrando...'
                     : !captchaValido
                     ? 'Resuelve el CAPTCHA para registrarte'
-                    : rolRegistroSeleccionado === 'admin'
-                    ? 'Enviar código 2FA y registrar Admin →'
                     : 'Completar registro de estudiante'}
                 </button>
               </form>
