@@ -2014,15 +2014,18 @@ export default function App() {
   const tiempoAperturaRegistroRef = useRef<number>(Date.now());
   const [alertaAcceso, setAlertaAcceso] = useState({ tipo: '', texto: '' });
 
-  // Navegación lateral, búsqueda global (⌘K), ajustes y tour
+  // Navegación lateral, búsqueda global (⌘K), notificaciones, ajustes y tour
   const [seccionActiva, setSeccionActiva] = useState('principal');
   const [modoNoche, setModoNoche] = useState(false);
+  const [menuNotificacionesAbierto, setMenuNotificacionesAbierto] = useState(false);
   const [menuEngranajeAbierto, setMenuEngranajeAbierto] = useState(false);
   const [menuLateralMovilAbierto, setMenuLateralMovilAbierto] = useState(false);
   const [busquedaGlobalTop, setBusquedaGlobalTop] = useState('');
   const [focoBusquedaGlobal, setFocoBusquedaGlobal] = useState(false);
   const inputBusquedaGlobalRef = useRef<HTMLInputElement | null>(null);
   const contBusquedaGlobalRef = useRef<HTMLDivElement | null>(null);
+  const contNotificacionesRef = useRef<HTMLDivElement | null>(null);
+  const contEngranajeRef = useRef<HTMLDivElement | null>(null);
   const driverTourRef = useRef<any>(null);
 
   // Transiciones coreografiadas por JSON
@@ -2196,12 +2199,19 @@ export default function App() {
       } else if (ev.key === 'Escape') {
         setFocoBusquedaGlobal(false);
         setMenuLateralMovilAbierto(false);
+        setMenuNotificacionesAbierto(false);
         setMenuEngranajeAbierto(false);
       }
     };
     const cerrarClickAfuera = (ev: MouseEvent) => {
       if (contBusquedaGlobalRef.current && !contBusquedaGlobalRef.current.contains(ev.target as Node)) {
         setFocoBusquedaGlobal(false);
+      }
+      if (contNotificacionesRef.current && !contNotificacionesRef.current.contains(ev.target as Node)) {
+        setMenuNotificacionesAbierto(false);
+      }
+      if (contEngranajeRef.current && !contEngranajeRef.current.contains(ev.target as Node)) {
+        setMenuEngranajeAbierto(false);
       }
     };
     window.addEventListener('keydown', manejarAtajoCmdK);
@@ -2214,6 +2224,7 @@ export default function App() {
 
   const cambiarSeccionConTransicion = (nuevaSeccion: string) => {
     setMenuLateralMovilAbierto(false);
+    setMenuNotificacionesAbierto(false);
     setFocoBusquedaGlobal(false);
     if (nuevaSeccion === seccionActiva) return;
     const cfgOrigen = TRANSICIONES_APARTADOS_JSON[seccionActiva] || TRANSICIONES_APARTADOS_JSON.principal;
@@ -4246,6 +4257,16 @@ export default function App() {
           background: transparent !important;
           border: none !important;
         }
+        @media (max-width: 600px) {
+          .nexo-notif-dropdown {
+            position: fixed !important;
+            top: 62px !important;
+            left: 12px !important;
+            right: 12px !important;
+            width: auto !important;
+            max-width: none !important;
+          }
+        }
       `}</style>
 
       {/* Fondo semitransparente móvil cuando el menú lateral se despliega */}
@@ -4260,20 +4281,55 @@ export default function App() {
           ==================================================================== */}
       <aside className={`nexo-sidebar ${menuLateralMovilAbierto ? 'is-open' : ''}`}>
         <div>
-          {/* Marca e Ingeniería de Sistemas */}
+          {/* Marca e Ingeniería de Sistemas con Logo Codethics */}
           <div style={{ padding: '0 12px', marginBottom: '34px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span
-                style={{
-                  fontSize: '29px',
-                  fontWeight: 800,
-                  color: 'var(--nx-ink)',
-                  letterSpacing: '-0.8px',
-                  lineHeight: 1.15
-                }}
+              <div
+                onClick={() => cambiarSeccionConTransicion('principal')}
+                style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', minWidth: 0 }}
               >
-                Codethics
-              </span>
+                <img
+                  src="/favicon-codethics.png"
+                  alt="Codethics"
+                  width={36}
+                  height={36}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '9px',
+                    objectFit: 'contain',
+                    backgroundColor: '#ffffff',
+                    padding: '2px',
+                    flexShrink: 0
+                  }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: '23px',
+                      fontWeight: 800,
+                      color: 'var(--nx-ink)',
+                      letterSpacing: '-0.6px',
+                      lineHeight: 1.1
+                    }}
+                  >
+                    Codethics
+                  </span>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: '8.8px',
+                      fontWeight: 600,
+                      color: 'var(--nx-muted)',
+                      letterSpacing: '0.5px',
+                      marginTop: '3px'
+                    }}
+                  >
+                    INGENIERÍA DE SISTEMAS
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
                 className="nexo-mobile-close"
@@ -4290,23 +4346,13 @@ export default function App() {
                   justifyContent: 'center',
                   fontSize: '14px',
                   fontWeight: 700,
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
               >
                 ✕
               </button>
             </div>
-            <p
-              style={{
-                fontSize: '9px',
-                fontWeight: 600,
-                color: 'var(--nx-muted)',
-                letterSpacing: '0.55px',
-                margin: '4px 0 0 1px'
-              }}
-            >
-              INGENIERÍA DE SISTEMAS
-            </p>
           </div>
 
           {/* Bloque TU COMUNIDAD */}
@@ -4726,53 +4772,237 @@ export default function App() {
                 <span>🔥 {rachaDiasActual}d</span>
               </div>
 
-              {/* Campana de Avisos del Docente */}
-              <button
-                type="button"
-                title={avisosInicio.length > 0 ? `${avisosInicio.length} aviso(s) del docente` : 'Avisos de la cátedra'}
-                onClick={() => {
-                  cambiarSeccionConTransicion('principal');
-                  if (esDocenteOAdmin && avisosInicio.length === 0) setMostrarFormAviso(true);
-                  setTimeout(() => {
-                    document.getElementById('cartelera-avisos-docente')?.scrollIntoView({ behavior: 'smooth' });
-                  }, 100);
-                }}
-                style={{
-                  position: 'relative',
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  backgroundColor: 'transparent',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer'
-                }}
-              >
-                <span className="nexo-svg-slot">
-                  <img src={FIGMA_ICONS.bell} alt="" width={20} height={20} />
-                </span>
-                {avisosInicio.length > 0 && (
-                  <span
+              {/* Campana de Notificaciones desplegable */}
+              <div ref={contNotificacionesRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  title="Notificaciones"
+                  aria-label="Notificaciones"
+                  onClick={() => {
+                    setMenuEngranajeAbierto(false);
+                    setMenuNotificacionesAbierto((prev) => !prev);
+                  }}
+                  style={{
+                    position: 'relative',
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '10px',
+                    border: menuNotificacionesAbierto ? '1px solid var(--nx-border)' : 'none',
+                    backgroundColor: menuNotificacionesAbierto ? 'var(--nx-surface-pill)' : 'transparent',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <span className="nexo-svg-slot">
+                    <img src={FIGMA_ICONS.bell} alt="" width={20} height={20} />
+                  </span>
+                  {avisosInicio.length > 0 && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '7px',
+                        right: '7px',
+                        width: '8px',
+                        height: '8px',
+                        borderRadius: '50%',
+                        backgroundColor: '#5146e5'
+                      }}
+                    />
+                  )}
+                </button>
+
+                {menuNotificacionesAbierto && (
+                  <div
+                    className="nexo-notif-dropdown"
                     style={{
                       position: 'absolute',
-                      top: '7px',
-                      right: '7px',
-                      width: '8px',
-                      height: '8px',
-                      borderRadius: '50%',
-                      backgroundColor: '#5146e5'
+                      top: 'calc(100% + 8px)',
+                      right: 0,
+                      width: '310px',
+                      maxWidth: 'calc(100vw - 24px)',
+                      backgroundColor: 'var(--nx-surface)',
+                      border: '1px solid var(--nx-border)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      boxShadow: '0 16px 36px rgba(23, 29, 53, 0.16)',
+                      zIndex: 99
                     }}
-                  />
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        borderBottom: '1px solid var(--nx-divider)',
+                        paddingBottom: '9px',
+                        marginBottom: '10px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                          Notificaciones
+                        </span>
+                        {avisosInicio.length > 0 && (
+                          <span
+                            style={{
+                              backgroundColor: '#f0eeff',
+                              color: '#5146e5',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: '999px'
+                            }}
+                          >
+                            {avisosInicio.length}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMenuNotificacionesAbierto(false)}
+                        aria-label="Cerrar notificaciones"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--nx-muted)',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          padding: '2px 4px'
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    {avisosInicio.length === 0 ? (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--nx-surface-subtle)',
+                          borderRadius: '10px',
+                          padding: '16px 14px',
+                          textAlign: 'center'
+                        }}
+                      >
+                        <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                          No tienes notificaciones
+                        </p>
+                        <p style={{ fontSize: '12px', color: 'var(--nx-muted)', margin: 0, lineHeight: 1.45 }}>
+                          Por ahora no tienes notificaciones ni avisos nuevos de la cátedra.
+                        </p>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          maxHeight: '260px',
+                          overflowY: 'auto'
+                        }}
+                      >
+                        {avisosInicio.map((av) => {
+                          const imp = String(av.importancia || 'informativo').toLowerCase();
+                          return (
+                            <button
+                              key={av.id}
+                              type="button"
+                              onClick={() => {
+                                setMenuNotificacionesAbierto(false);
+                                cambiarSeccionConTransicion('principal');
+                                setTimeout(() => {
+                                  document.getElementById('cartelera-avisos-docente')?.scrollIntoView({ behavior: 'smooth' });
+                                }, 100);
+                              }}
+                              style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                backgroundColor: 'var(--nx-surface-subtle)',
+                                border: '1px solid var(--nx-divider)',
+                                borderRadius: '10px',
+                                padding: '10px 12px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '3px' }}>
+                                <span
+                                  style={{
+                                    backgroundColor: imp === 'evaluacion' ? '#fee2e2' : imp === 'importante' ? '#fef3c7' : '#f0eeff',
+                                    color: imp === 'evaluacion' ? '#991b1b' : imp === 'importante' ? '#92400e' : '#5146e5',
+                                    fontSize: '9.5px',
+                                    fontWeight: 700,
+                                    padding: '2px 7px',
+                                    borderRadius: '5px'
+                                  }}
+                                >
+                                  {imp.toUpperCase()}
+                                </span>
+                                <span style={{ fontSize: '10.5px', color: 'var(--nx-muted)' }}>
+                                  Prof. {av.autor_nombre || 'Flavio'}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--nx-ink)', marginBottom: '2px' }}>
+                                {av.titulo}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '11.5px',
+                                  color: 'var(--nx-muted)',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden'
+                                }}
+                              >
+                                {av.contenido}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {esDocenteOAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuNotificacionesAbierto(false);
+                          cambiarSeccionConTransicion('principal');
+                          setMostrarFormAviso(true);
+                          setTimeout(() => {
+                            document.getElementById('cartelera-avisos-docente')?.scrollIntoView({ behavior: 'smooth' });
+                          }, 100);
+                        }}
+                        style={{
+                          width: '100%',
+                          marginTop: '10px',
+                          backgroundColor: '#5146e5',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '8px 12px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        + Publicar aviso
+                      </button>
+                    )}
+                  </div>
                 )}
-              </button>
+              </div>
 
               {/* Botón Mi espacio + Rueda de Ajustes desplegable */}
-              <div id="tour-btn-engranaje" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <div ref={contEngranajeRef} id="tour-btn-engranaje" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <div
                   className="nexo-user-pill"
-                  onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
+                  onClick={() => {
+                    setMenuNotificacionesAbierto(false);
+                    setMenuEngranajeAbierto(!menuEngranajeAbierto);
+                  }}
                   title={`${usuarioActivo.nombre} · ${cedulaLegiblePropia}`}
                   style={{
                     backgroundColor: 'var(--nx-surface)',
@@ -4801,7 +5031,10 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setMenuEngranajeAbierto(!menuEngranajeAbierto)}
+                  onClick={() => {
+                    setMenuNotificacionesAbierto(false);
+                    setMenuEngranajeAbierto(!menuEngranajeAbierto);
+                  }}
                   title="Ajustes y sesión"
                   style={{
                     width: '44px',
