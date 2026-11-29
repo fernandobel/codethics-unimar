@@ -157,8 +157,11 @@
       return String(valorFila) !== distinto;
     }
     if (expresion.indexOf('ilike.') === 0) {
-      var patron = expresion.slice(6).toLowerCase().replace(/%/g, '');
-      return String(valorFila || '').toLowerCase() === patron || String(valorFila || '').toLowerCase().indexOf(patron) !== -1;
+      var crudo = expresion.slice(6).toLowerCase();
+      var tieneComodin = crudo.indexOf('%') !== -1;
+      var patron = crudo.replace(/%/g, '');
+      var actualLower = String(valorFila || '').toLowerCase();
+      return tieneComodin ? actualLower.indexOf(patron) !== -1 : actualLower === patron;
     }
     return true;
   }

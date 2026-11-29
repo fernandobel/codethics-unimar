@@ -321,6 +321,90 @@ const enmascararCedulaPublica = (cedulaAlmacenada: any, mostrarCompleta = false)
 };
 
 // ============================================================================
+// VALIDACIÓN DE CORREO INSTITUCIONAL UNIMAR Y NÓMINA PRECARGADA POR EL DOCENTE
+// Estructura obligatoria para estudiantes:
+//   <inicial_nombre><apellido>.<4_ultimos_digitos_cedula>@unimar.edu.ve
+// Ejemplo: Fernando Beltrán + cédula ...6649 -> fbeltran.6649@unimar.edu.ve
+// ============================================================================
+const normalizarTokenIdentidadUnimar = (texto: string): string =>
+  String(texto || '')
+    .trim()
+    .toLowerCase()
+    .replace(/ñ/g, 'n')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]/g, '');
+
+const esFormatoCorreoEstudianteUnimar = (correoRaw: string): boolean => {
+  const lim = String(correoRaw || '').trim().toLowerCase();
+  return /^[a-z]{2,35}\.\d{4}@unimar\.edu\.ve$/.test(lim);
+};
+
+const esEstudiantePrecargadoPendiente = (u: any): boolean => {
+  if (!u) return false;
+  const claveStr = String(u.clave || '').trim();
+  const correoStr = String(u.correo || '').trim().toLowerCase();
+  return claveStr === 'PENDIENTE_REGISTRO' || correoStr.endsWith('@precarga.codethics.local');
+};
+
+const generarCorreosInstitucionalesEstudiante = (nombreCompleto: string, cedulaAlmacenada: any): string[] => {
+  const cedulaLegible = descifrarCedulaUsuario(cedulaAlmacenada);
+  const digitos = extraerDigitosCedula(cedulaLegible);
+  if (digitos.length < 4) return [];
+  const ultimos4 = digitos.slice(-4);
+
+  const particulas = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'san', 'santa']);
+  const tokensTodos = String(nombreCompleto || '')
+    .trim()
+    .split(/\s+/)
+    .map(normalizarTokenIdentidadUnimar)
+    .filter(Boolean);
+  if (tokensTodos.length < 2) return [];
+
+  const inicialNombre = tokensTodos[0][0];
+  const resto = tokensTodos.slice(1);
+  const apellidosCandidatos: string[] = [];
+
+  if (resto.length === 1) {
+    apellidosCandidatos.push(resto[0]);
+  } else {
+    const sinParticulas = resto.filter((t) => !particulas.has(t));
+    if (tokensTodos.length >= 4 && sinParticulas.length >= 2) {
+      apellidosCandidatos.push(sinParticulas[1], sinParticulas[0], ...sinParticulas.slice(2));
+    } else {
+      apellidosCandidatos.push(...sinParticulas);
+    }
+    for (let i = 0; i < resto.length; i++) {
+      if (particulas.has(resto[i])) {
+        let compuesto = resto[i];
+        let j = i + 1;
+        while (j < resto.length && particulas.has(resto[j])) {
+          compuesto += resto[j];
+          j++;
+        }
+        if (j < resto.length) {
+          apellidosCandidatos.push(compuesto + resto[j]);
+        }
+      }
+    }
+  }
+
+  const unicos = Array.from(new Set(apellidosCandidatos.filter((a) => a.length >= 2)));
+  return unicos.map((ap) => `${inicialNombre}${ap}.${ultimos4}@unimar.edu.ve`);
+};
+
+const coincideCorreoConEstudiantePrecargado = (
+  correoRaw: string,
+  nombreCompleto: string,
+  cedulaAlmacenada: any
+): boolean => {
+  const correoLim = String(correoRaw || '').trim().toLowerCase();
+  if (!esFormatoCorreoEstudianteUnimar(correoLim)) return false;
+  const posibles = generarCorreosInstitucionalesEstudiante(nombreCompleto, cedulaAlmacenada);
+  return posibles.includes(correoLim);
+};
+
+// ============================================================================
 // COMPONENTE CAPTCHA VISUAL ANTI-BOTS PARA REGISTRO SEGURO
 // Renderiza glifos distorsionados en <canvas> (ilegibles para bots de scraping DOM)
 // junto con campo trampa honeypot y verificación de interacción humana.
@@ -1147,7 +1231,8 @@ const TRANSICIONES_APARTADOS_JSON: Record<string, { id: string; orden: number; m
   foro: { id: 'foro', orden: 1, miga: 'Foro estudiantil' },
   ejemplos: { id: 'ejemplos', orden: 2, miga: 'Ejemplos' },
   quests: { id: 'quests', orden: 3, miga: 'Quests' },
-  admin_bd: { id: 'admin_bd', orden: 4, miga: 'Base de datos' }
+  nomina: { id: 'nomina', orden: 4, miga: 'Estudiantes' },
+  admin_bd: { id: 'admin_bd', orden: 5, miga: 'Base de datos' }
 };
 
 const obtenerFechaCaracasYYYYMMDD = (offsetDias = 0): string => {
@@ -2189,6 +2274,16 @@ export default function App() {
   const [importanciaNuevoAviso, setImportanciaNuevoAviso] = useState('informativo');
   const [guardandoAviso, setGuardandoAviso] = useState(false);
 
+  // Nómina / Precarga de Estudiantes por el Docente (Nombre + Cédula)
+  const [nombrePrecargaDocente, setNombrePrecargaDocente] = useState('');
+  const [cedulaPrecargaDocente, setCedulaPrecargaDocente] = useState('');
+  const [guardandoPrecargaDocente, setGuardandoPrecargaDocente] = useState(false);
+  const [avisoPrecargaDocente, setAvisoPrecargaDocente] = useState<{ tipo: 'ok' | 'error' | ''; texto: string }>({
+    tipo: '',
+    texto: ''
+  });
+  const [idPrecargaConfirmarQuitar, setIdPrecargaConfirmarQuitar] = useState<any>(null);
+
   // Easter Egg en 2026 (18 clics seguidos)
   const [clics2026, setClics2026] = useState(0);
   const timerEasterEggRef = useRef<any>(null);
@@ -2453,7 +2548,12 @@ export default function App() {
 
       if (usuarioActivo && Array.isArray(listaUsuariosDB)) {
         const usuarioVerificado = listaUsuariosDB.find((u) => u.correo?.toLowerCase() === correoSesion);
-        if (!usuarioVerificado) {
+        const rolVerif = String(usuarioVerificado?.rol || 'usuario').toLowerCase();
+        const correoVerif = String(usuarioVerificado?.correo || '').trim().toLowerCase();
+        const sesionEstudianteNoInstitucional =
+          rolVerif === 'usuario' &&
+          (!esFormatoCorreoEstudianteUnimar(correoVerif) || esEstudiantePrecargadoPendiente(usuarioVerificado));
+        if (!usuarioVerificado || sesionEstudianteNoInstitucional) {
           localStorage.removeItem('sesion_compaprende_p3');
           setUsuarioActivo(null);
         } else {
@@ -3157,41 +3257,147 @@ export default function App() {
   };
 
   // ==========================================================================
-  // REGISTRO CON CAPTCHA ANTI-BOTS + CIFRADO DE CONTRASEÑAS Y CÉDULAS
+  // PRECARGA DOCENTE DE ESTUDIANTES (NOMBRE + CÉDULA) Y REGISTRO INSTITUCIONAL
+  // ==========================================================================
+  const guardarPrecargaEstudianteDocente = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!esDocenteOAdmin) return;
+    setAvisoPrecargaDocente({ tipo: '', texto: '' });
+
+    const nombreLim = nombrePrecargaDocente.trim().replace(/\s+/g, ' ');
+    const cedulaLim = cedulaPrecargaDocente.trim().toUpperCase();
+    const digitosCed = extraerDigitosCedula(cedulaLim);
+    const regexCedula = /^[VEJ]-?\d{1,3}(\.?\d{3}){1,2}$|^[VEJ]?-?\d{6,9}$/i;
+
+    if (!nombreLim || !cedulaLim) {
+      setAvisoPrecargaDocente({ tipo: 'error', texto: 'Ingresa el nombre y apellido y la cédula del estudiante.' });
+      return;
+    }
+    if (!regexCedula.test(cedulaLim) || digitosCed.length < 6 || digitosCed.length > 9) {
+      setAvisoPrecargaDocente({
+        tipo: 'error',
+        texto: 'Formato de cédula inválido. Ingresa entre 6 y 9 dígitos (ej. V-10.000.000).'
+      });
+      return;
+    }
+    const correosPosibles = generarCorreosInstitucionalesEstudiante(nombreLim, cedulaLim);
+    if (correosPosibles.length === 0) {
+      setAvisoPrecargaDocente({
+        tipo: 'error',
+        texto: 'Ingresa al menos el primer nombre y el primer apellido del estudiante (ej. Daniel Santome).'
+      });
+      return;
+    }
+
+    setGuardandoPrecargaDocente(true);
+    try {
+      const respActuales = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?select=*`, {
+        method: 'GET',
+        headers: obtenerHeadersSupabase()
+      });
+      if (!respActuales.ok) throw new Error('Error consultando nómina actual.');
+      const listaActual = await respActuales.json();
+      const blindNuevo = obtenerIndiceCiegoCedula(cedulaLim);
+
+      if (Array.isArray(listaActual)) {
+        const duplicado = listaActual.find((u) => obtenerIndiceCiegoCedula(u.cedula) === blindNuevo);
+        if (duplicado) {
+          setAvisoPrecargaDocente({
+            tipo: 'error',
+            texto: esEstudiantePrecargadoPendiente(duplicado)
+              ? `Esta cédula ya se encuentra precargada para ${duplicado.nombre}.`
+              : `Esta cédula ya pertenece a una cuenta activa (${duplicado.nombre}).`
+          });
+          setGuardandoPrecargaDocente(false);
+          return;
+        }
+      }
+
+      const payloadPrecarga = {
+        nombre: nombreLim,
+        cedula: cifrarCedulaUsuario(cedulaLim),
+        correo: `pendiente.${blindNuevo}@precarga.codethics.local`,
+        clave: 'PENDIENTE_REGISTRO',
+        rol: 'usuario',
+        materia: 'Programación III (Flutter y BD Básica)',
+        puntos: 0,
+        racha_dias: 1,
+        mejor_racha: 1,
+        ultima_fecha_racha: null,
+        aportes: '0 Quests + 0 Ejemplos',
+        quests_resueltas: {},
+        ejemplos_resueltos: {}
+      };
+
+      const respInsert = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios`, {
+        method: 'POST',
+        headers: obtenerHeadersSupabase('return=representation'),
+        body: JSON.stringify(payloadPrecarga)
+      });
+
+      if (!respInsert.ok) {
+        throw new Error(await respInsert.text());
+      }
+
+      await cargarUsuariosDesdeSupabase();
+      setNombrePrecargaDocente('');
+      setCedulaPrecargaDocente('');
+      setAvisoPrecargaDocente({
+        tipo: 'ok',
+        texto: `Estudiante «${nombreLim}» precargado. Deberá registrarse con el correo ${correosPosibles[0]}.`
+      });
+    } catch (err) {
+      console.error('Error precargando estudiante:', err);
+      setAvisoPrecargaDocente({
+        tipo: 'error',
+        texto: 'No se pudo precargar el estudiante. Verifica que la cédula no esté duplicada.'
+      });
+    } finally {
+      setGuardandoPrecargaDocente(false);
+    }
+  };
+
+  const eliminarPrecargaEstudianteDocente = async (idUsuario: any) => {
+    if (!esDocenteOAdmin) return;
+    try {
+      await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?id=eq.${encodeURIComponent(idUsuario)}`, {
+        method: 'DELETE',
+        headers: obtenerHeadersSupabase('return=minimal')
+      });
+      setIdPrecargaConfirmarQuitar(null);
+      setUsuarios((prev) => prev.filter((u) => String(u.id) !== String(idUsuario)));
+    } catch (err) {
+      console.error('Error eliminando precarga:', err);
+    }
+  };
+
+  // ==========================================================================
+  // REGISTRO ESTUDIANTIL: VALIDA FORMATO UNIMAR Y DATOS PRECARGADOS POR DOCENTE
   // ==========================================================================
   const manejarRegistro = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlertaAcceso({ tipo: '', texto: '' });
 
-    const nombreLimpio = nombre.trim();
-    const cedulaEntrada = cedula.trim().toUpperCase();
-    const digitosCedula = extraerDigitosCedula(cedulaEntrada);
     const correoLimpio = correo.trim().toLowerCase();
 
-    if (!nombreLimpio || !cedulaEntrada || !correoLimpio || !clave || !confirmarClave) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Todos los campos son obligatorios para completar el registro.' });
+    if (!correoLimpio || !clave || !confirmarClave) {
+      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu correo institucional UNIMAR y tu contraseña.' });
       return;
     }
     if (!captchaValido || Date.now() - tiempoAperturaRegistroRef.current < 1000) {
       setAlertaAcceso({
         tipo: 'error',
-        texto: 'Debes completar correctamente la verificación anti-bots (CAPTCHA) antes de registrarte.'
+        texto: 'Completa el código de seguridad antes de registrarte.'
       });
       setSemillaCaptcha((s) => s + 1);
       return;
     }
-    if (nombreLimpio.length < 3) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu nombre y apellido válidos (mínimo 3 caracteres).' });
-      return;
-    }
-    const regexCedula = /^[VEJ]-?\d{1,3}(\.?\d{3}){1,2}$|^[VEJ]?-?\d{6,9}$/i;
-    if (!regexCedula.test(cedulaEntrada) || digitosCedula.length < 6 || digitosCedula.length > 9) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Formato de cédula inválido. Ingresa entre 6 y 9 dígitos (ej. V-10.000.000).' });
-      return;
-    }
-    const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!regexCorreo.test(correoLimpio)) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa una dirección de correo electrónico válida.' });
+    if (!esFormatoCorreoEstudianteUnimar(correoLimpio)) {
+      setAlertaAcceso({
+        tipo: 'error',
+        texto:
+          'Correo inválido. Debe cumplir la estructura institucional UNIMAR: inicial del nombre + apellido + punto + últimos 4 dígitos de tu cédula + @unimar.edu.ve (ej. fbeltran.6649@unimar.edu.ve).'
+      });
       return;
     }
     if (clave.length < 6) {
@@ -3205,88 +3411,86 @@ export default function App() {
 
     setCargandoAuth(true);
     try {
-      const respExiste = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?select=id,correo,cedula`, {
+      const respExiste = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios?select=*`, {
         method: 'GET',
         headers: obtenerHeadersSupabase()
       });
-      if (!respExiste.ok) throw new Error('Error verificando disponibilidad.');
+      if (!respExiste.ok) throw new Error('Error verificando nómina estudiantil.');
       const existentes = await respExiste.json();
-      const blindNuevo = obtenerIndiceCiegoCedula(cedulaEntrada);
 
-      if (Array.isArray(existentes)) {
-        const correoDuplicado = existentes.some((u) => String(u.correo || '').trim().toLowerCase() === correoLimpio);
-        const cedulaDuplicada = existentes.some((u) => obtenerIndiceCiegoCedula(u.cedula) === blindNuevo);
-
-        if (correoDuplicado || cedulaDuplicada) {
-          setAlertaAcceso({
-            tipo: 'error',
-            texto: correoDuplicado && cedulaDuplicada
-              ? 'Registro rechazado: Tanto el correo como la cédula ya pertenecen a cuentas registradas.'
-              : correoDuplicado
-              ? 'Registro rechazado: Este correo electrónico ya se encuentra registrado.'
-              : 'Registro rechazado: Esta cédula de identidad ya está asignada a otra cuenta.'
-          });
-          setSemillaCaptcha((s) => s + 1);
-          setCargandoAuth(false);
-          return;
-        }
+      if (!Array.isArray(existentes)) {
+        throw new Error('Respuesta inválida al verificar usuarios.');
       }
 
-      // Cifrar tanto la cédula como la contraseña antes de transmitir y guardar en la BD
-      const cedulaCifrada = cifrarCedulaUsuario(cedulaEntrada);
+      const cuentaYaActiva = existentes.find(
+        (u) => !esEstudiantePrecargadoPendiente(u) && String(u.correo || '').trim().toLowerCase() === correoLimpio
+      );
+      if (cuentaYaActiva) {
+        setAlertaAcceso({
+          tipo: 'error',
+          texto: 'Este correo institucional ya completó su registro. Inicia sesión con tu contraseña.'
+        });
+        setSemillaCaptcha((s) => s + 1);
+        setCargandoAuth(false);
+        return;
+      }
+
+      const registroPrecargado = existentes.find(
+        (u) =>
+          esEstudiantePrecargadoPendiente(u) &&
+          coincideCorreoConEstudiantePrecargado(correoLimpio, u.nombre, u.cedula)
+      );
+
+      if (!registroPrecargado) {
+        setAlertaAcceso({
+          tipo: 'error',
+          texto:
+            'No puedes registrarte: el profesor aún no ha precargado tu nombre y cédula, o el correo ingresado no coincide con tus datos.'
+        });
+        setSemillaCaptcha((s) => s + 1);
+        setCargandoAuth(false);
+        return;
+      }
+
       const claveCifrada = cifrarClaveUsuario(clave);
       const hoyRegistro = obtenerFechaCaracasYYYYMMDD(0);
-
-      const payloadNuevoUsuario = {
-        nombre: nombreLimpio,
-        cedula: cedulaCifrada,
+      const patchActivacion = {
         correo: correoLimpio,
         clave: claveCifrada,
-        rol: 'usuario',
-        materia: 'Programación III (Flutter y BD Básica)',
-        puntos: 0,
         racha_dias: 1,
         mejor_racha: 1,
         ultima_fecha_racha: hoyRegistro,
-        aportes: '0 Quests + 0 Ejemplos',
-        quests_resueltas: {},
-        ejemplos_resueltos: {}
+        aportes: '0 Quests + 0 Ejemplos'
       };
 
-      const respInsert = await fetch(`${SUPABASE_REST_URL}/compaprende_usuarios`, {
-        method: 'POST',
-        headers: obtenerHeadersSupabase('return=representation'),
-        body: JSON.stringify(payloadNuevoUsuario)
-      });
+      const respUpdate = await fetch(
+        `${SUPABASE_REST_URL}/compaprende_usuarios?id=eq.${encodeURIComponent(registroPrecargado.id)}`,
+        {
+          method: 'PATCH',
+          headers: obtenerHeadersSupabase('return=representation'),
+          body: JSON.stringify(patchActivacion)
+        }
+      );
 
-      if (!respInsert.ok) {
-        const detalleError = await respInsert.text();
+      if (!respUpdate.ok) {
+        const detalleError = await respUpdate.text();
         setSemillaCaptcha((s) => s + 1);
         if (/correo/i.test(detalleError)) {
-          setAlertaAcceso({ tipo: 'error', texto: 'Este correo electrónico ya está registrado.' });
-          setCargandoAuth(false);
-          return;
-        }
-        if (/cedula/i.test(detalleError)) {
-          setAlertaAcceso({ tipo: 'error', texto: 'Esta cédula de identidad ya está registrada.' });
+          setAlertaAcceso({ tipo: 'error', texto: 'Este correo institucional ya está registrado.' });
           setCargandoAuth(false);
           return;
         }
         throw new Error(detalleError);
       }
 
-      const insertado = await respInsert.json();
-      const nuevoUsuarioDB = Array.isArray(insertado) && insertado[0] ? insertado[0] : { id: Date.now(), ...payloadNuevoUsuario };
-      setUsuarios((prev) => [...prev, nuevoUsuarioDB]);
+      await cargarUsuariosDesdeSupabase();
       setVistaAcceso('login');
-      setNombre('');
-      setCedula('');
       setClave('');
       setConfirmarClave('');
       setSemillaCaptcha((s) => s + 1);
       setAlertaAcceso({
         tipo: 'exito',
-        texto: 'Cuenta creada correctamente. Ya puedes iniciar sesión.'
+        texto: `Cuenta activada para ${registroPrecargado.nombre}. Ya puedes iniciar sesión.`
       });
     } catch (err) {
       console.error('Error en registro:', err);
@@ -3302,7 +3506,7 @@ export default function App() {
     const correoLimpio = correo.trim().toLowerCase();
 
     if (!correoLimpio || !clave) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu correo electrónico y tu contraseña.' });
+      setAlertaAcceso({ tipo: 'error', texto: 'Ingresa tu correo institucional y tu contraseña.' });
       return;
     }
 
@@ -3314,17 +3518,29 @@ export default function App() {
       );
       if (!resp.ok) throw new Error('Error consultando credenciales.');
       const resultados = await resp.json();
+      const usuarioDB = Array.isArray(resultados) && resultados.length > 0 ? resultados[0] : null;
+      const rolEncontrado = String(usuarioDB?.rol || 'usuario').toLowerCase();
+      const esCuentaDocenteOAdmin = Boolean(usuarioDB && (rolEncontrado === 'docente' || rolEncontrado === 'admin'));
 
-      if (!Array.isArray(resultados) || resultados.length === 0) {
+      // Estudiantes: exigir estrictamente estructura institucional UNIMAR (ej. fbeltran.6649@unimar.edu.ve)
+      if (!esCuentaDocenteOAdmin && !esFormatoCorreoEstudianteUnimar(correoLimpio)) {
         setAlertaAcceso({
           tipo: 'error',
-          texto: `El correo "${correoLimpio}" no está registrado. Crea tu cuenta primero en la pestaña "Crear cuenta".`
+          texto:
+            'Acceso restringido: debes ingresar con tu correo institucional UNIMAR (ej. fbeltran.6649@unimar.edu.ve).'
         });
         setCargandoAuth(false);
         return;
       }
 
-      const usuarioDB = resultados[0];
+      if (!usuarioDB || esEstudiantePrecargadoPendiente(usuarioDB)) {
+        setAlertaAcceso({
+          tipo: 'error',
+          texto: `El correo "${correoLimpio}" no tiene una cuenta activa. Si tu profesor ya precargó tus datos, regístrate en "Crear cuenta".`
+        });
+        setCargandoAuth(false);
+        return;
+      }
       if (!verificarClaveUsuario(clave, usuarioDB.clave)) {
         setAlertaAcceso({ tipo: 'error', texto: 'Contraseña incorrecta. Verifica tus datos e intenta de nuevo.' });
         setCargandoAuth(false);
@@ -3649,6 +3865,7 @@ export default function App() {
     ...baseRankingUsuarios
       .filter(
         (u) =>
+          !esEstudiantePrecargadoPendiente(u) &&
           (!u.rol || String(u.rol).toLowerCase() === 'usuario') &&
           (!usuarioActivo || u.correo?.toLowerCase() !== usuarioActivo.correo?.toLowerCase())
       )
@@ -3684,25 +3901,41 @@ export default function App() {
     borde: modoNoche ? '#283152' : '#e7e9f2'
   };
 
-  // Validaciones reactivas en vivo de Correo y Cédula (mediante Blind Index cifrado)
-  const digitosCedulaEnVivo = extraerDigitosCedula(cedula);
-  const blindCedulaEnVivo = digitosCedulaEnVivo.length >= 6 ? obtenerIndiceCiegoCedula(cedula) : '';
-  const cedulaYaRegistradaEnVivo = Boolean(
-    blindCedulaEnVivo && usuarios.some((u) => obtenerIndiceCiegoCedula(u.cedula) === blindCedulaEnVivo)
-  );
+  // Validaciones reactivas en vivo de Correo Institucional UNIMAR y Nómina Precargada
   const correoLimpioEnVivo = correo.trim().toLowerCase();
-  const formatoCorreoValidoEnVivo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpioEnVivo);
+  const formatoCorreoValidoEnVivo = esFormatoCorreoEstudianteUnimar(correoLimpioEnVivo);
   const correoYaRegistradoEnVivo = Boolean(
-    correoLimpioEnVivo.length >= 4 &&
-      usuarios.some((u) => String(u.correo || '').trim().toLowerCase() === correoLimpioEnVivo)
+    formatoCorreoValidoEnVivo &&
+      usuarios.some(
+        (u) => !esEstudiantePrecargadoPendiente(u) && String(u.correo || '').trim().toLowerCase() === correoLimpioEnVivo
+      )
   );
+  const estudiantePrecargadoEnVivo = formatoCorreoValidoEnVivo
+    ? usuarios.find(
+        (u) =>
+          esEstudiantePrecargadoPendiente(u) &&
+          coincideCorreoConEstudiantePrecargado(correoLimpioEnVivo, u.nombre, u.cedula)
+      ) || null
+    : null;
   const clavesNoCoincidenEnVivo = confirmarClave.length > 0 && clave !== confirmarClave;
   const bloqueoFormularioRegistro =
     cargandoAuth ||
     !captchaValido ||
-    cedulaYaRegistradaEnVivo ||
+    !formatoCorreoValidoEnVivo ||
     correoYaRegistradoEnVivo ||
     clavesNoCoincidenEnVivo;
+
+  const estudiantesPrecargadosPendientes = usuarios.filter(esEstudiantePrecargadoPendiente);
+  const estudiantesRegistradosUnimar = usuarios.filter(
+    (u) =>
+      (!u.rol || String(u.rol).toLowerCase() === 'usuario') &&
+      !esEstudiantePrecargadoPendiente(u) &&
+      esFormatoCorreoEstudianteUnimar(u.correo)
+  );
+  const correosPreviewDocente = generarCorreosInstitucionalesEstudiante(
+    nombrePrecargaDocente,
+    cedulaPrecargaDocente
+  );
 
   // Resultados de búsqueda rápida en la barra superior (⌘K) — Ejemplos, Quests y Foro (Sin Noticias)
   const terminoBusqueda = busquedaGlobalTop.trim().toLowerCase();
@@ -3926,8 +4159,8 @@ export default function App() {
               </h2>
               <p style={{ fontSize: '12.5px', color: '#6a7187', margin: '3px 0 0 0' }}>
                 {vistaAcceso === 'login'
-                  ? 'Ingresa a tu espacio académico en Codethics.'
-                  : 'Completa tus datos para unirte a la comunidad.'}
+                  ? 'Ingresa con tu correo institucional UNIMAR.'
+                  : 'Adjunta tu correo institucional correspondiente a los datos precargados por tu profesor.'}
               </p>
             </div>
 
@@ -3970,6 +4203,7 @@ export default function App() {
                   setAlertaAcceso({ tipo: '', texto: '' });
                   tiempoAperturaRegistroRef.current = Date.now();
                   setSemillaCaptcha((s) => s + 1);
+                  cargarUsuariosDesdeSupabase();
                 }}
                 style={{
                   height: '36px',
@@ -4007,14 +4241,14 @@ export default function App() {
             {vistaAcceso === 'login' ? (
               <form onSubmit={manejarLogin}>
                 <div className="field">
-                  <label className="label">Correo electrónico</label>
+                  <label className="label">Correo institucional</label>
                   <div className="control">
                     <input
                       className="input"
                       type="email"
                       value={correo}
                       onChange={(e) => setCorreo(e.target.value)}
-                      placeholder="estudiante@unimar.edu.ve"
+                      placeholder="Ej. fbeltran.6649@unimar.edu.ve"
                       required
                     />
                   </div>
@@ -4055,57 +4289,42 @@ export default function App() {
             ) : (
               <form onSubmit={manejarRegistro}>
                 <div className="field">
-                  <label className="label">Nombre y apellido</label>
-                  <input
-                    className="input"
-                    type="text"
-                    value={nombre}
-                    onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej. Daniel Santome"
-                    required
-                  />
-                </div>
-
-                <div className="field">
-                  <label className="label">Cédula de identidad</label>
+                  <label className="label">Correo institucional UNIMAR</label>
                   <input
                     className={`input ${
-                      cedulaYaRegistradaEnVivo ? 'is-danger' : digitosCedulaEnVivo.length >= 6 ? 'is-success' : ''
-                    }`}
-                    type="text"
-                    value={cedula}
-                    onChange={(e) => setCedula(e.target.value)}
-                    placeholder="Ej. V-10.000.000"
-                    required
-                  />
-                  {cedulaYaRegistradaEnVivo ? (
-                    <p className="help is-danger" style={{ fontWeight: 600 }}>
-                      Esta cédula ya pertenece a otra cuenta registrada.
-                    </p>
-                  ) : digitosCedulaEnVivo.length >= 6 ? (
-                    <p className="help" style={{ color: '#465f23', fontWeight: 600 }}>
-                      Cédula disponible
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="field">
-                  <label className="label">Correo electrónico</label>
-                  <input
-                    className={`input ${
-                      correoYaRegistradoEnVivo ? 'is-danger' : formatoCorreoValidoEnVivo ? 'is-success' : ''
+                      correoLimpioEnVivo.length === 0
+                        ? ''
+                        : !formatoCorreoValidoEnVivo || correoYaRegistradoEnVivo || (usuarios.length > 0 && !estudiantePrecargadoEnVivo)
+                        ? 'is-danger'
+                        : 'is-success'
                     }`}
                     type="email"
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
-                    placeholder="estudiante@unimar.edu.ve"
+                    placeholder="Ej. fbeltran.6649@unimar.edu.ve"
                     required
                   />
-                  {correoYaRegistradoEnVivo && (
-                    <p className="help is-danger" style={{ fontWeight: 600 }}>
-                      Este correo electrónico ya se encuentra registrado.
+                  {correoLimpioEnVivo.length === 0 ? (
+                    <p className="help" style={{ color: '#6a7187', fontSize: '11.5px' }}>
+                      Estructura: inicial del nombre + apellido + . + 4 últimos dígitos de cédula + @unimar.edu.ve
                     </p>
-                  )}
+                  ) : !formatoCorreoValidoEnVivo ? (
+                    <p className="help is-danger" style={{ fontWeight: 600 }}>
+                      Usa el formato: inicial + apellido + . + 4 últimos dígitos de cédula + @unimar.edu.ve
+                    </p>
+                  ) : correoYaRegistradoEnVivo ? (
+                    <p className="help is-danger" style={{ fontWeight: 600 }}>
+                      Este correo institucional ya se encuentra registrado. Inicia sesión.
+                    </p>
+                  ) : estudiantePrecargadoEnVivo ? (
+                    <p className="help" style={{ color: '#465f23', fontWeight: 600 }}>
+                      ✓ Datos precargados verificados: {estudiantePrecargadoEnVivo.nombre}
+                    </p>
+                  ) : usuarios.length > 0 ? (
+                    <p className="help is-danger" style={{ fontWeight: 600 }}>
+                      El profesor aún no ha precargado tus datos (nombre y cédula) o el correo no coincide.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="nexo-form-row-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
@@ -4464,6 +4683,47 @@ export default function App() {
                 {questsPendientesCount > 0 ? questsPendientesCount : questsActivas.length}
               </span>
             </button>
+
+            {esDocenteOAdmin && (
+              <button
+                type="button"
+                onClick={() => cambiarSeccionConTransicion('nomina')}
+                className={`nexo-nav-item ${seccionActiva === 'nomina' ? 'is-active' : ''}`}
+                style={{ justifyContent: 'space-between' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+                  <span className="nexo-svg-slot">
+                    <img
+                      src={FIGMA_ICONS.user}
+                      alt=""
+                      width={20}
+                      height={20}
+                      className={seccionActiva === 'nomina' ? 'nexo-icon-tint-indigo' : ''}
+                    />
+                  </span>
+                  <span>Estudiantes</span>
+                </span>
+                {estudiantesPrecargadosPendientes.length > 0 && (
+                  <span
+                    style={{
+                      backgroundColor: '#f0eeff',
+                      color: '#5146e5',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      borderRadius: '6px',
+                      minWidth: '22px',
+                      height: '20px',
+                      padding: '0 6px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {estudiantesPrecargadosPendientes.length}
+                  </span>
+                )}
+              </button>
+            )}
 
             {esAdmin && (
               <button
@@ -5164,6 +5424,22 @@ export default function App() {
                               }}
                             >
                               + Agregar quest
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => cambiarSeccionConTransicion('nomina')}
+                              style={{
+                                backgroundColor: 'var(--nx-surface-pill)',
+                                color: 'var(--nx-ink)',
+                                border: '1px solid var(--nx-border)',
+                                borderRadius: '8px',
+                                padding: '8px 13px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              + Precargar estudiante
                             </button>
                           </div>
                         )}
@@ -8521,6 +8797,270 @@ export default function App() {
                           />
                         )}
                       </form>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ==============================================================
+                  APARTADO DOCENTE: NÓMINA Y PRECARGA DE ESTUDIANTES (DOCENTE / ADMIN)
+                  ============================================================== */}
+              {seccionActiva === 'nomina' && esDocenteOAdmin && (
+                <div id="seccion-nomina-docente" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <div
+                    className="codethics-banner-modulo nexo-banner-pad"
+                    style={{
+                      padding: '20px 24px',
+                      color: '#ffffff',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '12px'
+                    }}
+                  >
+                    <div>
+                      <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: '0 0 3px 0' }}>
+                        Precarga de estudiantes
+                      </h2>
+                      <p style={{ fontSize: '13px', color: '#cbc8e8', margin: 0 }}>
+                        Registra el nombre y la cédula del estudiante para autorizar su creación de cuenta con correo @unimar.edu.ve.
+                      </p>
+                    </div>
+                    <span
+                      style={{
+                        backgroundColor: '#38316e',
+                        color: '#d9d6ff',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        padding: '6px 12px',
+                        borderRadius: '999px'
+                      }}
+                    >
+                      {estudiantesPrecargadosPendientes.length} pendiente(s) · {estudiantesRegistradosUnimar.length} activo(s)
+                    </span>
+                  </div>
+
+                  {/* Formulario Docente de Precarga */}
+                  <form
+                    onSubmit={guardarPrecargaEstudianteDocente}
+                    className="nexo-card nexo-section-pad"
+                    style={{ padding: '22px 24px' }}
+                  >
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 12px 0' }}>
+                      Precargar datos de un estudiante
+                    </h3>
+
+                    {avisoPrecargaDocente.texto && (
+                      <div
+                        style={{
+                          backgroundColor: avisoPrecargaDocente.tipo === 'error' ? '#fef2f2' : '#eaf5c8',
+                          color: avisoPrecargaDocente.tipo === 'error' ? '#991b1b' : '#233511',
+                          border: `1px solid ${avisoPrecargaDocente.tipo === 'error' ? '#fecaca' : '#c5df85'}`,
+                          borderRadius: '10px',
+                          padding: '10px 14px',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          marginBottom: '12px'
+                        }}
+                      >
+                        {avisoPrecargaDocente.texto}
+                      </div>
+                    )}
+
+                    <div className="nexo-grid-2" style={{ gap: '12px', marginBottom: '12px' }}>
+                      <div>
+                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--nx-ink)', display: 'block', marginBottom: '4px' }}>
+                          Nombre y apellido
+                        </label>
+                        <input
+                          className="input"
+                          type="text"
+                          value={nombrePrecargaDocente}
+                          onChange={(e) => setNombrePrecargaDocente(e.target.value)}
+                          placeholder="Ej. Daniel Santome"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--nx-ink)', display: 'block', marginBottom: '4px' }}>
+                          Cédula de identidad
+                        </label>
+                        <input
+                          className="input"
+                          type="text"
+                          value={cedulaPrecargaDocente}
+                          onChange={(e) => setCedulaPrecargaDocente(e.target.value)}
+                          placeholder="Ej. V-10.000.000"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {correosPreviewDocente.length > 0 && (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--nx-surface-subtle)',
+                          border: '1px solid var(--nx-divider)',
+                          borderRadius: '9px',
+                          padding: '9px 12px',
+                          fontSize: '12.5px',
+                          color: 'var(--nx-ink)',
+                          marginBottom: '12px'
+                        }}
+                      >
+                        Correo institucional que deberá adjuntar al registrarse:{' '}
+                        <strong style={{ color: '#5146e5' }}>{correosPreviewDocente[0]}</strong>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={guardandoPrecargaDocente}
+                      style={{
+                        backgroundColor: '#5146e5',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '9px',
+                        padding: '10px 18px',
+                        fontSize: '12.5px',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {guardandoPrecargaDocente ? 'Guardando...' : '+ Precargar estudiante'}
+                    </button>
+                  </form>
+
+                  {/* Lista de estudiantes precargados pendientes y registrados */}
+                  <div className="nexo-grid-2">
+                    <div className="nexo-card nexo-section-pad" style={{ padding: '20px 22px' }}>
+                      <h3 style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 12px 0' }}>
+                        Pendientes por registrarse ({estudiantesPrecargadosPendientes.length})
+                      </h3>
+                      {estudiantesPrecargadosPendientes.length === 0 ? (
+                        <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: 0 }}>
+                          No hay estudiantes pendientes por activar su cuenta.
+                        </p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {estudiantesPrecargadosPendientes.map((est) => {
+                            const correoEsp = generarCorreosInstitucionalesEstudiante(est.nombre, est.cedula)[0] || '—';
+                            return (
+                              <div
+                                key={est.id}
+                                style={{
+                                  backgroundColor: 'var(--nx-surface-subtle)',
+                                  border: '1px solid var(--nx-divider)',
+                                  borderRadius: '10px',
+                                  padding: '10px 12px',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  flexWrap: 'wrap'
+                                }}
+                              >
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                                    {est.nombre}
+                                  </div>
+                                  <div style={{ fontSize: '11.5px', color: 'var(--nx-muted)' }}>
+                                    {descifrarCedulaUsuario(est.cedula)} · Correo requerido:{' '}
+                                    <strong style={{ color: '#5146e5' }}>{correoEsp}</strong>
+                                  </div>
+                                </div>
+                                {idPrecargaConfirmarQuitar === est.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => eliminarPrecargaEstudianteDocente(est.id)}
+                                    style={{
+                                      backgroundColor: '#dc2626',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '7px',
+                                      padding: '5px 10px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Confirmar
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setIdPrecargaConfirmarQuitar(est.id)}
+                                    style={{
+                                      backgroundColor: '#fee2e2',
+                                      color: '#991b1b',
+                                      border: 'none',
+                                      borderRadius: '7px',
+                                      padding: '5px 10px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    Quitar
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="nexo-card nexo-section-pad" style={{ padding: '20px 22px' }}>
+                      <h3 style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 12px 0' }}>
+                        Cuentas institucionales activas ({estudiantesRegistradosUnimar.length})
+                      </h3>
+                      {estudiantesRegistradosUnimar.length === 0 ? (
+                        <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: 0 }}>
+                          Aún no hay estudiantes registrados con correo institucional.
+                        </p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '340px', overflowY: 'auto' }}>
+                          {estudiantesRegistradosUnimar.map((est) => (
+                            <div
+                              key={est.id}
+                              style={{
+                                backgroundColor: 'var(--nx-surface-subtle)',
+                                border: '1px solid var(--nx-divider)',
+                                borderRadius: '10px',
+                                padding: '10px 12px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '10px',
+                                flexWrap: 'wrap'
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--nx-ink)' }}>
+                                  {est.nombre}
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: 'var(--nx-muted)' }}>
+                                  {est.correo}
+                                </div>
+                              </div>
+                              <span
+                                style={{
+                                  backgroundColor: '#eaf5c8',
+                                  color: '#465f23',
+                                  fontSize: '10.5px',
+                                  fontWeight: 700,
+                                  padding: '3px 8px',
+                                  borderRadius: '6px'
+                                }}
+                              >
+                                Activo
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
