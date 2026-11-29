@@ -5595,152 +5595,235 @@ export default function App() {
                     </div>
                   </section>
 
-                  {/* Rejilla Bento de 2 columnas del Figma: Izquierda (Ejemplos destacados + Foro) / Derecha (Quests y progreso) */}
-                  <div className="nexo-bento-home">
-                    {/* Columna izquierda */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '30px', minWidth: 0 }}>
-                      {/* Ejemplos destacados (2006:296) */}
-                      <section>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'baseline',
-                            marginBottom: '16px',
-                            gap: '12px'
-                          }}
-                        >
-                          <div>
-                            <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
-                              Del concepto al código
-                            </h2>
-                            <p style={{ fontSize: '13px', color: 'var(--nx-muted)', margin: 0 }}>
-                              Ejemplos publicados por tu profesor para entender, probar y hacer tuyos.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => cambiarSeccionConTransicion('ejemplos')}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: 'var(--nx-accent)',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              flexShrink: 0
-                            }}
-                          >
-                            Ver todos →
-                          </button>
-                        </div>
-
-                        <div className="nexo-grid-2">
-                          {ejemplosActivos.slice(0, 2).map((ej, idx) => {
-                            const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
-                            return (
-                              <div
-                                key={ej.id}
-                                onClick={() => {
-                                  setIndiceEjemplo(idx);
-                                  cambiarSeccionConTransicion('ejemplos');
-                                }}
-                                className="nexo-card nexo-card-interactive"
-                                style={{
-                                  padding: '18px 20px',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  justifyContent: 'space-between',
-                                  minHeight: '200px'
-                                }}
-                              >
-                                <div>
-                                  <div
-                                    style={{
-                                      display: 'flex',
-                                      justifyContent: 'space-between',
-                                      alignItems: 'center',
-                                      marginBottom: '14px'
-                                    }}
-                                  >
-                                    <div
-                                      style={{
-                                        width: '38px',
-                                        height: '38px',
-                                        borderRadius: '10px',
-                                        backgroundColor: idx === 0 ? '#f0edff' : '#e5f4f2',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center'
-                                      }}
-                                    >
-                                      <span className="nexo-svg-slot">
-                                        <img
-                                          src={idx === 0 ? FIGMA_ICONS.topic1 : FIGMA_ICONS.topic2}
-                                          alt=""
-                                          width={20}
-                                          height={20}
-                                        />
-                                      </span>
-                                    </div>
-                                    <span
-                                      style={{
-                                        backgroundColor: resuelto ? '#eaf5c8' : 'var(--nx-surface-pill)',
-                                        color: resuelto ? '#465f23' : 'var(--nx-muted)',
-                                        fontSize: '10px',
-                                        fontWeight: 600,
-                                        padding: '4px 10px',
-                                        borderRadius: '6px'
-                                      }}
-                                    >
-                                      {resuelto ? `✓ +${ej.puntos || 50} pts` : ej.nivel || 'Básico'}
-                                    </span>
-                                  </div>
-
-                                  <h3
-                                    style={{
-                                      fontSize: '17px',
-                                      fontWeight: 600,
-                                      color: 'var(--nx-ink)',
-                                      lineHeight: 1.35,
-                                      margin: '0 0 6px 0'
-                                    }}
-                                  >
-                                    {ej.titulo}
-                                  </h3>
-                                  <p
-                                    style={{
-                                      fontSize: '12px',
-                                      color: 'var(--nx-muted)',
-                                      lineHeight: 1.45,
-                                      margin: '0 0 14px 0',
-                                      display: '-webkit-box',
-                                      WebkitLineClamp: 2,
-                                      WebkitBoxOrient: 'vertical',
-                                      overflow: 'hidden'
-                                    }}
-                                  >
-                                    {ej.contexto}
-                                  </p>
-                                </div>
-
-                                <div>
-                                  <div style={{ height: '1px', backgroundColor: 'var(--nx-divider)', marginBottom: '10px' }} />
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--nx-muted)' }}>
-                                      {ej.unidad} · {ej.tiempoEstimado || '15 min'}
-                                    </span>
-                                    <span style={{ fontSize: '18px', color: 'var(--nx-accent)', fontWeight: 500 }}>↗</span>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </section>
+                  {/* Ejemplos destacados (ancho completo) */}
+                  <section>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        marginBottom: '16px',
+                        gap: '12px'
+                      }}
+                    >
+                      <div>
+                        <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                          Del concepto al código
+                        </h2>
+                        <p style={{ fontSize: '13px', color: 'var(--nx-muted)', margin: 0 }}>
+                          Ejemplos publicados por tu profesor para entender, probar y hacer tuyos.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => cambiarSeccionConTransicion('ejemplos')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--nx-accent)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          flexShrink: 0
+                        }}
+                      >
+                        Ver todos →
+                      </button>
                     </div>
 
-                    {/* Columna derecha: Quests y progreso (Exacto al nodo 2006:297 de Figma) */}
+                    <div className="nexo-grid-2">
+                      {ejemplosActivos.slice(0, 2).map((ej, idx) => {
+                        const resuelto = Boolean(ejemplosResueltosIds[ej.id]);
+                        return (
+                          <div
+                            key={ej.id}
+                            onClick={() => {
+                              setIndiceEjemplo(idx);
+                              cambiarSeccionConTransicion('ejemplos');
+                            }}
+                            className="nexo-card nexo-card-interactive"
+                            style={{
+                              padding: '18px 20px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              minHeight: '200px'
+                            }}
+                          >
+                            <div>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  marginBottom: '14px'
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    width: '38px',
+                                    height: '38px',
+                                    borderRadius: '10px',
+                                    backgroundColor: idx === 0 ? '#f0edff' : '#e5f4f2',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                >
+                                  <span className="nexo-svg-slot">
+                                    <img
+                                      src={idx === 0 ? FIGMA_ICONS.topic1 : FIGMA_ICONS.topic2}
+                                      alt=""
+                                      width={20}
+                                      height={20}
+                                    />
+                                  </span>
+                                </div>
+                                <span
+                                  style={{
+                                    backgroundColor: resuelto ? '#eaf5c8' : 'var(--nx-surface-pill)',
+                                    color: resuelto ? '#465f23' : 'var(--nx-muted)',
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    padding: '4px 10px',
+                                    borderRadius: '6px'
+                                  }}
+                                >
+                                  {resuelto ? `✓ +${ej.puntos || 50} pts` : ej.nivel || 'Básico'}
+                                </span>
+                              </div>
+
+                              <h3
+                                style={{
+                                  fontSize: '17px',
+                                  fontWeight: 600,
+                                  color: 'var(--nx-ink)',
+                                  lineHeight: 1.35,
+                                  margin: '0 0 6px 0'
+                                }}
+                              >
+                                {ej.titulo}
+                              </h3>
+                              <p
+                                style={{
+                                  fontSize: '12px',
+                                  color: 'var(--nx-muted)',
+                                  lineHeight: 1.45,
+                                  margin: '0 0 14px 0',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden'
+                                }}
+                              >
+                                {ej.contexto}
+                              </p>
+                            </div>
+
+                            <div>
+                              <div style={{ height: '1px', backgroundColor: 'var(--nx-divider)', marginBottom: '10px' }} />
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--nx-muted)' }}>
+                                  {ej.unidad} · {ej.tiempoEstimado || '15 min'}
+                                </span>
+                                <span style={{ fontSize: '18px', color: 'var(--nx-accent)', fontWeight: 500 }}>↗</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Fila inferior de 2 columnas: Izquierda Leaderboard / Derecha Pequeños retos (Quests y progreso) */}
+                  <div className="nexo-bento-home">
+                    {/* Columna izquierda: Leaderboard en Tiempo Real */}
+                    <section id="tour-leaderboard" style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-end',
+                          flexWrap: 'wrap',
+                          gap: '10px',
+                          marginBottom: '16px'
+                        }}
+                      >
+                        <div>
+                          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
+                            Leaderboard
+                          </h2>
+                          <p style={{ fontSize: '13px', color: 'var(--nx-muted)', margin: 0 }}>
+                            Clasificación de puntos y rachas de la comunidad.
+                          </p>
+                        </div>
+                        <span
+                          style={{
+                            backgroundColor: '#f0f5da',
+                            color: '#485b22',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            padding: '6px 12px',
+                            borderRadius: '999px'
+                          }}
+                        >
+                          Tu puntaje: {puntosQuests} pts
+                        </span>
+                      </div>
+
+                      <div className="nexo-card nexo-section-pad" style={{ padding: '20px 22px' }}>
+                        <div className="table-container" style={{ marginBottom: 0 }}>
+                          <table
+                            className="table is-fullwidth nexo-leaderboard-table"
+                            style={{ backgroundColor: 'transparent', fontSize: '13px', marginBottom: 0 }}
+                          >
+                            <thead>
+                              <tr style={{ backgroundColor: '#201b55' }}>
+                                <th style={{ color: '#ffffff', padding: '10px 12px', borderRadius: '8px 0 0 0' }}>Posición</th>
+                                <th style={{ color: '#ffffff', padding: '10px 12px' }}>Estudiante</th>
+                                <th style={{ color: '#ffffff', padding: '10px 12px' }}>Racha</th>
+                                <th style={{ color: '#ffffff', padding: '10px 12px' }}>Avance</th>
+                                <th style={{ color: '#ffffff', padding: '10px 12px', textAlign: 'right', borderRadius: '0 8px 0 0' }}>
+                                  Puntos
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {listaLeaderboardOrdenada.map((est, index) => (
+                                <tr
+                                  key={est.id}
+                                  style={{
+                                    backgroundColor: est.esUsuarioActual
+                                      ? '#f0eeff'
+                                      : index % 2 === 0
+                                      ? 'var(--nx-surface-subtle)'
+                                      : 'var(--nx-surface)',
+                                    color: est.esUsuarioActual ? '#5146e5' : 'var(--nx-ink)',
+                                    fontWeight: est.esUsuarioActual ? 700 : 500
+                                  }}
+                                >
+                                  <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                    #{index + 1}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                    {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
+                                    🔥 {est.racha}d
+                                  </td>
+                                  <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>{est.aportes}</td>
+                                  <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)', textAlign: 'right', fontWeight: 700 }}>
+                                    {est.puntos} pts
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Columna derecha: Quests y progreso al lado de la Leaderboard */}
                     <section>
                       <div style={{ marginBottom: '16px' }}>
                         <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
@@ -5896,85 +5979,6 @@ export default function App() {
                       </div>
                     </section>
                   </div>
-
-                  {/* Leaderboard en Tiempo Real sincronizada con Supabase */}
-                  <section id="tour-leaderboard" className="nexo-card nexo-section-pad" style={{ padding: '22px 24px' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '10px',
-                        marginBottom: '14px'
-                      }}
-                    >
-                      <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)', margin: 0 }}>
-                        Leaderboard
-                      </h3>
-                      <span
-                        style={{
-                          backgroundColor: '#f0f5da',
-                          color: '#485b22',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          padding: '6px 12px',
-                          borderRadius: '999px'
-                        }}
-                      >
-                        Tu puntaje: {puntosQuests} pts
-                      </span>
-                    </div>
-
-                    <div className="table-container" style={{ marginBottom: 0 }}>
-                      <table
-                        className="table is-fullwidth nexo-leaderboard-table"
-                        style={{ backgroundColor: 'transparent', fontSize: '13px', marginBottom: 0 }}
-                      >
-                        <thead>
-                          <tr style={{ backgroundColor: '#201b55' }}>
-                            <th style={{ color: '#ffffff', padding: '10px 12px', borderRadius: '8px 0 0 0' }}>Posición</th>
-                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Estudiante</th>
-                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Racha</th>
-                            <th style={{ color: '#ffffff', padding: '10px 12px' }}>Avance</th>
-                            <th style={{ color: '#ffffff', padding: '10px 12px', textAlign: 'right', borderRadius: '0 8px 0 0' }}>
-                              Puntos
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {listaLeaderboardOrdenada.map((est, index) => (
-                            <tr
-                              key={est.id}
-                              style={{
-                                backgroundColor: est.esUsuarioActual
-                                  ? '#f0eeff'
-                                  : index % 2 === 0
-                                  ? 'var(--nx-surface-subtle)'
-                                  : 'var(--nx-surface)',
-                                color: est.esUsuarioActual ? '#5146e5' : 'var(--nx-ink)',
-                                fontWeight: est.esUsuarioActual ? 700 : 500
-                              }}
-                            >
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
-                                #{index + 1}
-                              </td>
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
-                                {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
-                              </td>
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
-                                🔥 {est.racha}d
-                              </td>
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>{est.aportes}</td>
-                              <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)', textAlign: 'right', fontWeight: 700 }}>
-                                {est.puntos} pts
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
                 </div>
               )}
 
