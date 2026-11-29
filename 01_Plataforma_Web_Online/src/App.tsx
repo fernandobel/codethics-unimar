@@ -461,12 +461,12 @@ function CaptchaVerificacionHumana({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '0.5rem',
-          marginBottom: '0.55rem',
+          marginBottom: '0.5rem',
           flexWrap: 'wrap'
         }}
       >
-        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#171d35' }}>
-          🛡️ Verificación Anti-Bots (CAPTCHA)
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#171d35' }}>
+          Código de seguridad
         </span>
         <button
           type="button"
@@ -482,7 +482,7 @@ function CaptchaVerificacionHumana({
             cursor: 'pointer'
           }}
         >
-          ↻ Generar otro código
+          Cambiar código
         </button>
       </div>
 
@@ -521,18 +521,18 @@ function CaptchaVerificacionHumana({
         </div>
       </div>
 
-      <p
-        style={{
-          margin: '0.45rem 0 0 0',
-          fontSize: '0.73rem',
-          fontWeight: 600,
-          color: verificado ? '#3b521d' : '#6a7187'
-        }}
-      >
-        {verificado
-          ? '✓ Verificación humana completada correctamente.'
-          : 'Ingresa los caracteres de la imagen para proteger el registro contra bots.'}
-      </p>
+      {verificado && (
+        <p
+          style={{
+            margin: '0.4rem 0 0 0',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            color: '#3b521d'
+          }}
+        >
+          Código verificado
+        </p>
+      )}
     </div>
   );
 }
@@ -1592,24 +1592,11 @@ function PanelAdminBaseDatos({
         }}
       >
         <div>
-          <span
-            style={{
-              backgroundColor: '#38316e',
-              color: '#d9d6ff',
-              padding: '0.25rem 0.75rem',
-              borderRadius: '999px',
-              fontSize: '0.68rem',
-              fontWeight: 600,
-              letterSpacing: '0.4px'
-            }}
-          >
-            ADMINISTRACIÓN DE BASE DE DATOS · CIFRADO SHA-256 ACTIVO
-          </span>
-          <h2 style={{ color: '#FFFFFF', fontSize: '1.35rem', fontWeight: 700, margin: '0.45rem 0 0.2rem 0' }}>
-            Gestor Integral de Tablas PostgreSQL / Supabase
+          <h2 style={{ color: '#FFFFFF', fontSize: '1.3rem', fontWeight: 700, margin: '0 0 0.2rem 0' }}>
+            Base de datos
           </h2>
-          <p style={{ color: '#cbc8e8', fontSize: '0.83rem', margin: 0 }}>
-            Las contraseñas (`sha256$...`) y cédulas (`ced_enc_v1$...`) se almacenan cifradas automáticamente.
+          <p style={{ color: '#cbc8e8', fontSize: '0.82rem', margin: 0 }}>
+            Gestión de tablas activas de la plataforma.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -1628,7 +1615,7 @@ function PanelAdminBaseDatos({
                 cursor: 'pointer'
               }}
             >
-              {mostrarCedulasDescifradas ? '🔒 Ver Cédulas Cifradas (BD)' : '🔓 Descifrar Cédulas en Vista'}
+              {mostrarCedulasDescifradas ? 'Ver cédulas cifradas' : 'Mostrar cédulas legibles'}
             </button>
           )}
           <button
@@ -1897,7 +1884,7 @@ function PanelAdminBaseDatos({
                         c === 'cedula' &&
                         mostrarCedulasDescifradas
                       ) {
-                        v = `${descifrarCedulaUsuario(v)} (🔓)`;
+                        v = descifrarCedulaUsuario(v);
                       }
                       const textoCelda =
                         v === null || v === undefined
@@ -3181,7 +3168,7 @@ export default function App() {
     }
     const regexCedula = /^[VEJ]-?\d{1,3}(\.?\d{3}){1,2}$|^[VEJ]?-?\d{6,9}$/i;
     if (!regexCedula.test(cedulaEntrada) || digitosCedula.length < 6 || digitosCedula.length > 9) {
-      setAlertaAcceso({ tipo: 'error', texto: 'Formato de cédula inválido. Ingresa entre 6 y 9 dígitos (ej. V-29.412.880).' });
+      setAlertaAcceso({ tipo: 'error', texto: 'Formato de cédula inválido. Ingresa entre 6 y 9 dígitos (ej. V-10.000.000).' });
       return;
     }
     const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -3258,12 +3245,12 @@ export default function App() {
         const detalleError = await respInsert.text();
         setSemillaCaptcha((s) => s + 1);
         if (/correo/i.test(detalleError)) {
-          setAlertaAcceso({ tipo: 'error', texto: 'Este correo electrónico ya está registrado en la base de datos.' });
+          setAlertaAcceso({ tipo: 'error', texto: 'Este correo electrónico ya está registrado.' });
           setCargandoAuth(false);
           return;
         }
         if (/cedula/i.test(detalleError)) {
-          setAlertaAcceso({ tipo: 'error', texto: 'Esta cédula de identidad ya está registrada en la base de datos.' });
+          setAlertaAcceso({ tipo: 'error', texto: 'Esta cédula de identidad ya está registrada.' });
           setCargandoAuth(false);
           return;
         }
@@ -3281,7 +3268,7 @@ export default function App() {
       setSemillaCaptcha((s) => s + 1);
       setAlertaAcceso({
         tipo: 'exito',
-        texto: '¡Cuenta creada con contraseña y cédula cifradas! Ahora inicia sesión con tu correo y contraseña.'
+        texto: 'Cuenta creada correctamente. Ya puedes iniciar sesión.'
       });
     } catch (err) {
       console.error('Error en registro:', err);
@@ -3397,7 +3384,7 @@ export default function App() {
         element: '#tour-header-perfil',
         popover: {
           title: '2. Puntos, Racha Diaria y Mi Espacio',
-          description: 'En la barra superior ves tus puntos acumulados, tu racha de días consecutivos conectado y tu perfil con cédula cifrada.',
+          description: 'En la barra superior ves tus puntos acumulados, tu racha de días consecutivos y tu perfil.',
           side: 'bottom',
           align: 'end'
         }
@@ -3855,28 +3842,13 @@ export default function App() {
             }}
           >
             <div>
-              <span
-                style={{
-                  display: 'inline-block',
-                  backgroundColor: '#38316e',
-                  color: '#d9d6ff',
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  padding: '5px 12px',
-                  borderRadius: '12px',
-                  letterSpacing: '0.5px',
-                  marginBottom: '16px'
-                }}
-              >
-                APRENDER HACIENDO · PROGRAMACIÓN III
-              </span>
-              <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 700, lineHeight: 1.2, color: '#ffffff', margin: '0 0 12px 0' }}>
+              <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 700, lineHeight: 1.2, color: '#ffffff', margin: '0 0 10px 0' }}>
                 Menos teoría suelta.
                 <br />
                 Más ideas en acción.
               </h1>
               <p style={{ fontSize: '13.5px', color: '#cbc8e8', lineHeight: 1.55, margin: 0 }}>
-                Ejemplos prácticos guiados por tu profesor, foro estudiantil colaborativo, sistema de rachas diarias y retos con puntos en tiempo real.
+                Ejemplos prácticos guiados por tu profesor, foro colaborativo y retos evaluados en comunidad.
               </p>
             </div>
 
@@ -3930,22 +3902,15 @@ export default function App() {
               boxShadow: '0 16px 40px rgba(23, 29, 53, 0.06)'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '10px' }}>
-              <div>
-                <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#171d35', margin: 0 }}>
-                  {vistaAcceso === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta estudiantil'}
-                </h2>
-                <p style={{ fontSize: '12.5px', color: '#6a7187', margin: '3px 0 0 0' }}>
-                  {vistaAcceso === 'login'
-                    ? 'Ingresa a tu espacio académico en Codethics.'
-                    : 'Tus credenciales y cédula se cifran antes de guardarse.'}
-                </p>
-              </div>
-              <img
-                src="/logo-codethics.png"
-                alt="Codethics"
-                style={{ height: '38px', width: 'auto', objectFit: 'contain' }}
-              />
+            <div style={{ marginBottom: '16px' }}>
+              <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#171d35', margin: 0 }}>
+                {vistaAcceso === 'login' ? 'Bienvenido de vuelta' : 'Crear cuenta'}
+              </h2>
+              <p style={{ fontSize: '12.5px', color: '#6a7187', margin: '3px 0 0 0' }}>
+                {vistaAcceso === 'login'
+                  ? 'Ingresa a tu espacio académico en Codethics.'
+                  : 'Completa tus datos para unirte a la comunidad.'}
+              </p>
             </div>
 
             {/* Selector de pestañas estilo Figma */}
@@ -4078,13 +4043,13 @@ export default function App() {
                     type="text"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej. Fernando Beltrán"
+                    placeholder="Ej. Daniel Santome"
                     required
                   />
                 </div>
 
                 <div className="field">
-                  <label className="label">Cédula de identidad (se guarda cifrada en BD)</label>
+                  <label className="label">Cédula de identidad</label>
                   <input
                     className={`input ${
                       cedulaYaRegistradaEnVivo ? 'is-danger' : digitosCedulaEnVivo.length >= 6 ? 'is-success' : ''
@@ -4092,7 +4057,7 @@ export default function App() {
                     type="text"
                     value={cedula}
                     onChange={(e) => setCedula(e.target.value)}
-                    placeholder="Ej. V-29.412.880"
+                    placeholder="Ej. V-10.000.000"
                     required
                   />
                   {cedulaYaRegistradaEnVivo ? (
@@ -4101,13 +4066,13 @@ export default function App() {
                     </p>
                   ) : digitosCedulaEnVivo.length >= 6 ? (
                     <p className="help" style={{ color: '#465f23', fontWeight: 600 }}>
-                      ✓ Cédula disponible · Se almacenará cifrada ({formatearCedulaEstandar(cedula)}).
+                      Cédula disponible
                     </p>
                   ) : null}
                 </div>
 
                 <div className="field">
-                  <label className="label">Correo electrónico único</label>
+                  <label className="label">Correo electrónico</label>
                   <input
                     className={`input ${
                       correoYaRegistradoEnVivo ? 'is-danger' : formatoCorreoValidoEnVivo ? 'is-success' : ''
@@ -4127,7 +4092,7 @@ export default function App() {
 
                 <div className="nexo-form-row-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
                   <div>
-                    <label className="label">Contraseña (SHA-256)</label>
+                    <label className="label">Contraseña</label>
                     <input
                       className="input"
                       type="password"
@@ -4178,10 +4143,10 @@ export default function App() {
                   }}
                 >
                   {cargandoAuth
-                    ? 'Cifrando y registrando...'
+                    ? 'Registrando...'
                     : !captchaValido
-                    ? 'Resuelve el CAPTCHA para registrarte'
-                    : 'Completar registro de estudiante'}
+                    ? 'Completa el código de seguridad'
+                    : 'Crear cuenta'}
                 </button>
               </form>
             )}
@@ -4875,7 +4840,7 @@ export default function App() {
                         {usuarioActivo.nombre}
                       </p>
                       <p style={{ color: '#cbc8e8', fontSize: '11px', margin: '2px 0 0 0' }}>
-                        🔒 Cédula cifrada: {cedulaLegiblePropia}
+                        Cédula: {cedulaLegiblePropia}
                       </p>
                       <p style={{ color: '#caef76', fontSize: '11px', fontWeight: 600, margin: '3px 0 0 0' }}>
                         🔥 Racha actual: {rachaDiasActual}d (Récord: {mejorRachaActual}d)
@@ -5015,20 +4980,8 @@ export default function App() {
                         }}
                       >
                         <div>
-                          <span
-                            style={{
-                              backgroundColor: '#f0eeff',
-                              color: '#5146e5',
-                              fontSize: '10px',
-                              fontWeight: 600,
-                              padding: '4px 10px',
-                              borderRadius: '999px'
-                            }}
-                          >
-                            CARTELERA DOCENTE · PROGRAMACIÓN III
-                          </span>
-                          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: '6px 0 0 0' }}>
-                            Avisos oficiales de la cátedra
+                          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nx-ink)', margin: 0 }}>
+                            Avisos de la cátedra
                           </h3>
                         </div>
 
@@ -5824,23 +5777,9 @@ export default function App() {
                         marginBottom: '14px'
                       }}
                     >
-                      <div>
-                        <span
-                          style={{
-                            backgroundColor: '#f0eeff',
-                            color: '#5146e5',
-                            fontSize: '10px',
-                            fontWeight: 600,
-                            padding: '4px 10px',
-                            borderRadius: '999px'
-                          }}
-                        >
-                          CLASIFICACIÓN DE LA COMUNIDAD
-                        </span>
-                        <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)', margin: '6px 0 0 0' }}>
-                          🏆 Leaderboard de Puntos y Rachas
-                        </h3>
-                      </div>
+                      <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)', margin: 0 }}>
+                        Leaderboard
+                      </h3>
                       <span
                         style={{
                           backgroundColor: '#f0f5da',
@@ -5886,7 +5825,7 @@ export default function App() {
                               }}
                             >
                               <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
-                                {index === 0 ? '🥇 #1' : index === 1 ? '🥈 #2' : index === 2 ? '🥉 #3' : `#${index + 1}`}
+                                #{index + 1}
                               </td>
                               <td style={{ padding: '10px 12px', borderColor: 'var(--nx-divider)' }}>
                                 {est.nombre} {est.esUsuarioActual ? '(Tú)' : ''}
@@ -5916,7 +5855,7 @@ export default function App() {
                   <div
                     className="codethics-banner-modulo nexo-banner-pad"
                     style={{
-                      padding: '22px 26px',
+                      padding: '20px 24px',
                       color: '#ffffff',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -5926,25 +5865,13 @@ export default function App() {
                     }}
                   >
                     <div>
-                      <span
-                        style={{
-                          backgroundColor: '#38316e',
-                          color: '#d9d6ff',
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          padding: '4px 10px',
-                          borderRadius: '999px'
-                        }}
-                      >
-                        DEL CONCEPTO AL CÓDIGO · ESTRUCTURA PERSONALIZADA POR EL DOCENTE
-                      </span>
-                      <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#ffffff', margin: '8px 0 4px 0' }}>
-                        Ejemplos Prácticos de la Cátedra
+                      <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: '0 0 3px 0' }}>
+                        Ejemplos prácticos
                       </h2>
                       <p style={{ color: '#cbc8e8', fontSize: '13px', margin: 0 }}>
                         {esDocenteOAdmin
-                          ? 'Estructura libremente cada ejemplo eligiendo Respuesta Simple, Respuesta Compleja y/o Bloques de código para ordenar.'
-                          : 'Resuelve las actividades configuradas por tu profesor en cada ejemplo para sumar puntos.'}
+                          ? 'Configura cada ejemplo con respuesta simple, compleja o bloques de código.'
+                          : 'Analiza el código y completa la actividad para sumar puntos.'}
                       </p>
                     </div>
 
@@ -5967,7 +5894,7 @@ export default function App() {
                             cursor: 'pointer'
                           }}
                         >
-                          {mostrarFormEjemploDocente && !idEjemploEditando ? 'Cerrar constructor' : '+ Crear y estructurar ejemplo'}
+                          {mostrarFormEjemploDocente && !idEjemploEditando ? 'Cerrar constructor' : '+ Nuevo ejemplo'}
                         </button>
                         {ejemploActual && (
                           <>
@@ -5985,7 +5912,7 @@ export default function App() {
                                 cursor: 'pointer'
                               }}
                             >
-                              ✏️ Editar actual
+                              Editar
                             </button>
                             {ejemplosActivos.length > 1 &&
                               (idEjemploConfirmarEliminar === ejemploActual.id ? (
@@ -6020,7 +5947,7 @@ export default function App() {
                                     cursor: 'pointer'
                                   }}
                                 >
-                                  🗑️ Eliminar
+                                  Eliminar
                                 </button>
                               ))}
                           </>
@@ -6039,14 +5966,9 @@ export default function App() {
                       style={{ padding: '24px 26px', border: '1.5px solid #5146e5' }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-                        <div>
-                          <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#5146e5', letterSpacing: '0.4px' }}>
-                            CONSTRUCTOR PEDAGÓGICO DOCENTE
-                          </span>
-                          <h3 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: 700, color: 'var(--nx-ink)' }}>
-                            {idEjemploEditando ? '✏️ Editar estructura y contenido del ejemplo' : '➕ Diseñar nuevo ejemplo a medida'}
-                          </h3>
-                        </div>
+                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>
+                          {idEjemploEditando ? 'Editar ejemplo' : 'Diseñar nuevo ejemplo'}
+                        </h3>
                         <button
                           type="button"
                           onClick={() => {
@@ -6176,7 +6098,7 @@ export default function App() {
                               checked={formEjemplo.incluirBloques}
                               onChange={(e) => setFormEjemplo({ ...formEjemplo, incluirBloques: e.target.checked })}
                             />
-                            <span>🧩 Incluir Bloques de código para ordenar</span>
+                            <span>Incluir bloques de código para ordenar</span>
                           </label>
 
                           <label
@@ -6199,7 +6121,7 @@ export default function App() {
                               checked={formEjemplo.incluirCorrida}
                               onChange={(e) => setFormEjemplo({ ...formEjemplo, incluirCorrida: e.target.checked })}
                             />
-                            <span>📊 Incluir tabla de Corrida en frío</span>
+                            <span>Incluir corrida en frío</span>
                           </label>
 
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -6523,7 +6445,7 @@ export default function App() {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                             <div>
                               <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5' }}>
-                                🧩 Bloques de código para ordenar (escríbelos en su orden correcto; el sistema los mezclará)
+                                Bloques de código para ordenar (en su orden correcto)
                               </span>
                             </div>
                             <div style={{ display: 'flex', gap: '6px' }}>
@@ -6691,7 +6613,7 @@ export default function App() {
                         <div style={{ backgroundColor: 'var(--nx-surface-subtle)', border: '1px solid var(--nx-divider)', padding: '15px', borderRadius: '12px', marginBottom: '16px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5146e5' }}>
-                              📊 Tabla de Corrida en frío paso a paso
+                              Corrida en frío paso a paso
                             </span>
                             {formEjemplo.pasosCorrida.length < 6 && (
                               <button
@@ -6870,7 +6792,7 @@ export default function App() {
                           ].join(' ')}
                         />
 
-                        {/* Etiquetas de metadatos y estructura elegida por el profesor */}
+                        {/* Etiquetas esenciales del ejemplo */}
                         <div style={{ display: 'flex', gap: '7px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', paddingRight: '34px' }}>
                           <span
                             style={{
@@ -6894,35 +6816,8 @@ export default function App() {
                               borderRadius: '6px'
                             }}
                           >
-                            {ejemploActual.unidad}
+                            {ejemploActual.unidad} · {ejemploActual.nivel || 'Básico'}
                           </span>
-                          <span
-                            style={{
-                              backgroundColor: 'var(--nx-surface-pill)',
-                              color: 'var(--nx-muted)',
-                              fontSize: '10.5px',
-                              fontWeight: 600,
-                              padding: '3px 9px',
-                              borderRadius: '6px'
-                            }}
-                          >
-                            {ejemploActual.nivel || 'Básico'}
-                          </span>
-                          {tipoPreg === 'simple' && (
-                            <span style={{ backgroundColor: '#eaf4fe', color: '#2a6da7', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
-                              Respuesta simple
-                            </span>
-                          )}
-                          {tipoPreg === 'compleja' && (
-                            <span style={{ backgroundColor: '#f1edff', color: '#6b4db2', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
-                              Respuesta compleja
-                            </span>
-                          )}
-                          {usaBloques && (
-                            <span style={{ backgroundColor: '#e5f4f2', color: '#177a6b', fontSize: '10px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px' }}>
-                              Bloques de código
-                            </span>
-                          )}
                         </div>
 
                         <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--nx-ink)', margin: '4px 0 8px 0', paddingRight: '30px' }}>
@@ -6938,7 +6833,7 @@ export default function App() {
                             <div className="nexo-editor-window">
                               <div className="nexo-editor-topbar">
                                 <span style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 600 }}>
-                                  ⚠️ Código con error común
+                                  Código con error común
                                 </span>
                               </div>
                               <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
@@ -6949,7 +6844,7 @@ export default function App() {
                             <div className="nexo-editor-window">
                               <div className="nexo-editor-topbar">
                                 <span style={{ color: '#caef76', fontSize: '11px', fontWeight: 600 }}>
-                                  ✓ Código corregido y optimizado
+                                  Código corregido
                                 </span>
                               </div>
                               <pre style={{ margin: 0, padding: '14px', fontSize: '12px', color: '#dde0f9', background: 'transparent', overflowX: 'auto' }}>
@@ -6984,7 +6879,7 @@ export default function App() {
                             }}
                           >
                             <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 10px 0' }}>
-                              Actividad de Respuesta Simple — {ejemploActual.preguntaGuia}
+                              {ejemploActual.preguntaGuia}
                             </p>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                               {ejemploActual.opcionesGuia.map((op: any) => {
@@ -7059,9 +6954,6 @@ export default function App() {
                                 >
                                   RESPONDER
                                 </button>
-                                <span style={{ fontSize: '12px', color: 'var(--nx-muted)' }}>
-                                  Selecciona una opción y confirma con «RESPONDER».
-                                </span>
                               </div>
                             ) : (
                               <div
@@ -7125,14 +7017,9 @@ export default function App() {
                               marginBottom: usaBloques || usaCorrida ? '16px' : 0
                             }}
                           >
-                            <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 6px 0' }}>
-                              Actividad de Respuesta Compleja — {ejemploActual.preguntaCompleja}
+                            <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 8px 0' }}>
+                              {ejemploActual.preguntaCompleja}
                             </p>
-                            {Array.isArray(ejemploActual.criteriosCompleja) && ejemploActual.criteriosCompleja.length > 0 && (
-                              <p style={{ fontSize: '11.5px', color: 'var(--nx-muted)', margin: '0 0 8px 0' }}>
-                                Asegúrate de incluir o emplear los conceptos clave requeridos ({ejemploActual.criteriosCompleja.length} criterio(s) técnicos).
-                              </p>
-                            )}
 
                             <textarea
                               rows={4}
@@ -7207,9 +7094,6 @@ export default function App() {
                                 >
                                   RESPONDER
                                 </button>
-                                <span style={{ fontSize: '12px', color: 'var(--nx-muted)' }}>
-                                  Redacta tu solución y pulsa «RESPONDER» para evaluarla.
-                                </span>
                               </div>
                             )}
 
@@ -7258,10 +7142,10 @@ export default function App() {
                             }}
                           >
                             <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: '0 0 4px 0' }}>
-                              🧩 Ordena los bloques de código ({ejemploActual.ordenCorrecto.length} bloques requeridos)
+                              Ordena los bloques de código ({ejemploActual.ordenCorrecto.length} bloques)
                             </p>
                             <p style={{ fontSize: '12px', color: 'var(--nx-muted)', margin: '0 0 10px 0' }}>
-                              Haz clic en cada bloque en el orden correcto para ensamblar el código (puedes hacer clic sobre una línea ensamblada para quitarla).
+                              Haz clic en cada bloque en orden para armar la solución.
                             </p>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '12px' }}>
@@ -7358,7 +7242,7 @@ export default function App() {
                                     );
                                   } else {
                                     setMensajeValidacionBloques(
-                                      '⚠️ El orden de los bloques aún no es exacto o incluiste un bloque distractor. Haz clic en una línea para quitarla o reinicia.'
+                                      'El orden de los bloques aún no es exacto o incluiste un distractor. Haz clic en una línea para quitarla.'
                                     );
                                   }
                                 }}
@@ -7435,7 +7319,7 @@ export default function App() {
                               }}
                             >
                               <p style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--nx-ink)', margin: 0 }}>
-                                📊 Corrida en frío paso a paso
+                                Corrida en frío
                               </p>
                               <div style={{ display: 'flex', gap: '6px' }}>
                                 <button
@@ -7525,7 +7409,7 @@ export default function App() {
                   <div
                     className="codethics-banner-modulo nexo-banner-pad"
                     style={{
-                      padding: '22px 26px',
+                      padding: '20px 24px',
                       color: '#ffffff',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -7535,23 +7419,11 @@ export default function App() {
                     }}
                   >
                     <div>
-                      <span
-                        style={{
-                          backgroundColor: '#eaf5c8',
-                          color: '#233511',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '4px 10px',
-                          borderRadius: '999px'
-                        }}
-                      >
-                        PEQUEÑOS RETOS · GRANDES LOGROS
-                      </span>
-                      <h2 style={{ fontSize: '21px', fontWeight: 700, color: '#ffffff', margin: '8px 0 4px 0' }}>
-                        Quests de Programación III ({questsActivas.length} disponibles)
+                      <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: '0 0 3px 0' }}>
+                        Quests ({questsActivas.length})
                       </h2>
                       <p style={{ color: '#cbc8e8', fontSize: '13px', margin: 0 }}>
-                        Retos prácticos asignados por tu profesor. Selecciona tu respuesta y confirma con «RESPONDER» para sumar puntos.
+                        Resuelve los retos publicados por tu profesor para sumar puntos.
                       </p>
                     </div>
 
@@ -7573,7 +7445,7 @@ export default function App() {
                           cursor: 'pointer'
                         }}
                       >
-                        {mostrarFormQuestDocente && !idQuestEditando ? 'Cerrar formulario' : '+ Crear nueva quest'}
+                        {mostrarFormQuestDocente && !idQuestEditando ? 'Cerrar formulario' : '+ Nueva quest'}
                       </button>
                     )}
                   </div>
@@ -7610,7 +7482,7 @@ export default function App() {
                     <form onSubmit={guardarQuestDocente} className="nexo-card" style={{ padding: '22px 24px', border: '1.5px solid #5146e5' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                         <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)' }}>
-                          {idQuestEditando ? '✏️ Editar Quest' : '➕ Publicar Nueva Quest para la Sección'}
+                          {idQuestEditando ? 'Editar quest' : 'Nueva quest'}
                         </h3>
                         <button
                           type="button"
@@ -7867,80 +7739,80 @@ export default function App() {
                                     cursor: 'pointer'
                                   }}
                                 >
-                                  ✏️ Editar
-                                </button>
-                                {idQuestConfirmarEliminar === q.id ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => eliminarQuestDocente(q.id)}
-                                    style={{
-                                      backgroundColor: '#dc2626',
-                                      color: '#ffffff',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      padding: '3px 8px',
-                                      fontSize: '11px',
-                                      fontWeight: 600,
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    Confirmar
+                                    Editar
                                   </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setIdQuestConfirmarEliminar(q.id)}
-                                    style={{
-                                      backgroundColor: '#fee2e2',
-                                      color: '#991b1b',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      padding: '3px 8px',
-                                      fontSize: '11px',
-                                      fontWeight: 600,
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    🗑️
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                                  {idQuestConfirmarEliminar === q.id ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => eliminarQuestDocente(q.id)}
+                                      style={{
+                                        backgroundColor: '#dc2626',
+                                        color: '#ffffff',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        padding: '3px 8px',
+                                        fontSize: '11px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      Confirmar
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setIdQuestConfirmarEliminar(q.id)}
+                                      style={{
+                                        backgroundColor: '#fee2e2',
+                                        color: '#991b1b',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        padding: '3px 8px',
+                                        fontSize: '11px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      Quitar
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
 
-                          <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 8px 0', lineHeight: 1.35 }}>
-                            {q.titulo}
-                          </h3>
-                          <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
-                            {q.escenario}
-                          </p>
+                            <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--nx-ink)', margin: '0 0 8px 0', lineHeight: 1.35 }}>
+                              {q.titulo}
+                            </h3>
+                            <p style={{ fontSize: '12.5px', color: 'var(--nx-muted)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
+                              {q.escenario}
+                            </p>
 
-                          {q.codigoInspeccion && (
-                            <pre
-                              className="codethics-code-block"
-                              style={{ padding: '10px 12px', fontSize: '12px', overflowX: 'auto', marginBottom: '10px' }}
-                            >
-                              {q.codigoInspeccion}
-                            </pre>
-                          )}
-
-                          {q.pista && (
-                            <div style={{ marginBottom: '10px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
-                                style={{
-                                  background: 'transparent',
-                                  border: 'none',
-                                  padding: 0,
-                                  color: 'var(--nx-accent)',
-                                  fontSize: '12px',
-                                  fontWeight: 600,
-                                  cursor: 'pointer'
-                                }}
+                            {q.codigoInspeccion && (
+                              <pre
+                                className="codethics-code-block"
+                                style={{ padding: '10px 12px', fontSize: '12px', overflowX: 'auto', marginBottom: '10px' }}
                               >
-                                💡 {pistasAbiertas[q.id] ? 'Ocultar pista' : 'Ver pista pedagógica'}
-                              </button>
+                                {q.codigoInspeccion}
+                              </pre>
+                            )}
+
+                            {q.pista && (
+                              <div style={{ marginBottom: '10px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => setPistasAbiertas({ ...pistasAbiertas, [q.id]: !pistasAbiertas[q.id] })}
+                                  style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    padding: 0,
+                                    color: 'var(--nx-accent)',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {pistasAbiertas[q.id] ? 'Ocultar pista' : 'Ver pista'}
+                                </button>
                               {pistasAbiertas[q.id] && (
                                 <div
                                   style={{
@@ -8016,17 +7888,17 @@ export default function App() {
                               style={{
                                 marginTop: '12px',
                                 display: 'flex',
-                                justifyContent: 'space-between',
+                                justifyContent: 'flex-end',
                                 alignItems: 'center',
-                                gap: '8px',
+                                gap: '10px',
                                 flexWrap: 'wrap'
                               }}
                             >
-                              <span style={{ fontSize: '11.5px', color: 'var(--nx-muted)' }}>
-                                {elegidaBorrador
-                                  ? `Opción ${elegidaBorrador.toUpperCase()} seleccionada`
-                                  : 'Elige una opción y pulsa RESPONDER'}
-                              </span>
+                              {elegidaBorrador && (
+                                <span style={{ fontSize: '11.5px', color: 'var(--nx-muted)' }}>
+                                  Opción {elegidaBorrador.toUpperCase()}
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 disabled={!elegidaBorrador}
@@ -8083,7 +7955,7 @@ export default function App() {
                                   fontWeight: 600
                                 }}
                               >
-                                {opElegida.correcta ? `✓ ${q.explicacion}` : `⚠️ Respuesta incorrecta. ${q.explicacion}`}
+                                {opElegida.correcta ? `✓ ${q.explicacion}` : `Respuesta incorrecta. ${q.explicacion}`}
                               </div>
                             )
                           )}
@@ -8126,14 +7998,14 @@ export default function App() {
                           cursor: 'pointer'
                         }}
                       >
-                        {sidebarForoAbierta ? '◀ Ocultar temáticas' : '▶ Mostrar temáticas'}
+                        {sidebarForoAbierta ? 'Ocultar temáticas' : 'Mostrar temáticas'}
                       </button>
                       <div>
                         <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-                          Foro Estudiantil · La duda de uno, el avance de todos
+                          Foro estudiantil
                         </h2>
                         <p style={{ fontSize: '12.5px', color: '#cbc8e8', margin: '2px 0 0 0' }}>
-                          {tematicasForo.length} salas temáticas activas sincronizadas en tiempo real.
+                          {tematicasForo.length} salas activas
                         </p>
                       </div>
                     </div>
@@ -8389,7 +8261,7 @@ export default function App() {
                                   marginBottom: '8px'
                                 }}
                               >
-                                📌 Nota colaborativa: {msg.notaAdministrada}
+                                Nota destacada: {msg.notaAdministrada}
                               </div>
                             )}
 
